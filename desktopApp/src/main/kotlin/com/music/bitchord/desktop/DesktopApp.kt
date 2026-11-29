@@ -143,6 +143,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowForward
@@ -279,8 +280,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -6846,24 +6849,47 @@ private fun DesktopSettingsScreen(
                     // The Locked Timer presets, as a dropdown on the row itself.
                     val lockTimeout by CollectionLocks.lockTimeout.collectAsState()
                     var timerMenuOpen by remember { mutableStateOf(false) }
-                    Box {
+                    // Same anchoring as the phone's settings sheet: a zero-width
+                    // node pinned to the row's trailing edge, pulled back by the
+                    // menu's own width, so the menu's trailing edge lines up with
+                    // the value and chevron instead of the popup opening from the
+                    // row's leading edge. It flips for an RTL layout, and Material
+                    // keeps the result inside the window.
+                    var timerMenuWidth by remember { mutableStateOf(0) }
+                    val timerDirection = LocalLayoutDirection.current
+                    val timerShift = with(LocalDensity.current) {
+                        val shift = if (timerDirection == LayoutDirection.Rtl) timerMenuWidth else -timerMenuWidth
+                        DpOffset(x = shift.toDp(), y = 0.dp)
+                    }
+                    Box(Modifier.fillMaxWidth()) {
                         SettingsNavigationRow(
                             DesktopStrings["locked_timer", "Locked Timer"],
                             lockTimeout.desktopLabel(),
                             onClick = { timerMenuOpen = true },
                         )
-                        DropdownMenu(
-                            expanded = timerMenuOpen,
-                            onDismissRequest = { timerMenuOpen = false },
-                        ) {
-                            LockTimeout.entries.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option.desktopLabel()) },
-                                    onClick = {
-                                        CollectionLocks.setLockTimeout(option)
-                                        timerMenuOpen = false
-                                    },
-                                )
+                        Box(Modifier.align(Alignment.TopEnd)) {
+                            DropdownMenu(
+                                expanded = timerMenuOpen,
+                                onDismissRequest = { timerMenuOpen = false },
+                                offset = timerShift,
+                                modifier = Modifier.onSizeChanged { timerMenuWidth = it.width },
+                            ) {
+                                LockTimeout.entries.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option.desktopLabel()) },
+                                        // The chosen preset is ticked here too, so the menu
+                                        // reads the same on both platforms.
+                                        trailingIcon = if (option == lockTimeout) {
+                                            { Icon(Icons.Rounded.Check, contentDescription = null) }
+                                        } else {
+                                            null
+                                        },
+                                        onClick = {
+                                            CollectionLocks.setLockTimeout(option)
+                                            timerMenuOpen = false
+                                        },
+                                    )
+                                }
                             }
                         }
                     }

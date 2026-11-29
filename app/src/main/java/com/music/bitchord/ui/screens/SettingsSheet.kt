@@ -130,9 +130,12 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
@@ -147,6 +150,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
@@ -1769,8 +1774,23 @@ fun SettingsScreen(
             val lockTimeout by CollectionLocks.lockTimeout.collectAsStateWithLifecycle()
             val lockTimerTitle = stringResource(R.string.locked_timer)
             var timerMenuOpen by remember { mutableStateOf(false) }
+            // The menu is anchored to a zero-width node pinned to the row's
+            // trailing edge, then pulled back by its own width, so its trailing
+            // edge lines up with the value and chevron the row already shows.
+            // Without this the popup is anchored to the row's leading edge and
+            // opens at the far left of the sheet, away from the control it
+            // belongs to. In an RTL layout the trailing edge is the left one,
+            // so the shift flips with the layout direction; Material clamps the
+            // result into the window, so the menu cannot leave the screen and
+            // keeps its surface, its items and the check on the chosen preset.
+            var timerMenuWidth by remember { mutableStateOf(0) }
+            val timerDirection = LocalLayoutDirection.current
+            val timerShift = with(LocalDensity.current) {
+                val shift = if (timerDirection == LayoutDirection.Rtl) timerMenuWidth else -timerMenuWidth
+                DpOffset(x = shift.toDp(), y = 0.dp)
+            }
             row(lockTimerTitle, "timer", "relock", "auto", "security", "privacy") {
-                Box {
+                Box(Modifier.fillMaxWidth()) {
                     SettingsRow(
                         icon = SfIcons.Clock,
                         title = lockTimerTitle,
@@ -1778,23 +1798,27 @@ fun SettingsScreen(
                         value = lockTimeout.label(),
                         onClick = { timerMenuOpen = true },
                     )
-                    DropdownMenu(
-                        expanded = timerMenuOpen,
-                        onDismissRequest = { timerMenuOpen = false },
-                    ) {
-                        LockTimeout.entries.forEach { option ->
-                            DropdownMenuItem(
-                                text = { Text(option.label()) },
-                                trailingIcon = if (option == lockTimeout) {
-                                    { Icon(SfIcons.Check, contentDescription = null) }
-                                } else {
-                                    null
-                                },
-                                onClick = {
-                                    CollectionLocks.setLockTimeout(option)
-                                    timerMenuOpen = false
-                                },
-                            )
+                    Box(Modifier.align(Alignment.TopEnd)) {
+                        DropdownMenu(
+                            expanded = timerMenuOpen,
+                            onDismissRequest = { timerMenuOpen = false },
+                            offset = timerShift,
+                            modifier = Modifier.onSizeChanged { timerMenuWidth = it.width },
+                        ) {
+                            LockTimeout.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.label()) },
+                                    trailingIcon = if (option == lockTimeout) {
+                                        { Icon(SfIcons.Check, contentDescription = null) }
+                                    } else {
+                                        null
+                                    },
+                                    onClick = {
+                                        CollectionLocks.setLockTimeout(option)
+                                        timerMenuOpen = false
+                                    },
+                                )
+                            }
                         }
                     }
                 }
