@@ -247,9 +247,9 @@
     <string name="indonesian">Indonesian</string>
     <string name="hindi">Hindi</string>
 
-    <!-- Batch 1 Indian regional languages. An autonym is the same word in
-         every locale -- it is the name of the language written in that
-         language -- so these are not translated and no catalogue has to carry
+        <!-- Batch 1 Indian regional languages. An autonym is the same word in
+         every locale - it is the name of the language written in that
+         language - so these are not translated and no catalogue has to carry
          a copy. -->
     <string name="assamese" translatable="false">অসমীয়া</string>
     <string name="bengali" translatable="false">বাংলা</string>
