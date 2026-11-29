@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.music.bitchord.audio.LiveLevelMeter
 import com.music.bitchord.audio.RecognitionResult
 import com.music.bitchord.audio.RecognitionStage
 import com.music.bitchord.audio.RecognizedSong
@@ -113,6 +114,7 @@ fun VoiceSearchDialog(
 
     val recognition = remember { SongRecognition() }
     val speech = remember { speechToText() }
+    val meter = remember { LiveLevelMeter() }
 
     LaunchedEffect(action, attempt) {
         stage = VoiceStage.LISTENING
@@ -125,6 +127,10 @@ fun VoiceSearchDialog(
         problem = null
         captureProgress = 0f
         levels.clear()
+        // The raw readings on both paths go through the same meter, so the song
+        // capture's RMS is drawn on the recogniser's scale instead of sitting
+        // near the bottom of the panel.
+        meter.reset()
         when (action) {
             VoiceAction.VOICE_SEARCH -> {
                 if (!speech.isAvailable) {
@@ -135,7 +141,7 @@ fun VoiceSearchDialog(
                     // The words appear as they are recognised, rather than only
                     // once the recogniser decides the sentence is over.
                     onPartial = { partial = it },
-                    onRms = levels::push,
+                    onRms = { reading -> levels.push(meter.accept(reading)) },
                 )
                 if (text.isNullOrBlank()) {
                     stage = VoiceStage.PROBLEM
@@ -150,7 +156,7 @@ fun VoiceSearchDialog(
                 when (
                     val result = recognition.listen(
                         onAmplitude = { level ->
-                            levels.push(level)
+                            levels.push(meter.accept(level))
                             // The capture is a fixed few seconds; the bar is how
                             // much of it has been heard rather than a guess.
                             captureProgress = (captureProgress + 1f / (CAPTURE_BAR_TICKS)).coerceIn(0f, 1f)
@@ -201,6 +207,9 @@ fun VoiceSearchDialog(
         onDispose {
             speech.cancel()
             recognition.stop()
+            // Nothing of this attempt's level survives it: the next sheet opens
+            // on a flat line rather than on the last frame of this one.
+            meter.reset()
         }
     }
 

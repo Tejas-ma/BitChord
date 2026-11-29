@@ -58,6 +58,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.audio.AcrCloudConfig
+import com.music.bitchord.audio.LiveLevelMeter
 import com.music.bitchord.audio.RecognitionResult
 import com.music.bitchord.audio.RecognitionStage
 import com.music.bitchord.audio.SongRecognition
@@ -137,6 +138,10 @@ fun VoiceInputDialog(
     var heard by remember { mutableStateOf("") }
     var problem by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
+    // One meter for the sheet, reset per attempt: the capture's raw RMS and
+    // the speech recogniser's own scale both go through it, so the waveform
+    // moves the same way whichever tab is listening.
+    val meter = remember { LiveLevelMeter() }
 
     /** A recognised answer: fill the field, run the search, and get out of the way. */
     fun searchAndClose(query: String) {
@@ -158,9 +163,14 @@ fun VoiceInputDialog(
         // second whatever the device's buffer size, and an old level can never
         // queue up behind a slow frame.
         val levels = Channel<Float>(Channel.CONFLATED)
+        meter.reset()
         val levelPump = launch {
+            // Smoothed here rather than in the capture: this loop already runs
+            // at the display's pace, so the attack and release are measured in
+            // time on screen rather than in how often the microphone happens
+            // to hand over a buffer.
             for (value in levels) {
-                level = value
+                level = meter.accept(value)
                 delay(40)
             }
         }
@@ -220,6 +230,7 @@ fun VoiceInputDialog(
             listening = false
             matching = false
             level = 0f
+            meter.reset()
             // Also covers a cancelled capture: the microphone must not stay
             // open because a coroutine has not resumed yet.
             runCatching { recognition.stop() }

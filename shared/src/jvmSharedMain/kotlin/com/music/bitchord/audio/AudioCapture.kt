@@ -5,6 +5,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.log10
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -125,13 +126,19 @@ fun PcmRecording.hasSignal(): Boolean {
 }
 
 /**
- * The live level of [samples] as a fraction of full scale, 0..1.
+ * The live level of [samples], 0..1, on the same decibel scale the voice
+ * recogniser reports on.
  *
  * Root mean square, not peak: the recognition sheet's waveform is scaled by
  * this, and a peak meter spends most of a voice at full height while an RMS
- * meter follows the loudness actually heard. The display gain is there
- * because speech sits far below full scale; it is clamped, so it can fill the
- * waveform but never overflow it.
+ * meter follows the loudness actually heard.
+ *
+ * The decibel mapping is what makes the song path move like the voice path. A
+ * linear fraction of full scale is a terrible display scale for a microphone:
+ * a track playing across the room and a hum close to the mouth differ by tens
+ * of decibels but only by a few percent of full scale, so both arrive as a
+ * nearly flat line at the bottom of the waveform. [levelOfRms] spreads that
+ * range across the whole height instead.
  */
 fun amplitudeOf(samples: ShortArray, from: Int = 0, to: Int = samples.size): Float {
     if (to <= from) return 0f
@@ -140,9 +147,29 @@ fun amplitudeOf(samples: ShortArray, from: Int = 0, to: Int = samples.size): Flo
         val value = samples[index] / 32_768.0
         sum += value * value
     }
-    val rms = sqrt(sum / (to - from)).toFloat()
-    return (rms * 4.2f).coerceIn(0f, 1f)
+    return levelOfRms(sqrt(sum / (to - from)))
 }
+
+/**
+ * [rms], a fraction of full scale, as the level the recognition sheet draws.
+ *
+ * [LEVEL_FLOOR_DB] is the quietest level worth drawing — below it is the room
+ * rather than the listener — and [LEVEL_CEILING_DB] is where the waveform is
+ * full, which is a voice close to the microphone rather than a clipped master
+ * recording. Everything a microphone realistically captures falls between the
+ * two, so a quiet hum, a sung line and a track playing out loud all deflect.
+ */
+fun levelOfRms(rms: Double): Float {
+    if (rms <= 1e-7) return 0f
+    val db = 20.0 * log10(rms)
+    return ((db - LEVEL_FLOOR_DB) / (LEVEL_CEILING_DB - LEVEL_FLOOR_DB)).toFloat().coerceIn(0f, 1f)
+}
+
+/** The quietest level the waveform shows, in dBFS; below it is room noise. */
+const val LEVEL_FLOOR_DB: Double = -55.0
+
+/** The level at which the waveform is full, in dBFS: a voice close to the mic. */
+const val LEVEL_CEILING_DB: Double = -18.0
 
 /**
  * This capture brought gently up toward [TARGET_RMS] before it is fingerprinted.
