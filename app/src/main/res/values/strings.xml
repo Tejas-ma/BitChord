@@ -246,6 +246,33 @@
     <string name="portuguese">Portuguese</string>
     <string name="indonesian">Indonesian</string>
     <string name="hindi">Hindi</string>
+
+    <!-- Batch 1 Indian regional languages. An autonym is the same word in
+         every locale -- it is the name of the language written in that
+         language -- so these are not translated and no catalogue has to carry
+         a copy. -->
+    <string name="assamese" translatable="false">অসমীয়া</string>
+    <string name="bengali" translatable="false">বাংলা</string>
+    <string name="bhojpuri" translatable="false">भोजपुरी</string>
+    <string name="bodo" translatable="false">बड़ो</string>
+    <string name="dogri" translatable="false">डोगरी</string>
+    <string name="gujarati" translatable="false">ગુજરાતી</string>
+    <string name="kannada" translatable="false">ಕನ್ನಡ</string>
+    <string name="kashmiri" translatable="false">کٲشُر</string>
+    <string name="konkani" translatable="false">कोंकणी</string>
+    <string name="maithili" translatable="false">मैथिली</string>
+    <string name="malayalam" translatable="false">മലയാളം</string>
+    <string name="manipuri" translatable="false">মৈতৈলোন্</string>
+    <string name="marathi" translatable="false">मराठी</string>
+    <string name="nepali" translatable="false">नेपाली</string>
+    <string name="odia" translatable="false">ଓଡ଼ିଆ</string>
+    <string name="punjabi" translatable="false">ਪੰਜਾਬੀ</string>
+    <string name="sanskrit" translatable="false">संस्कृतम्</string>
+    <string name="santali" translatable="false">ᱥᱟᱱᱛᱟᱲᱤ</string>
+    <string name="sindhi" translatable="false">سنڌي</string>
+    <string name="tamil" translatable="false">தமிழ்</string>
+    <string name="telugu" translatable="false">తెలుగు</string>
+    <string name="urdu" translatable="false">اردو</string>
     <string name="japanese">Japanese</string>
     <string name="russian">Russian</string>
     <string name="chinese">Chinese (Simplified)</string>
