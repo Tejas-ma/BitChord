@@ -39,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.audio.RecognitionResult
+import com.music.bitchord.audio.RecognitionStage
 import com.music.bitchord.audio.RecognizedSong
 import com.music.bitchord.audio.SongRecognition
 import com.music.bitchord.audio.speechToText
@@ -103,6 +104,9 @@ fun VoiceSearchDialog(
     var partial by remember { mutableStateOf("") }
     var heard by remember { mutableStateOf<String?>(null) }
     var identified by remember { mutableStateOf<RecognizedSong?>(null) }
+    var matchedStage by remember { mutableStateOf(RecognitionStage.FINGERPRINT) }
+    var heardLyrics by remember { mutableStateOf<String?>(null) }
+    var liveStage by remember { mutableStateOf(RecognitionStage.FINGERPRINT) }
     var problem by remember { mutableStateOf<String?>(null) }
     var captureProgress by remember { mutableFloatStateOf(0f) }
     val levels = remember { mutableStateListOf<Float>() }
@@ -115,6 +119,9 @@ fun VoiceSearchDialog(
         partial = ""
         heard = null
         identified = null
+        matchedStage = RecognitionStage.FINGERPRINT
+        heardLyrics = null
+        liveStage = RecognitionStage.FINGERPRINT
         problem = null
         captureProgress = 0f
         levels.clear()
@@ -149,16 +156,24 @@ fun VoiceSearchDialog(
                             captureProgress = (captureProgress + 1f / (CAPTURE_BAR_TICKS)).coerceIn(0f, 1f)
                         },
                         onCaptureComplete = { stage = VoiceStage.MATCHING },
+                        // Which fallback is working, so "matching" is never a
+                        // single unexplained spinner: the cascade tries the
+                        // recording, a configured ACRCloud, the hummed melody
+                        // and then the sung words, in that order.
+                        onStage = { started -> liveStage = started },
                     )
                 ) {
                     is RecognitionResult.Match -> {
                         identified = result.song
+                        matchedStage = result.stage
+                        heardLyrics = result.heardLyrics
                         stage = VoiceStage.IDENTIFIED
                     }
 
-                    RecognitionResult.NoMatch -> {
+                    is RecognitionResult.NoMatch -> {
                         stage = VoiceStage.PROBLEM
-                        problem = "Shazam did not recognise that. Try again while the track is playing."
+                        problem = result.hint
+                            ?: "Nothing recognised that. Try again while the track plays, or hum or sing a line of it."
                     }
 
                     RecognitionResult.Silent -> {
@@ -250,7 +265,12 @@ fun VoiceSearchDialog(
 
                     VoiceStage.MATCHING -> {
                         Text(
-                            "Checking which track that is…",
+                            when (liveStage) {
+                                RecognitionStage.FINGERPRINT -> "Checking which track that is…"
+                                RecognitionStage.ACRCLOUD -> "Checking the hum against ACRCloud…"
+                                RecognitionStage.MELODY -> "Matching the melody…"
+                                RecognitionStage.LYRICS -> "Matching the words to a track…"
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color.White.copy(alpha = 0.86f),
                         )
@@ -297,7 +317,26 @@ fun VoiceSearchDialog(
                                 color = Color.White.copy(alpha = 0.7f),
                             )
                         }
+                        heardLyrics?.takeIf(String::isNotBlank)?.let { words ->
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "\u201C$words\u201D",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.6f),
+                            )
+                        }
                         Spacer(Modifier.height(8.dp))
+                        Text(
+                            when (matchedStage) {
+                                RecognitionStage.FINGERPRINT -> "Matched from the recording itself."
+                                RecognitionStage.ACRCLOUD -> "Matched through ACRCloud."
+                                RecognitionStage.MELODY -> "Matched from the melody you hummed."
+                                RecognitionStage.LYRICS -> "Matched from the words you sang."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.5f),
+                        )
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             "Searching your sources will find it on whichever catalogue has it.",
                             style = MaterialTheme.typography.bodySmall,

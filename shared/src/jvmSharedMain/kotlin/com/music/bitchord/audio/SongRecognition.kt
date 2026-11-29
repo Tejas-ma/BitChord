@@ -42,14 +42,25 @@ data class RecognizedSong(
 /**
  * What one listen produced.
  *
- * [NoMatch] is the ordinary answer for a hum, a conversation or a track
- * Shazam does not have — kept apart from [Failed] so the UI does not offer a
- * retry for something a retry cannot fix.
+ * [NoMatch] is the ordinary answer for a hum, a conversation or a track no
+ * catalogue has — kept apart from [Failed] so the UI does not offer a retry for
+ * something a retry cannot fix. Its [NoMatch.hint] says why the last stage
+ * could not help, when there is something useful to say.
  */
 sealed interface RecognitionResult {
-    data class Match(val song: RecognizedSong) : RecognitionResult
+    /**
+     * A song to search for. [stage] says which stage of the cascade answered —
+     * the recording's fingerprint, ACRCloud, the hummed melody or the sung
+     * words — and [heardLyrics] carries the transcript when the words were what
+     * matched, so the sheet can show what it heard.
+     */
+    data class Match(
+        val song: RecognizedSong,
+        val stage: RecognitionStage = RecognitionStage.FINGERPRINT,
+        val heardLyrics: String? = null,
+    ) : RecognitionResult
 
-    data object NoMatch : RecognitionResult
+    data class NoMatch(val hint: String? = null) : RecognitionResult
 
     data object Silent : RecognitionResult
 
@@ -190,14 +201,23 @@ object ShazamClient {
 }
 
 /**
- * Listens once and recognizes what is playing.
+ * Listens once and identifies what made the sound: a track playing out loud,
+ * a tune being hummed, or a line being sung.
  *
- * The only thing above the microphone and the network: capture → fingerprint →
- * Shazam. A caller that wants the search to run afterwards does not need
- * anything else from here; [RecognitionResult.Match.song] carries the query.
+ * The caller never chooses which. Capture happens once, Shazam is asked first
+ * while the microphone is still filling (a track that answers at five seconds
+ * ends the listen there), and when the recording's own fingerprint misses, the
+ * same buffer goes through [IdentificationCascade] — ACRCloud if configured,
+ * then the hummed melody, then the sung words. [RecognitionResult.Match.stage]
+ * carries which of them answered, and [RecognitionResult.Match.song] carries
+ * the query a caller needs to search with.
  */
 class SongRecognition(
     private val recorder: PcmRecorder = PcmRecorder(),
+    /** The learned melodies a hum is matched against, offline. */
+    private val melodyStore: MelodySignatureStore = MelodySignatureStore(),
+    /** The platform's lyric transcriber — in-app on Android, a local tool on desktop. */
+    private val lyrics: LyricExtractor = lyricExtractor(),
 ) {
 
     /**
@@ -214,12 +234,19 @@ class SongRecognition(
      * The early check runs on its own coroutine: the recorder's checkpoint call
      * comes from the thread reading the line, and computing an FFT there would
      * stall the reads and drop audio.
+     *
+     * [acrCloud] is the listener's own key pair, or null when they have not
+     * configured one; with it the cascade has a matcher built for hums before
+     * it falls back to the local melody cache and the lyric stage.
      */
     suspend fun listen(
         durationMs: Int = CAPTURE_MS,
+        acrCloud: AcrCloudConfig? = null,
         onAmplitude: (Float) -> Unit = {},
         /** Called once the capture has finished and the match request is about to start. */
         onCaptureComplete: () -> Unit = {},
+        /** Called as each stage of the fallback cascade starts. */
+        onStage: (RecognitionStage) -> Unit = {},
     ): RecognitionResult {
         if (!recorder.isAvailable) return RecognitionResult.Unsupported
         val scoring = CoroutineScope(Dispatchers.Default + SupervisorJob())
@@ -261,20 +288,52 @@ class SongRecognition(
                 null
             }
             if (earlySong != null) return RecognitionResult.Match(earlySong)
-            // Only score the full window when it holds more than the window the
-            // early check already answered for.
-            val holdsMore = captured.durationMs > checkpointMs + 750L
-            val outcome = if (!announced.get() || holdsMore) {
-                resolve(recording)
-            } else {
-                Result.success(null)
+            // The early window has already been fingerprinted while the capture
+            // ran on. Everything after it — the full-window fingerprint and the
+            // hum and lyric stages — starts here, on the complete capture.
+            var computed: MelodyContour? = null
+            val contourOf: suspend () -> MelodyContour = {
+                computed ?: withContext(Dispatchers.Default) {
+                    MelodyContours.extract(recording.samples, recording.sampleRate)
+                }.also { computed = it }
             }
-            return outcome.fold(
-                onSuccess = { song ->
-                    if (song == null) RecognitionResult.NoMatch else RecognitionResult.Match(song)
+            val cascade = IdentificationCascade(
+                fingerprint = { audio -> ShazamClient.identify(audio) },
+                acrCloud = if (acrCloud != null && acrCloud.isConfigured) {
+                    { audio ->
+                        AcrCloudClient.identify(
+                            recording = audio,
+                            host = acrCloud.host,
+                            accessKey = acrCloud.accessKey,
+                            accessSecret = acrCloud.accessSecret,
+                        )
+                    }
+                } else {
+                    null
                 },
-                onFailure = { RecognitionResult.Failed(it.message ?: "Could not reach Shazam") },
+                melody = { contour -> melodyStore.recall(contour).firstOrNull() },
+                lyrics = { audio ->
+                    // Strict exclusive handoff: the PCM line is closed before
+                    // the lyric transcriber opens the microphone, so Android's
+                    // recogniser never contends with the capture.
+                    recorder.stop()
+                    if (!lyrics.isAvailable) {
+                        Result.success(null as LyricPhrase?)
+                    } else {
+                        runCatching {
+                            val heard = lyrics.listen(audio)
+                            val query = SungLyrics.searchPhrase(heard.orEmpty())
+                            if (heard != null && !query.isNullOrBlank()) LyricPhrase(heard, query) else null
+                        }
+                    }
+                },
+                remember = melodyStore::remember,
+                lyricUnavailable = {
+                    lyrics.unavailableReason ?: "Nothing sung could be made out — try again closer to the microphone."
+                },
+                onStage = onStage,
             )
+            return cascade.identify(recording) { contourOf() }
         } finally {
             scoring.cancel()
         }

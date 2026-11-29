@@ -67,7 +67,18 @@
     <td width="50%" valign="top">
 
 #### Experience
-- **Voice search and Identify Song** — speak a request, or let the microphone name the track playing around you, with a live waveform while it listens; on desktop the same sheet names a track from the microphone.
+- **Voice search and Identify Song** — speak a request, or tap the microphone once to name whatever is around you: a song playing out loud, a tune you hum, or a line you sing. One tap, no mode to choose, no other app involved; the sheet shows which stage is working and how it knew. On desktop the same sheet names a track from the microphone.
+
+#### How Identify Song listens
+
+One recording goes through four stages in order, and the first one that answers ends it:
+
+1. **The recording's own fingerprint** — what is playing out loud is matched against the catalogue the way a fingerprint matcher does, from the peaks in the audio.
+2. **ACRCloud**, when you have added your own keys in Settings, matchers humming and singing against its catalogue.
+3. **The melody** — the pitch tracking draws the semitone steps of the tune you hummed (`MelodyContour`). Steps survive a change of key, of octave and of voice, so the same tune hummed by anyone lines up. Melodies BitChord has already named are kept on the device, which is how a repeat hum is answered with no connection at all.
+4. **The words** — a sung line is transcribed in the app, its filler syllables ("la la la", "ooh") are dropped, and the remaining phrase becomes the search, so your downloads and the online catalogues answer together with your own files first.
+
+The microphone is handed from stage to stage, never held by two recorders, and it is released as soon as the recording ends. Android transcribes sung words with the platform's in-app recogniser; on Windows, macOS and Linux the lyric stage uses a local speech-to-text tool (`whisper-cli` or `whisper` on `PATH`, or whatever `BITCHORD_STT_COMMAND` names) and simply reports that it is unavailable when none is installed — the first three stages still work.
 - **Every screen** — a remote-first Android TV interface, a Wear OS remote-and-speaker app, and Windows, macOS and Linux desktop builds from the same code.
 - **Command palette** (desktop) — a fuzzy keyboard jump to any song, playlist, output or player action.
 - **Animated album canvas** — motion artwork on the now-playing screen.

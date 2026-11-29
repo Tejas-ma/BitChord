@@ -1,7 +1,5 @@
 package com.music.bitchord.ui.components
 
-import android.content.Intent
-import android.widget.Toast
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -59,28 +57,19 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
-import com.music.bitchord.audio.AcrCloudClient
-import com.music.bitchord.audio.PcmRecorder
-import com.music.bitchord.audio.SAMPLE_RATE
+import com.music.bitchord.audio.AcrCloudConfig
 import com.music.bitchord.audio.RecognitionResult
+import com.music.bitchord.audio.RecognitionStage
 import com.music.bitchord.audio.SongRecognition
-import com.music.bitchord.audio.hasSignal
 import com.music.bitchord.audio.speechToText
 import com.music.bitchord.data.settings.AppSettings
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.sin
 
 private enum class Tab { VOICE, SONG }
-
-private enum class SongMode { PLAYING, HUM }
-
-/** The ten seconds ACRCloud's matcher wants for a hummed line. */
-private const val HUM_CAPTURE_MS = 10_000
 
 /** The sheet's own palette: charcoal, matte grey and white, nothing else. */
 private val SheetBackground = Color(0xFF161618)
@@ -90,7 +79,13 @@ private val MutedText = Color(0xFF9A9AA0)
 
 /**
  * The search field's microphone: say what to search for, or let the app name
- * what is playing or what was hummed and search for that.
+ * what is playing, what was hummed or what was sung.
+ *
+ * There is no mode to choose. The song tab is one "identify" tap: the capture
+ * runs once, Shazam answers a recording played out loud, and the same audio
+ * falls through to ACRCloud (when keys are configured), the hummed melody and
+ * finally the sung words inside [SongRecognition] — the sheet only shows which
+ * stage is working and where the answer came from.
  *
  * Every answer ends in [onQuery] — the field is filled and the unified search
  * runs — so a match from any path lands on the same all-sources page instead of
@@ -118,7 +113,6 @@ fun VoiceInputDialog(
     val context = LocalContext.current
     val speech = remember { speechToText() }
     val recognition = remember { SongRecognition() }
-    val recorder = remember { PcmRecorder() }
 
     val acrCloudHost by AppSettings.acrCloudHost.collectAsStateWithLifecycle()
     val acrCloudAccessKey by AppSettings.acrCloudAccessKey.collectAsStateWithLifecycle()
@@ -127,11 +121,18 @@ fun VoiceInputDialog(
     // The switch and the three fields are one answer; read it through the
     // setting's own gate so the sheet cannot drift from the settings row.
     val acrCloudReady = acrCloudEnabled && AppSettings.hasValidAcrCloudConfig
+    val acrCloud = remember(acrCloudReady, acrCloudHost, acrCloudAccessKey, acrCloudAccessSecret) {
+        if (acrCloudReady) {
+            AcrCloudConfig(host = acrCloudHost, accessKey = acrCloudAccessKey, accessSecret = acrCloudAccessSecret)
+        } else {
+            null
+        }
+    }
 
     var tab by remember { mutableStateOf(Tab.VOICE) }
-    var songMode by remember { mutableStateOf(SongMode.PLAYING) }
     var listening by remember { mutableStateOf(false) }
     var matching by remember { mutableStateOf(false) }
+    var stage by remember { mutableStateOf(RecognitionStage.FINGERPRINT) }
     var level by remember { mutableFloatStateOf(0f) }
     var heard by remember { mutableStateOf("") }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -144,45 +145,10 @@ fun VoiceInputDialog(
         onDismiss()
     }
 
-    /**
-     * Google's own Sound Search, by package name.
-     *
-     * It is the fallback for a hum when there are no ACRCloud keys: Google's
-     * matcher answers hums too, and its answer arrives as a YouTube or YouTube
-     * Music link — which BitChord's manifest claims, so the result comes back
-     * into the app rather than stopping in another one.
-     */
-    fun openGoogle() {
-        val intent = Intent("com.google.android.googlequicksearchbox.MUSIC_SEARCH")
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val available = runCatching {
-            intent.resolveActivity(context.packageManager) != null
-        }.getOrDefault(false)
-        val opened = available && runCatching {
-            context.startActivity(intent)
-            true
-        }.getOrDefault(false)
-        if (opened) {
-            onDismiss()
-        } else {
-            problem = context.getString(R.string.google_search_unavailable)
-            Toast.makeText(context, R.string.google_search_unavailable, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    LaunchedEffect(tab, songMode, attempt, acrCloudReady) {
-        // A hum with no ACRCloud keys has nothing to record into; Google listens
-        // instead, and the sheet closes behind it.
-        if (tab == Tab.SONG && songMode == SongMode.HUM && !acrCloudReady) {
-            // The effect only re-runs on a tab/mode/retry change, so this is
-            // one launch per attempt — including Try again after a device with
-            // no Sound Search answered with the fallback toast.
-            onPausePlayback()
-            openGoogle()
-            return@LaunchedEffect
-        }
+    LaunchedEffect(tab, attempt, acrCloud) {
         listening = true
         matching = false
+        stage = RecognitionStage.FINGERPRINT
         level = 0f
         heard = ""
         problem = null
@@ -210,10 +176,9 @@ fun VoiceInputDialog(
         // begins by tearing down whatever the last one opened.
         runCatching { speech.cancel() }
         runCatching { recognition.stop() }
-        runCatching { recorder.stop() }
         try {
-            when {
-                tab == Tab.VOICE -> {
+            when (tab) {
+                Tab.VOICE -> {
                     if (!speech.isAvailable) {
                         problem = context.getString(R.string.voice_no_recognizer)
                         return@LaunchedEffect
@@ -229,54 +194,24 @@ fun VoiceInputDialog(
                     }
                 }
 
-                songMode == SongMode.PLAYING -> when (
+                Tab.SONG -> when (
                     val result = recognition.listen(
+                        acrCloud = acrCloud,
                         onAmplitude = publishLevel,
                         onCaptureComplete = { matching = true },
+                        onStage = { started -> stage = started },
                     )
                 ) {
                     is RecognitionResult.Match -> searchAndClose(result.song.searchQuery)
-                    RecognitionResult.NoMatch -> problem = context.getString(R.string.song_no_match)
-                    RecognitionResult.Silent -> problem = context.getString(R.string.song_silent)
-                    RecognitionResult.Unsupported -> problem = context.getString(R.string.song_mic_unavailable)
-                    is RecognitionResult.Failed -> problem = result.reason
-                }
 
-                else -> {
-                    val captured = recorder.record(HUM_CAPTURE_MS, publishLevel)
-                    if (captured == null || captured.samples.isEmpty()) {
-                        problem = context.getString(R.string.song_mic_unavailable)
-                        return@LaunchedEffect
-                    }
-                    // The recorder tags the device's true rate; ACRCloud wants
-                    // 16 kHz mono, so normalise before checking the level and
-                    // before the client builds the request. Ten seconds of
-                    // windowed-sinc conversion is millions of operations, so
-                    // it runs on Default rather than on this (main) coroutine.
-                    val (recording, audible) = withContext(Dispatchers.Default) {
-                        val normalized = captured.resampledTo(SAMPLE_RATE)
-                        normalized to normalized.hasSignal()
-                    }
-                    if (!audible) {
-                        problem = context.getString(R.string.song_silent)
-                        return@LaunchedEffect
-                    }
-                    matching = true
-                    AcrCloudClient.identify(
-                        recording = recording,
-                        host = acrCloudHost,
-                        accessKey = acrCloudAccessKey,
-                        accessSecret = acrCloudAccessSecret,
-                    ).fold(
-                        onSuccess = { song ->
-                            if (song == null) {
-                                problem = context.getString(R.string.song_no_match)
-                            } else {
-                                searchAndClose(song.searchQuery)
-                            }
-                        },
-                        onFailure = { problem = context.getString(R.string.song_no_match) },
-                    )
+                    is RecognitionResult.NoMatch -> problem =
+                        result.hint ?: context.getString(R.string.song_no_match)
+
+                    RecognitionResult.Silent -> problem = context.getString(R.string.song_silent)
+
+                    RecognitionResult.Unsupported -> problem = context.getString(R.string.song_mic_unavailable)
+
+                    is RecognitionResult.Failed -> problem = result.reason
                 }
             }
         } finally {
@@ -285,9 +220,10 @@ fun VoiceInputDialog(
             listening = false
             matching = false
             level = 0f
-            // Also covers a cancelled Shazam capture: the microphone must not
-            // stay open because a coroutine has not resumed yet.
+            // Also covers a cancelled capture: the microphone must not stay
+            // open because a coroutine has not resumed yet.
             runCatching { recognition.stop() }
+            runCatching { speech.cancel() }
         }
     }
 
@@ -296,7 +232,6 @@ fun VoiceInputDialog(
     // being asked about, and a recogniser left alive holds it for seconds.
     DisposableEffect(Unit) {
         onDispose {
-            runCatching { recorder.stop() }
             runCatching { recognition.stop() }
             runCatching { speech.cancel() }
         }
@@ -351,41 +286,18 @@ fun VoiceInputDialog(
                         },
                     )
 
-                    if (tab == Tab.SONG) {
-                        Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ModePill(
-                                label = stringResource(R.string.song_playing_music),
-                                selected = songMode == SongMode.PLAYING,
-                                onClick = {
-                                    if (songMode != SongMode.PLAYING) {
-                                        songMode = SongMode.PLAYING
-                                        attempt++
-                                    }
-                                },
-                            )
-                            ModePill(
-                                label = stringResource(R.string.song_hum_or_sing),
-                                selected = songMode == SongMode.HUM,
-                                onClick = {
-                                    if (songMode != SongMode.HUM) {
-                                        songMode = SongMode.HUM
-                                        attempt++
-                                    }
-                                },
-                            )
-                        }
-                    }
-
                     Spacer(Modifier.height(18.dp))
                     FlowingWaveform(level = level, listening = listening)
                     Spacer(Modifier.height(14.dp))
 
                     val status = problem ?: when {
-                        matching -> stringResource(R.string.song_matching)
+                        matching -> when (stage) {
+                            RecognitionStage.MELODY -> stringResource(R.string.song_matching_melody)
+                            RecognitionStage.LYRICS -> stringResource(R.string.song_matching_lyrics)
+                            else -> stringResource(R.string.song_matching)
+                        }
                         tab == Tab.VOICE -> stringResource(R.string.voice_listening)
-                        songMode == SongMode.PLAYING -> stringResource(R.string.song_listening)
-                        else -> stringResource(R.string.hum_listening)
+                        else -> stringResource(R.string.song_listening)
                     }
                     Text(
                         text = status,
@@ -404,7 +316,7 @@ fun VoiceInputDialog(
                         )
                     }
 
-                    if (tab == Tab.SONG && songMode == SongMode.HUM && !acrCloudReady) {
+                    if (problem != null && tab == Tab.SONG && !acrCloudReady) {
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = stringResource(R.string.acrcloud_not_configured),
@@ -425,9 +337,9 @@ fun VoiceInputDialog(
                                 emphasised = true,
                                 onClick = { attempt++ },
                             )
-                            TextButton(onClick = { openGoogle() }) {
+                            TextButton(onClick = onDismiss) {
                                 Text(
-                                    text = stringResource(R.string.use_google_instead),
+                                    text = stringResource(R.string.close),
                                     color = Color.White.copy(alpha = 0.68f),
                                     fontSize = 13.sp,
                                 )
@@ -435,17 +347,19 @@ fun VoiceInputDialog(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        ActionPill(
-                            label = stringResource(R.string.close),
-                            emphasised = true,
-                            onClick = onDismiss,
-                        )
+                    if (problem == null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            ActionPill(
+                                label = stringResource(R.string.close),
+                                emphasised = true,
+                                onClick = onDismiss,
+                            )
+                        }
                     }
                 }
             }
@@ -504,37 +418,6 @@ private fun TabButton(
                 fontWeight = if (selected) FontWeight.W600 else FontWeight.W400,
             ),
             color = if (selected) Color.White else MutedText,
-        )
-    }
-}
-
-/** "Playing music" / "Hum or sing", the song tab's own choice. */
-@Composable
-private fun ModePill(label: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (selected) SelectedPill else Color.Transparent)
-            .border(
-                width = 1.dp,
-                color = if (selected) Color.Transparent else Color.White.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(50),
-            )
-            .clickable(
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() },
-                onClick = onClick,
-            )
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontSize = 13.sp,
-                fontWeight = if (selected) FontWeight.W600 else FontWeight.W400,
-            ),
-            color = if (selected) Color.White else Color.White.copy(alpha = 0.62f),
         )
     }
 }
