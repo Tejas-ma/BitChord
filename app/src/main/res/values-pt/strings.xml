@@ -1475,6 +1475,37 @@
     <string name="bit_perfect_status_inexact">%1$s · não exato: esta fonte não é PCM sem perdas</string>
     <string name="bit_perfect_status_waiting">Aguardando uma faixa sem perdas em uma saída compatível</string>
     <string name="bit_perfect_status_unavailable">Indisponível para esta faixa (%1$s)</string>
+    <string name="lan_sync">Reprodução e fila na LAN</string>
+    <string name="lan_sync_subtitle">Acompanhe seus outros dispositivos conectados neste Wi-Fi, sem emparelhar</string>
+    <string name="diwali_title">O BitChord deseja um feliz Diwali</string>
+    <string name="diwali_subtitle">Que este festival de luzes encha sua casa de alegria e seus dias de música.</string>
+    <string name="diwali_cta">Vamos celebrar</string>
+    <string name="automatic_addon_usage">Automatic addon usage</string>
+    <string name="automatic_addon_usage_subtitle">Use addons automatically for playback and quality upgrades. Off keeps them saved and usable by hand.</string>
+    <!-- Song recognition and voice search -->
+    <string name="song_recognition">Song recognition</string>
+    <string name="acrcloud">ACRCloud</string>
+    <string name="acrcloud_configured">Connected · %1$s</string>
+    <string name="acrcloud_not_configured">Add ACRCloud API keys in Settings for more reliable hum and singing recognition</string>
+    <string name="acrcloud_description">Recognise hummed or sung lines with your own ACRCloud project.</string>
+    <string name="acrcloud_host">Host</string>
+    <string name="acrcloud_access_key">Access Key</string>
+    <string name="acrcloud_access_secret">Access Secret</string>
+    <string name="acrcloud_clear">Clear / Disconnect</string>
+    <string name="voice_tab">Voice</string>
+    <string name="song_tab">Song</string>
+    <string name="voice_listening">Listening...</string>
+    <string name="song_listening">Listening...</string>
+    <string name="song_matching">Matching...</string>
+    <string name="song_matching_melody">Matching the melody...</string>
+    <string name="song_matching_lyrics">Matching the words...</string>
+    <string name="voice_nothing_heard">Nothing was heard. Try again.</string>
+    <string name="voice_no_recognizer">Voice search is not available on this device.</string>
+    <string name="song_no_match">No match found.</string>
+    <string name="song_silent">That was too quiet to recognise.</string>
+    <string name="song_mic_unavailable">The microphone could not be opened.</string>
+    <string name="set_custom_cover">Set custom cover</string>
+    <string name="remove_custom_cover">Remove custom cover</string>
     <string name="find_a_playlist">Buscar playlist</string>
     <string name="no_playlists_match">Nenhuma playlist corresponde a “%1$s”</string>
     <string name="hide_lyrics_preview">Ocultar letra</string>
@@ -1629,4 +1660,90 @@
     <string name="replay_year_summary_minutes">Minutos ouvidos</string>
     <string name="replay_year_mute">Silenciar a história</string>
     <string name="replay_year_unmute">Ativar o som da história</string>
+<string name="lock">Lock</string>
+    
+<string name="unlock">Unlock</string>
+    
+<string name="locked_badge">Locked</string>
+    
+<string name="set_up_lock_pin">Set up Lock PIN</string>
+    
+<string name="lock_pin_setup_subtitle">This PIN protects the playlists and albums you lock on this device. It is stored only as a salted hash.</string>
+    
+<string name="lock_pin_enter">Enter PIN</string>
+    
+<string name="lock_pin_confirm">Re-enter PIN</string>
+    
+<string name="lock_pin_mismatch">The PINs don’t match. Try again.</string>
+    
+<string name="lock_pin_too_short">Use 4 to 6 digits.</string>
+    
+<string name="lock_pin_incorrect">Incorrect PIN.</string>
+    
+<string name="unlock_collection_title">Unlock “%1$s”</string>
+    
+<string name="unlock_collection_subtitle">Enter your PIN, or use biometric unlock, to open this.</string>
+    
+<string name="use_pin">Use PIN</string>
+    
+<string name="use_biometric">Use biometric unlock</string>
+    
+<string name="change_pin">Change PIN</string>
+    
+<string name="change_pin_verify_subtitle">Confirm your current PIN first.</string>
+    
+<string name="security_privacy">Security &amp; Privacy</string>
+    
+<string name="enable_biometric_unlock">Enable Biometric Unlock</string>
+    
+<string name="security_biometric_subtitle">Use your fingerprint or face to open locked playlists and albums.</string>
+    
+<string name="security_biometric_unavailable">This device has no biometric hardware, or no secure lock screen is set up.</string>
+    
+<string name="security_biometric_needs_pin">Set up a Lock PIN first.</string>
+    
+<string name="change_pin_subtitle">Update the PIN that protects locked playlists and albums.</string>
+    
+<string name="no_pin_set">No PIN set</string>
+    
+<string name="lock_pin_set">Lock PIN set</string>
+
+    
+<string name="backup_encryption_header">Backup encryption</string>
+    
+<string name="backup_passphrase">Passphrase</string>
+    
+<string name="backup_passphrase_subtitle">Backups are encrypted with AES-256-GCM before they are uploaded, once a passphrase is set.</string>
+    
+<string name="backup_passphrase_on">Encrypted (AES-256-GCM)</string>
+    
+<string name="backup_passphrase_off">Not encrypted</string>
+    
+<string name="backup_passphrase_change">Change</string>
+    
+<string name="backup_passphrase_set_title">Backup passphrase</string>
+    
+<string name="backup_passphrase_set_body">This passphrase encrypts this phone\'s backups before they are uploaded. It is never sent to Google Drive, so keep it safe: a restore needs it.</string>
+    
+<string name="backup_passphrase_required">This backup is encrypted. Enter its passphrase to continue.</string>
+    
+<string name="backup_passphrase_wrong">That passphrase did not unlock the backup, or the file is damaged. Try again.</string>
+    
+<string name="backup_passphrase_hint">Passphrase</string>
+    
+<string name="locked_timer">Locked Timer</string>
+    
+<string name="locked_timer_subtitle">How long an unlocked playlist or album stays open after you leave it.</string>
+    
+<string name="locked_timer_immediately">Immediately</string>
+    
+<string name="locked_timer_5s">5 seconds</string>
+    
+<string name="locked_timer_10s">10 seconds</string>
+    
+<string name="locked_timer_30s">30 seconds</string>
+    
+<string name="backup_account_encryption">Encrypted with your Google account</string>
+    
+<string name="backup_account_encryption_subtitle">Backups are sealed in the hidden app folder of the connected account. Restoring on another device needs the same Google account.</string>
 </resources>
