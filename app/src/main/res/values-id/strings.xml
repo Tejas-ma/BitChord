@@ -1254,12 +1254,6 @@
     </plurals>
     <string name="party_queue_full">Antrean penuh (maksimal %d lagu di pesta)</string>
 
-    <string name="paxsenix_api_key">PaxSenix API key</string>
-
-    <string name="paxsenix_api_key_configured">PaxSenix API key — configured</string>
-
-    <string name="paxsenix_api_key_missing">PaxSenix API key — optional, not configured</string>
-
 
 
 
@@ -1567,116 +1561,150 @@
     <string name="drive_backup_row_subtitle">Cadangkan dan sinkronkan Replay di semua perangkat Anda</string>
     <string name="drive_over_cellular">Sinkronkan lewat data seluler</string>
     <string name="drive_over_cellular_subtitle">Jika nonaktif, sinkronisasi otomatis menunggu Wi-Fi</string>
-
-    <!-- Not translated yet: the English text from values/strings.xml, so every
-         locale has every key. -->
-    <string name="automix_art_transition">Art transition</string>
-    <string name="automix_art_transition_subtitle">Smoothly blends cover art between tracks during AutoMix.</string>
-    <string name="automix_mini_art_transition">Mini-player art transition</string>
-    <string name="automix_mini_art_transition_subtitle">Shows artwork transitions in the mini-player during AutoMix.</string>
-    <string name="show_best_part">Best Part button</string>
-    <string name="show_best_part_subtitle">A button on the artwork that skips to the part of the song people replay most</string>
-    <string name="replay_year_open">Open your Replay %1$s</string>
-    <string name="replay_year_building">Building your year…</string>
-    <string name="replay_year_opener_start">Your</string>
-    <string name="replay_year_opener_end">in BitChord</string>
-    <string name="replay_year_opener_detail">Let’s look back at what you played.</string>
-    <string name="replay_year_minutes_start">This year you listened for</string>
+    <string name="automix_art_transition">Transisi sampul</string>
+    <string name="automix_art_transition_subtitle">Memadukan sampul antarlagu dengan mulus selama AutoMix.</string>
+    <string name="automix_mini_art_transition">Transisi sampul di pemutar mini</string>
+    <string name="automix_mini_art_transition_subtitle">Menampilkan transisi sampul di pemutar mini selama AutoMix.</string>
+    <string name="show_best_part">Tombol Bagian Terbaik</string>
+    <string name="show_best_part_subtitle">Tombol pada sampul yang melompat ke bagian lagu yang paling sering diputar ulang</string>
+    <string name="replay_year_open">Buka Replay %1$s kamu</string>
+    <string name="replay_year_building">Menyusun tahunmu…</string>
+    <string name="replay_year_opener_start">Tahun</string>
+    <string name="replay_year_opener_end">kamu di BitChord</string>
+    <string name="replay_year_opener_detail">Mari lihat kembali apa yang kamu putar.</string>
+    <string name="replay_year_minutes_start">Tahun ini kamu mendengarkan selama</string>
     <plurals name="replay_year_minutes_word">
-        <item quantity="one">minute</item>
-        <item quantity="other">minutes</item>
+        <item quantity="other">menit</item>
     </plurals>
-    <string name="replay_year_minutes_days_start">That’s</string>
-    <string name="replay_year_minutes_days_value">%1$s days</string>
-    <string name="replay_year_minutes_hours_value">%1$s hours</string>
-    <string name="replay_year_minutes_days_end">of music.</string>
-    <string name="replay_year_busiest_start">Your biggest day was</string>
-    <string name="replay_year_busiest_minutes">%1$s minutes of music in one day</string>
-    <string name="replay_year_busiest_song">Mostly %1$s</string>
-    <string name="replay_year_clock_start">You came alive around</string>
-    <string name="replay_year_night_owl">Night Owl</string>
-    <string name="replay_year_night_owl_detail">So much of your listening happened after 10 pm.</string>
-    <string name="replay_year_early_bird">Early Riser</string>
-    <string name="replay_year_early_bird_detail">Your days started with music before 10 am.</string>
-    <string name="replay_year_golden_hour">Golden Hour</string>
-    <string name="replay_year_golden_hour_detail">Evenings were when the music came out.</string>
-    <string name="replay_year_daytime">Daytime Drifter</string>
-    <string name="replay_year_daytime_detail">You kept the music going through the day.</string>
-    <string name="replay_year_all_day">Around the Clock</string>
-    <string name="replay_year_all_day_detail">Morning, noon or night, something was playing.</string>
-    <string name="replay_year_genres_start">Your sound this year</string>
-    <string name="replay_year_artist_start">Your top artist this year was…</string>
-    <string name="replay_year_minutes_together">%1$s minutes together</string>
-    <string name="replay_year_top_artists">Your top artists</string>
-    <string name="replay_year_song_start">And your song of the year…</string>
+    <string name="replay_year_minutes_days_start">Itu sama dengan</string>
+    <string name="replay_year_minutes_days_value">%1$s hari</string>
+    <string name="replay_year_minutes_hours_value">%1$s jam</string>
+    <string name="replay_year_minutes_days_end">musik.</string>
+    <string name="replay_year_busiest_start">Hari tersibukmu adalah</string>
+    <string name="replay_year_busiest_minutes">%1$s menit musik dalam sehari</string>
+    <string name="replay_year_busiest_song">Kebanyakan %1$s</string>
+    <string name="replay_year_clock_start">Kamu paling bersemangat sekitar</string>
+    <string name="replay_year_night_owl">Burung Hantu</string>
+    <string name="replay_year_night_owl_detail">Sebagian besar pendengaranmu terjadi setelah pukul 22.00.</string>
+    <string name="replay_year_early_bird">Si Bangun Pagi</string>
+    <string name="replay_year_early_bird_detail">Harimu dimulai dengan musik sebelum pukul 10.00.</string>
+    <string name="replay_year_golden_hour">Jam Emas</string>
+    <string name="replay_year_golden_hour_detail">Musik keluar saat malam tiba.</string>
+    <string name="replay_year_daytime">Pengembara Siang</string>
+    <string name="replay_year_daytime_detail">Kamu membiarkan musik terus menyala sepanjang hari.</string>
+    <string name="replay_year_all_day">Sepanjang Waktu</string>
+    <string name="replay_year_all_day_detail">Pagi, siang, atau malam, selalu ada yang diputar.</string>
+    <string name="replay_year_genres_start">Suaramu tahun ini</string>
+    <string name="replay_year_artist_start">Artis teratasmu tahun ini adalah…</string>
+    <string name="replay_year_minutes_together">%1$s menit bersama</string>
+    <string name="replay_year_top_artists">Artis teratasmu</string>
+    <string name="replay_year_song_start">Dan lagu tahun inimu…</string>
     <plurals name="replay_year_played_times">
-        <item quantity="one">Played %1$s time</item>
-        <item quantity="other">Played %1$s times</item>
+        <item quantity="other">Diputar %1$s kali</item>
     </plurals>
-    <string name="replay_year_top_songs">The rest of your top songs</string>
-    <string name="replay_year_albums">Albums you lived in</string>
-    <string name="replay_year_months">Your year, month by month</string>
-    <string name="replay_year_discovery_start">This year you explored</string>
+    <string name="replay_year_top_songs">Lagu teratasmu lainnya</string>
+    <string name="replay_year_albums">Album yang kamu tinggali</string>
+    <string name="replay_year_months">Tahunmu, bulan demi bulan</string>
+    <string name="replay_year_discovery_start">Tahun ini kamu menjelajahi</string>
     <plurals name="replay_year_songs_word">
-        <item quantity="one">song</item>
-        <item quantity="other">songs</item>
+        <item quantity="other">lagu</item>
     </plurals>
     <plurals name="replay_year_artists_word">
-        <item quantity="one">artist</item>
-        <item quantity="other">artists</item>
+        <item quantity="other">artis</item>
     </plurals>
     <plurals name="replay_year_albums_word">
-        <item quantity="one">album</item>
-        <item quantity="other">albums</item>
+        <item quantity="other">album</item>
     </plurals>
-    <string name="replay_year_summary_title">Your %1$s</string>
-    <string name="replay_year_summary_artists">Top artists</string>
-    <string name="replay_year_summary_songs">Top songs</string>
-    <string name="replay_year_summary_minutes">Minutes listened</string>
-    <string name="replay_year_mute">Mute the story</string>
-    <string name="replay_year_unmute">Unmute the story</string>
-    <string name="lock">Lock</string>
-    <string name="unlock">Unlock</string>
-    <string name="locked_badge">Locked</string>
-    <string name="set_up_lock_pin">Set up Lock PIN</string>
-    <string name="lock_pin_setup_subtitle">This PIN protects the playlists and albums you lock on this device. It is stored only as a salted hash.</string>
-    <string name="lock_pin_enter">Enter PIN</string>
-    <string name="lock_pin_confirm">Re-enter PIN</string>
-    <string name="lock_pin_mismatch">The PINs don’t match. Try again.</string>
-    <string name="lock_pin_too_short">Use 4 to 6 digits.</string>
-    <string name="lock_pin_incorrect">Incorrect PIN.</string>
-    <string name="unlock_collection_title">Unlock “%1$s”</string>
-    <string name="unlock_collection_subtitle">Enter your PIN, or use biometric unlock, to open this.</string>
-    <string name="use_pin">Use PIN</string>
-    <string name="use_biometric">Use biometric unlock</string>
-    <string name="change_pin">Change PIN</string>
-    <string name="change_pin_verify_subtitle">Confirm your current PIN first.</string>
-    <string name="security_privacy">Security &amp; Privacy</string>
-    <string name="enable_biometric_unlock">Enable Biometric Unlock</string>
-    <string name="security_biometric_subtitle">Use your fingerprint or face to open locked playlists and albums.</string>
-    <string name="security_biometric_unavailable">This device has no biometric hardware, or no secure lock screen is set up.</string>
-    <string name="security_biometric_needs_pin">Set up a Lock PIN first.</string>
-    <string name="change_pin_subtitle">Update the PIN that protects locked playlists and albums.</string>
-    <string name="no_pin_set">No PIN set</string>
-    <string name="lock_pin_set">Lock PIN set</string>
+    <string name="replay_year_summary_title">%1$s kamu</string>
+    <string name="replay_year_summary_artists">Artis teratas</string>
+    <string name="replay_year_summary_songs">Lagu teratas</string>
+    <string name="replay_year_summary_minutes">Menit didengarkan</string>
+    <string name="replay_year_mute">Bisukan cerita</string>
+    <string name="replay_year_unmute">Bunyikan cerita</string>
+<string name="lock">Lock</string>
+    
+<string name="unlock">Unlock</string>
+    
+<string name="locked_badge">Locked</string>
+    
+<string name="set_up_lock_pin">Set up Lock PIN</string>
+    
+<string name="lock_pin_setup_subtitle">This PIN protects the playlists and albums you lock on this device. It is stored only as a salted hash.</string>
+    
+<string name="lock_pin_enter">Enter PIN</string>
+    
+<string name="lock_pin_confirm">Re-enter PIN</string>
+    
+<string name="lock_pin_mismatch">The PINs don’t match. Try again.</string>
+    
+<string name="lock_pin_too_short">Use 4 to 6 digits.</string>
+    
+<string name="lock_pin_incorrect">Incorrect PIN.</string>
+    
+<string name="unlock_collection_title">Unlock “%1$s”</string>
+    
+<string name="unlock_collection_subtitle">Enter your PIN, or use biometric unlock, to open this.</string>
+    
+<string name="use_pin">Use PIN</string>
+    
+<string name="use_biometric">Use biometric unlock</string>
+    
+<string name="change_pin">Change PIN</string>
+    
+<string name="change_pin_verify_subtitle">Confirm your current PIN first.</string>
+    
+<string name="security_privacy">Security &amp; Privacy</string>
+    
+<string name="enable_biometric_unlock">Enable Biometric Unlock</string>
+    
+<string name="security_biometric_subtitle">Use your fingerprint or face to open locked playlists and albums.</string>
+    
+<string name="security_biometric_unavailable">This device has no biometric hardware, or no secure lock screen is set up.</string>
+    
+<string name="security_biometric_needs_pin">Set up a Lock PIN first.</string>
+    
+<string name="change_pin_subtitle">Update the PIN that protects locked playlists and albums.</string>
+    
+<string name="no_pin_set">No PIN set</string>
+    
+<string name="lock_pin_set">Lock PIN set</string>
 
-    <string name="backup_encryption_header">Backup encryption</string>
-    <string name="backup_passphrase">Passphrase</string>
-    <string name="backup_passphrase_subtitle">Backups are encrypted with AES-256-GCM before they are uploaded, once a passphrase is set.</string>
-    <string name="backup_passphrase_on">Encrypted (AES-256-GCM)</string>
-    <string name="backup_passphrase_off">Not encrypted</string>
-    <string name="backup_passphrase_change">Change</string>
-    <string name="backup_passphrase_set_title">Backup passphrase</string>
-    <string name="backup_passphrase_set_body">This passphrase encrypts this phone\'s backups before they are uploaded. It is never sent to Google Drive, so keep it safe: a restore needs it.</string>
-    <string name="backup_passphrase_required">This backup is encrypted. Enter its passphrase to continue.</string>
-    <string name="backup_passphrase_wrong">That passphrase did not unlock the backup, or the file is damaged. Try again.</string>
-    <string name="backup_passphrase_hint">Passphrase</string>
-    <string name="locked_timer">Locked Timer</string>
-    <string name="locked_timer_subtitle">How long an unlocked playlist or album stays open after you leave it.</string>
-    <string name="locked_timer_immediately">Immediately</string>
-    <string name="locked_timer_5s">5 seconds</string>
-    <string name="locked_timer_10s">10 seconds</string>
-    <string name="locked_timer_30s">30 seconds</string>
-    <string name="backup_account_encryption">Encrypted with your Google account</string>
-    <string name="backup_account_encryption_subtitle">Backups are sealed in the hidden app folder of the connected account. Restoring on another device needs the same Google account.</string>
+    
+<string name="backup_encryption_header">Backup encryption</string>
+    
+<string name="backup_passphrase">Passphrase</string>
+    
+<string name="backup_passphrase_subtitle">Backups are encrypted with AES-256-GCM before they are uploaded, once a passphrase is set.</string>
+    
+<string name="backup_passphrase_on">Encrypted (AES-256-GCM)</string>
+    
+<string name="backup_passphrase_off">Not encrypted</string>
+    
+<string name="backup_passphrase_change">Change</string>
+    
+<string name="backup_passphrase_set_title">Backup passphrase</string>
+    
+<string name="backup_passphrase_set_body">This passphrase encrypts this phone\'s backups before they are uploaded. It is never sent to Google Drive, so keep it safe: a restore needs it.</string>
+    
+<string name="backup_passphrase_required">This backup is encrypted. Enter its passphrase to continue.</string>
+    
+<string name="backup_passphrase_wrong">That passphrase did not unlock the backup, or the file is damaged. Try again.</string>
+    
+<string name="backup_passphrase_hint">Passphrase</string>
+    
+<string name="locked_timer">Locked Timer</string>
+    
+<string name="locked_timer_subtitle">How long an unlocked playlist or album stays open after you leave it.</string>
+    
+<string name="locked_timer_immediately">Immediately</string>
+    
+<string name="locked_timer_5s">5 seconds</string>
+    
+<string name="locked_timer_10s">10 seconds</string>
+    
+<string name="locked_timer_30s">30 seconds</string>
+    
+<string name="backup_account_encryption">Encrypted with your Google account</string>
+    
+<string name="backup_account_encryption_subtitle">Backups are sealed in the hidden app folder of the connected account. Restoring on another device needs the same Google account.</string>
 </resources>

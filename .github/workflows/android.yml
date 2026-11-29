@@ -313,6 +313,21 @@ jobs:
             fi
           fi
 
+          # The same assembleProdRelease builds the TV app too, with the same
+          # key, so release TV APKs come from this run instead of a local
+          # machine. No splits there, so there is exactly one to stage.
+          if [ "$SIGNED" = "true" ]; then
+            tv="$(find tv/build/outputs/apk/prod/release -maxdepth 1 -name '*.apk' ! -name '*-unsigned.apk' 2>/dev/null | sort | head -n 1 || true)"
+            if [ -n "$tv" ]; then
+              target="dist-apk/BitChord-$version-tv-prod-release.apk"
+              cp "$tv" "$target"
+              echo "tv=$GITHUB_WORKSPACE/$target" >> "$GITHUB_OUTPUT"
+              echo "Staged $target from $tv"
+            else
+              echo "::warning::No Android TV APK found; skipping it."
+            fi
+          fi
+
       # An artifact named .apk is not an installable APK: one that lost its
       # signature, or that was signed with a key the installed copy does not
       # match, is refused by the phone with "There's a problem with the app
@@ -386,6 +401,14 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           path: ${{ steps.apks.outputs.wear }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload Android TV APK
+        if: steps.apks.outputs.tv != ''
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.apks.outputs.tv }}
           archive: false
           if-no-files-found: error
 
