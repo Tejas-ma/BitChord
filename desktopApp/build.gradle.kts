@@ -58,8 +58,11 @@ val nativePackageVersion: String = run {
 // FFmpeg decodes audio; see DesktopAudioDecoder.
 val javacppVersion = "1.5.12"
 val ffmpegVersion = "7.1.1-$javacppVersion"
+/** The javacpp/Skiko classifier for this build's Windows architecture. */
+val windowsClassifier = if (isArm64) "windows-arm64" else "windows-x86_64"
+
 val nativeClassifier = when (targetOs) {
-    "windows" -> "windows-x86_64"
+    "windows" -> windowsClassifier
     "linux" -> if (isArm64) "linux-arm64" else "linux-x86_64"
     "macos" -> if (isArm64) "macosx-arm64" else "macosx-x86_64"
     else -> error("BitChord desktop supports Linux, Windows, and macOS only")
@@ -665,10 +668,10 @@ val windowsPortableAssemble by tasks.registering {
             if (jars.any { it.name.contains("skiko-awt-runtime-linux") }) {
                 add("a Linux Skiko renderer is in a Windows archive")
             }
-            if (!holds("org/bytedeco/ffmpeg/windows-x86_64/avformat.dll") &&
-                jars.none { it.name.contains("ffmpeg") && it.name.contains("windows-x86_64") }
+            if (!holds("org/bytedeco/ffmpeg/$windowsClassifier/avformat.dll") &&
+                jars.none { it.name.contains("ffmpeg") && it.name.contains(windowsClassifier) }
             ) {
-                add("the Windows FFmpeg natives are missing")
+                add("the Windows $windowsClassifier FFmpeg natives are missing")
             }
         }
         check(problems.isEmpty()) { "windowsPortable: " + problems.joinToString("; ") }

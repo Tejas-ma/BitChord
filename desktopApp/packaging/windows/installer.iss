@@ -13,6 +13,12 @@
   #define AppVersion "1.9.1"
 #endif
 
+; x64 or arm64. CI passes the architecture it built; a local compile keeps the
+; historical x64 default.
+#ifndef AppArch
+  #define AppArch "x64"
+#endif
+
 #define AppName "BitChord"
 #define AppPublisher "BitChord contributors"
 ; The product identity jpackage's windows.upgradeUuid
@@ -39,7 +45,7 @@ DisableProgramGroupPage=yes
 ; The default output used by a local compile; CI overrides it with /O to stage
 ; the setup beside the other Windows artifacts.
 OutputDir=..\..\build\installer
-OutputBaseFilename={#AppName}-{#AppVersion}-windows-x64-setup
+OutputBaseFilename={#AppName}-{#AppVersion}-windows-{#AppArch}-setup
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern dynamic
