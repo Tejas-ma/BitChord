@@ -14,6 +14,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -186,9 +188,23 @@ private fun desktopMain() = application {
                 close = { if (DesktopWindowVisibility.onCloseRequest()) exitApplication() },
             )
         }
+        // Compose for Desktop seeds its layout direction from the JVM's own
+        // locale, which is not the language chosen in Settings: picking Arabic,
+        // Hebrew, Persian or Urdu has to mirror the window live, so the root
+        // reads the catalogue's tag instead. `language` is collected because it
+        // is what changes when a new row is chosen.
+        val languageTag by DesktopStrings.language.collectAsState()
+        val direction = remember(languageTag, DesktopStrings.language.value) {
+            if (DesktopStrings.isRightToLeft(DesktopStrings.resolvedTag())) {
+                LayoutDirection.Rtl
+            } else {
+                LayoutDirection.Ltr
+            }
+        }
         CompositionLocalProvider(
             LocalDesktopWindowActions provides actions,
             LocalDesktopWindowScope provides this,
+            LocalLayoutDirection provides direction,
         ) {
             BitChordDesktopApp()
         }

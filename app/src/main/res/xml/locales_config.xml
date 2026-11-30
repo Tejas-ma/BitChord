@@ -44,4 +44,58 @@
     <locale android:name="te" />
     <locale android:name="ur" />
 
+    <!-- Batch 2: Filipino, the remaining Spotify / YouTube Music languages and
+         their regional variants. Popular languages first, matching the picker. -->
+    <locale android:name="fil" />
+    <locale android:name="en-IN" />
+    <locale android:name="en-GB" />
+    <locale android:name="ar" />
+    <locale android:name="es-419" />
+    <locale android:name="es-US" />
+    <locale android:name="pt-BR" />
+    <locale android:name="pt-PT" />
+    <locale android:name="fr-CA" />
+    <locale android:name="af" />
+    <locale android:name="am" />
+    <locale android:name="az" />
+    <locale android:name="be" />
+    <locale android:name="bg" />
+    <locale android:name="bs" />
+    <locale android:name="ca" />
+    <locale android:name="cs" />
+    <locale android:name="da" />
+    <locale android:name="el" />
+    <locale android:name="et" />
+    <locale android:name="eu" />
+    <locale android:name="fa" />
+    <locale android:name="fi" />
+    <locale android:name="gl" />
+    <locale android:name="hr" />
+    <locale android:name="hu" />
+    <locale android:name="hy" />
+    <locale android:name="is" />
+    <locale android:name="ka" />
+    <locale android:name="kk" />
+    <locale android:name="km" />
+    <locale android:name="ky" />
+    <locale android:name="lo" />
+    <locale android:name="lt" />
+    <locale android:name="lv" />
+    <locale android:name="mk" />
+    <locale android:name="mn" />
+    <locale android:name="ms" />
+    <locale android:name="my" />
+    <locale android:name="nb" />
+    <locale android:name="nl" />
+    <locale android:name="ro" />
+    <locale android:name="si" />
+    <locale android:name="sk" />
+    <locale android:name="sl" />
+    <locale android:name="sq" />
+    <locale android:name="sr" />
+    <locale android:name="sw" />
+    <locale android:name="uk" />
+    <locale android:name="uz" />
+    <locale android:name="zu" />
+
 </locale-config>
