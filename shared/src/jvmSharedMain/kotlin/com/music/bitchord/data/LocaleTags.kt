@@ -43,6 +43,47 @@ object LocaleTags {
         }
     }
 
+    /**
+     * Variants the language picker offers as rows of their own.
+     *
+     * [normalizeAppTag] deliberately keeps only the base language for everything
+     * but Chinese, because that is what the streaming services want. The picker
+     * cannot work that way: `en-GB`, `es-419` and `pt-BR` are separate entries
+     * with separate catalogues, and collapsing them would tick three rows at
+     * once and show the wrong string set.
+     */
+    private val PICKER_REGION_TAGS = listOf(
+        "en-IN", "en-GB", "es-419", "es-US", "fr-CA", "pt-BR", "pt-PT",
+    )
+
+    /** Base languages other spellings of which the picker and its catalogues know. */
+    private val PICKER_BASE_ALIASES = mapOf(
+        "iw" to "he",
+        "in" to "id",
+        "ji" to "yi",
+        "no" to "nb",
+        "nob" to "nb",
+        "tl" to "fil",
+    )
+
+    /**
+     * The tag a picker row and its catalogue are keyed by.
+     *
+     * Unlike [normalizeAppTag] this keeps a region where the picker offers one
+     * (`en-GB`), canonicalises the spelling (`en-gb` -> `en-GB`) and folds the
+     * aliases a device may report (`no` -> `nb`, `tl` -> `fil`). Chinese stays
+     * script-tagged, because every catalogue is keyed `zh-Hans` / `zh-Hant`.
+     */
+    fun normalizePickerTag(raw: String?): String {
+        val tag = raw?.trim()?.replace('_', '-')?.takeIf { it.isNotBlank() } ?: return "en"
+        if (isChineseTag(tag)) return normalizeAppTag(tag)
+        val canonical = Locale.forLanguageTag(tag).toLanguageTag()
+        PICKER_REGION_TAGS.firstOrNull { it.equals(canonical, ignoreCase = true) }?.let { return it }
+        val base = canonical.substringBefore('-').lowercase(Locale.ROOT)
+            .ifBlank { tag.substringBefore('-').lowercase(Locale.ROOT) }
+        return PICKER_BASE_ALIASES[base] ?: base.ifBlank { "en" }
+    }
+
     /** Full tag for the current device/app locale, script-preserving. */
     fun systemTag(): String = normalizeAppTag(Locale.getDefault().toLanguageTag())
 

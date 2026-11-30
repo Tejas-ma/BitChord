@@ -60,55 +60,115 @@ import java.util.Locale
 data class AppLanguage(val tag: String, val nameRes: Int)
 
 val SUPPORTED_LANGUAGES = listOf(
+    // Tier 1: the languages people reach for first, in rough order of how many
+    // of BitChord's listeners read them -- English, the largest Indian
+    // languages, then the big world languages. Tier 2 follows in English-name
+    // order so a ninety-row list still has a shape you can scan: nobody has to
+    // hunt for Spanish past the Bodo and Dogri rows.
+    //
+    // `ur`, `ks`, `sd`, `ar`, `fa` and `he` are right-to-left; Android reads
+    // that from the tag, so no layout switch is needed here.
     AppLanguage("en", R.string.english),
+    AppLanguage("en-IN", R.string.english_india),
+    AppLanguage("en-GB", R.string.english_uk),
+    AppLanguage("hi", R.string.hindi),
+    AppLanguage("bn", R.string.bengali),
+    AppLanguage("mr", R.string.marathi),
+    AppLanguage("te", R.string.telugu),
+    AppLanguage("ta", R.string.tamil),
+    AppLanguage("gu", R.string.gujarati),
+    AppLanguage("ur", R.string.urdu),
+    AppLanguage("kn", R.string.kannada),
+    AppLanguage("ml", R.string.malayalam),
+    AppLanguage("pa", R.string.punjabi),
+    AppLanguage("or", R.string.odia),
+    AppLanguage("as", R.string.assamese),
     AppLanguage("es", R.string.spanish),
+    AppLanguage("es-419", R.string.spanish_latam),
+    AppLanguage("pt", R.string.portuguese),
+    AppLanguage("pt-BR", R.string.portuguese_brazil),
     AppLanguage("fr", R.string.french),
     AppLanguage("de", R.string.german),
-    AppLanguage("pl", R.string.polish),
-    AppLanguage("pt", R.string.portuguese),
+    AppLanguage("ar", R.string.arabic),
+    AppLanguage("ru", R.string.russian),
+    AppLanguage("ja", R.string.japanese),
+    AppLanguage("ko", R.string.korean),
+    AppLanguage("zh-CN", R.string.chinese_simplified),
+    AppLanguage("zh-TW", R.string.chinese_traditional),
     AppLanguage("id", R.string.indonesian),
-    AppLanguage("hi", R.string.hindi),
-    // Batch 1 Indian regional languages, in English-name order, each named in
-    // its own script. `ur`, `ks` and `sd` are right-to-left; Android reads that
-    // from the tag, so no layout switch is needed here.
-    AppLanguage("as", R.string.assamese),
-    AppLanguage("bn", R.string.bengali),
+    AppLanguage("fil", R.string.filipino),
+    AppLanguage("vi", R.string.vietnamese),
+    AppLanguage("th", R.string.thai),
+    AppLanguage("tr", R.string.turkish),
+    AppLanguage("it", R.string.italian),
+    AppLanguage("pl", R.string.polish),
+    // Tier 2, the rest of the Indian regional languages (Batch 1).
     AppLanguage("bho", R.string.bhojpuri),
     AppLanguage("brx", R.string.bodo),
     AppLanguage("doi", R.string.dogri),
-    AppLanguage("gu", R.string.gujarati),
-    AppLanguage("kn", R.string.kannada),
-    AppLanguage("ks", R.string.kashmiri),
     AppLanguage("kok", R.string.konkani),
+    AppLanguage("ks", R.string.kashmiri),
     AppLanguage("mai", R.string.maithili),
-    AppLanguage("ml", R.string.malayalam),
     AppLanguage("mni", R.string.manipuri),
-    AppLanguage("mr", R.string.marathi),
     AppLanguage("ne", R.string.nepali),
-    AppLanguage("or", R.string.odia),
-    AppLanguage("pa", R.string.punjabi),
     AppLanguage("sa", R.string.sanskrit),
     AppLanguage("sat", R.string.santali),
     AppLanguage("sd", R.string.sindhi),
-    AppLanguage("ta", R.string.tamil),
-    AppLanguage("te", R.string.telugu),
-    AppLanguage("ur", R.string.urdu),
-    AppLanguage("ja", R.string.japanese),
-    AppLanguage("ru", R.string.russian),
-    AppLanguage("zh-CN", R.string.chinese_simplified),
-    AppLanguage("zh-TW", R.string.chinese_traditional),
+    // Tier 2, the remaining global locales (Batch 2), by English name.
+    AppLanguage("af", R.string.afrikaans),
+    AppLanguage("am", R.string.amharic),
+    AppLanguage("az", R.string.azerbaijani),
+    AppLanguage("be", R.string.belarusian),
+    AppLanguage("bg", R.string.bulgarian),
+    AppLanguage("bs", R.string.bosnian),
+    AppLanguage("ca", R.string.catalan),
+    AppLanguage("cs", R.string.czech),
+    AppLanguage("da", R.string.danish),
+    AppLanguage("nl", R.string.dutch),
+    AppLanguage("et", R.string.estonian),
+    AppLanguage("eu", R.string.basque),
+    AppLanguage("fa", R.string.persian),
+    AppLanguage("fi", R.string.finnish),
+    AppLanguage("fr-CA", R.string.french_canada),
+    AppLanguage("gl", R.string.galician),
+    AppLanguage("ka", R.string.georgian),
+    AppLanguage("el", R.string.greek),
     AppLanguage("he", R.string.hebrew),
-    AppLanguage("it", R.string.italian),
-    AppLanguage("tr", R.string.turkish),
-    AppLanguage("th", R.string.thai),
-    AppLanguage("vi", R.string.vietnamese),
-    AppLanguage("ko", R.string.korean),
+    AppLanguage("hr", R.string.croatian),
+    AppLanguage("hu", R.string.hungarian),
+    AppLanguage("hy", R.string.armenian),
+    AppLanguage("is", R.string.icelandic),
+    AppLanguage("kk", R.string.kazakh),
+    AppLanguage("km", R.string.khmer),
+    AppLanguage("ky", R.string.kyrgyz),
+    AppLanguage("lo", R.string.lao),
+    AppLanguage("lt", R.string.lithuanian),
+    AppLanguage("lv", R.string.latvian),
+    AppLanguage("mk", R.string.macedonian),
+    AppLanguage("mn", R.string.mongolian),
+    AppLanguage("ms", R.string.malay),
+    AppLanguage("my", R.string.burmese),
+    AppLanguage("nb", R.string.norwegian),
+    AppLanguage("pt-PT", R.string.portuguese_portugal),
+    AppLanguage("ro", R.string.romanian),
+    AppLanguage("si", R.string.sinhala),
+    AppLanguage("sk", R.string.slovak),
+    AppLanguage("sl", R.string.slovenian),
+    AppLanguage("sq", R.string.albanian),
+    AppLanguage("sr", R.string.serbian),
+    AppLanguage("es-US", R.string.spanish_us),
+    AppLanguage("sw", R.string.swahili),
+    AppLanguage("uk", R.string.ukrainian),
+    AppLanguage("uz", R.string.uzbek),
+    AppLanguage("zu", R.string.zulu),
 )
 
 fun languageDisplayNameRes(languageTag: String): Int {
-    val norm = com.music.bitchord.data.LocaleTags.normalizeAppTag(languageTag)
+    // Picker tags, not wire tags: `en-GB` and `en-IN` are rows of their own, so
+    // the name has to stay regional instead of collapsing to "English".
+    val norm = com.music.bitchord.data.LocaleTags.normalizePickerTag(languageTag)
     return SUPPORTED_LANGUAGES.firstOrNull {
-        com.music.bitchord.data.LocaleTags.normalizeAppTag(it.tag) == norm
+        com.music.bitchord.data.LocaleTags.normalizePickerTag(it.tag) == norm
     }?.nameRes ?: R.string.english
 }
 
@@ -149,7 +209,7 @@ fun AppLanguageDialog(
 
     val shape = RoundedCornerShape(ALERT_CORNER)
     // Full script tag (zh-Hant / zh-Hans preserved); legacy bare "zh" reads as Simplified.
-    val currentLanguage = com.music.bitchord.data.LocaleTags.normalizeAppTag(
+    val currentLanguage = com.music.bitchord.data.LocaleTags.normalizePickerTag(
         AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
             ?: Locale.getDefault().toLanguageTag(),
     )
@@ -232,7 +292,7 @@ fun AppLanguageDialog(
                     AlertRule()
                     LanguageRow(
                         language = language,
-                        selected = com.music.bitchord.data.LocaleTags.normalizeAppTag(language.tag) == currentLanguage,
+                        selected = com.music.bitchord.data.LocaleTags.normalizePickerTag(language.tag) == currentLanguage,
                         onClick = {
                             AppCompatDelegate.setApplicationLocales(
                                 LocaleListCompat.forLanguageTags(language.tag),

@@ -62,7 +62,9 @@ class LocaleStringsTest(private val tag: String) {
         internal fun tagToQualifier(tag: String): String = when (tag) {
             "zh-CN" -> "zh"
             "zh-TW" -> "zh-rTW"
-            else -> tag
+            // A region or UN M.49 area cannot be a plain qualifier -- there is
+            // no `values-en-GB` -- so it is spelled BCP-47: values-b+en+GB.
+            else -> if ('-' in tag) "b+" + tag.split('-').joinToString("+") else tag
         }
     }
 

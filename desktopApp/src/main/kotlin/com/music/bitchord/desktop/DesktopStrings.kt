@@ -17,49 +17,122 @@ import javax.xml.parsers.DocumentBuilderFactory
  */
 object DesktopStrings {
 
-    /** The languages there are catalogues for, by IETF tag. */
+    /**
+     * The languages there are catalogues for, by IETF tag, in the order the
+     * picker shows them: the ones most people reach for first, then the rest by
+     * English name. Android ships every catalogue and they are copied in beside
+     * these, so the two lists hold the same languages in the same order.
+     */
     val available: List<DesktopLanguage> = listOf(
         DesktopLanguage("", "System default"),
+        // Tier 1.
         DesktopLanguage("en", "English"),
-        DesktopLanguage("de", "Deutsch"),
-        DesktopLanguage("es", "Español"),
-        DesktopLanguage("fr", "Français"),
-        DesktopLanguage("he", "עברית"),
+        DesktopLanguage("en-IN", "English (India)"),
+        DesktopLanguage("en-GB", "English (UK)"),
         DesktopLanguage("hi", "हिन्दी"),
-        // Batch 1 Indian regional languages: Android ships the catalogues and
-        // they are copied in beside these, so the list matches the phone's.
-        DesktopLanguage("as", "অসমীয়া"),
         DesktopLanguage("bn", "বাংলা"),
+        DesktopLanguage("mr", "मराठी"),
+        DesktopLanguage("te", "తెలుగు"),
+        DesktopLanguage("ta", "தமிழ்"),
+        DesktopLanguage("gu", "ગુજરાતી"),
+        DesktopLanguage("ur", "اردو"),
+        DesktopLanguage("kn", "ಕನ್ನಡ"),
+        DesktopLanguage("ml", "മലയാളം"),
+        DesktopLanguage("pa", "ਪੰਜਾਬੀ"),
+        DesktopLanguage("or", "ଓଡ଼ିଆ"),
+        DesktopLanguage("as", "অসমীয়া"),
+        DesktopLanguage("es", "Español"),
+        DesktopLanguage("es-419", "Español (Latinoamérica)"),
+        DesktopLanguage("pt", "Português"),
+        DesktopLanguage("pt-BR", "Português (Brasil)"),
+        DesktopLanguage("fr", "Français"),
+        DesktopLanguage("de", "Deutsch"),
+        DesktopLanguage("ar", "العربية"),
+        DesktopLanguage("ru", "Русский"),
+        DesktopLanguage("ja", "日本語"),
+        DesktopLanguage("ko", "한국어"),
+        DesktopLanguage("zh-Hans", "简体中文"),
+        DesktopLanguage("zh-Hant", "繁體中文"),
+        DesktopLanguage("id", "Bahasa Indonesia"),
+        DesktopLanguage("fil", "Filipino"),
+        DesktopLanguage("vi", "Tiếng Việt"),
+        DesktopLanguage("th", "ไทย"),
+        DesktopLanguage("tr", "Türkçe"),
+        DesktopLanguage("it", "Italiano"),
+        DesktopLanguage("pl", "Polski"),
+        // Tier 2, the rest of the Indian regional languages (Batch 1).
         DesktopLanguage("bho", "भोजपुरी"),
         DesktopLanguage("brx", "बड़ो"),
         DesktopLanguage("doi", "डोगरी"),
-        DesktopLanguage("gu", "ગુજરાતી"),
-        DesktopLanguage("kn", "ಕನ್ನಡ"),
-        DesktopLanguage("ks", "کٲشُر"),
         DesktopLanguage("kok", "कोंकणी"),
+        DesktopLanguage("ks", "کٲشُر"),
         DesktopLanguage("mai", "मैथिली"),
-        DesktopLanguage("ml", "മലയാളം"),
         DesktopLanguage("mni", "মৈতৈলোন্"),
-        DesktopLanguage("mr", "मराठी"),
         DesktopLanguage("ne", "नेपाली"),
-        DesktopLanguage("or", "ଓଡ଼ିଆ"),
-        DesktopLanguage("pa", "ਪੰਜਾਬੀ"),
         DesktopLanguage("sa", "संस्कृतम्"),
         DesktopLanguage("sat", "ᱥᱟᱱᱛᱟᱲᱤ"),
         DesktopLanguage("sd", "سنڌي"),
-        DesktopLanguage("ta", "தமிழ்"),
-        DesktopLanguage("te", "తెలుగు"),
-        DesktopLanguage("ur", "اردو"),
-        DesktopLanguage("id", "Bahasa Indonesia"),
-        DesktopLanguage("it", "Italiano"),
-        DesktopLanguage("ja", "日本語"),
-        DesktopLanguage("pl", "Polski"),
-        DesktopLanguage("pt", "Português"),
-        DesktopLanguage("ru", "Русский"),
-        DesktopLanguage("tr", "Türkçe"),
-        DesktopLanguage("zh-Hans", "简体中文"),
-        DesktopLanguage("zh-Hant", "繁體中文"),
+        // Tier 2, the remaining global locales (Batch 2), by English name.
+        DesktopLanguage("af", "Afrikaans"),
+        DesktopLanguage("am", "አማርኛ"),
+        DesktopLanguage("az", "Azərbaycanca"),
+        DesktopLanguage("be", "Беларуская"),
+        DesktopLanguage("bg", "Български"),
+        DesktopLanguage("bs", "Bosanski"),
+        DesktopLanguage("ca", "Català"),
+        DesktopLanguage("cs", "Čeština"),
+        DesktopLanguage("da", "Dansk"),
+        DesktopLanguage("nl", "Nederlands"),
+        DesktopLanguage("et", "Eesti"),
+        DesktopLanguage("eu", "Euskara"),
+        DesktopLanguage("fa", "فارسی"),
+        DesktopLanguage("fi", "Suomi"),
+        DesktopLanguage("fr-CA", "Français (Canada)"),
+        DesktopLanguage("gl", "Galego"),
+        DesktopLanguage("ka", "ქართული"),
+        DesktopLanguage("el", "Ελληνικά"),
+        DesktopLanguage("he", "עברית"),
+        DesktopLanguage("hr", "Hrvatski"),
+        DesktopLanguage("hu", "Magyar"),
+        DesktopLanguage("hy", "Հայերեն"),
+        DesktopLanguage("is", "Íslenska"),
+        DesktopLanguage("kk", "Қазақша"),
+        DesktopLanguage("km", "ខ្មែរ"),
+        DesktopLanguage("ky", "Кыргызча"),
+        DesktopLanguage("lo", "ລາວ"),
+        DesktopLanguage("lt", "Lietuvių"),
+        DesktopLanguage("lv", "Latviešu"),
+        DesktopLanguage("mk", "Македонски"),
+        DesktopLanguage("mn", "Монгол"),
+        DesktopLanguage("ms", "Bahasa Melayu"),
+        DesktopLanguage("my", "မြန်မာ"),
+        DesktopLanguage("nb", "Norsk bokmål"),
+        DesktopLanguage("pt-PT", "Português (Portugal)"),
+        DesktopLanguage("ro", "Română"),
+        DesktopLanguage("si", "සිංහල"),
+        DesktopLanguage("sk", "Slovenčina"),
+        DesktopLanguage("sl", "Slovenščina"),
+        DesktopLanguage("sq", "Shqip"),
+        DesktopLanguage("sr", "Српски"),
+        DesktopLanguage("es-US", "Español (EE. UU.)"),
+        DesktopLanguage("sw", "Kiswahili"),
+        DesktopLanguage("uk", "Українська"),
+        DesktopLanguage("uz", "Oʻzbekcha"),
+        DesktopLanguage("zu", "isiZulu"),
     )
+
+    /** The languages written right to left, by base tag. */
+    private val RIGHT_TO_LEFT = setOf("ar", "fa", "he", "ur", "ks", "sd", "yi", "ug")
+
+    /**
+     * Whether the UI has to lay out right to left.
+     *
+     * Compose for Desktop seeds its layout direction from the JVM's default
+     * locale, which is not the language chosen here -- picking Arabic has to
+     * mirror the window without a restart, so the root reads this instead.
+     */
+    fun isRightToLeft(tag: String = resolvedTag()): Boolean =
+        tag.substringBefore('-').lowercase(Locale.ROOT) in RIGHT_TO_LEFT
 
     private val english: Map<String, String> by lazy { catalogue("en") }
 
@@ -82,9 +155,9 @@ object DesktopStrings {
         if (chosen.isNotBlank()) {
             if (chosen == "zh") return "zh-Hans"
             if (available.any { it.tag.equals(chosen, ignoreCase = true) }) return chosen
-            return com.music.bitchord.data.LocaleTags.normalizeAppTag(chosen)
+            return com.music.bitchord.data.LocaleTags.normalizePickerTag(chosen)
         }
-        val system = com.music.bitchord.data.LocaleTags.normalizeAppTag(
+        val system = com.music.bitchord.data.LocaleTags.normalizePickerTag(
             Locale.getDefault().toLanguageTag(),
         )
         return if (available.any { it.tag.equals(system, ignoreCase = true) }) system else "en"
