@@ -388,6 +388,9 @@ private val LocalDesktopHaze = staticCompositionLocalOf<HazeState?> { null }
 /** How much a page's scrollable should keep clear of the floating bars. */
 private val LocalDesktopBottomInset = staticCompositionLocalOf { 0.dp }
 
+/** Whether the window is below the sidebar breakpoint, for pages that adapt to width. */
+private val LocalDesktopCompact = staticCompositionLocalOf { true }
+
 /** Android's own edge on these bars: `Color.White.copy(alpha = 0.10f)`. */
 private val DesktopBarEdge = Color(0x1AFFFFFF)
 internal val DesktopAccent = Color.White
@@ -504,7 +507,7 @@ internal fun desktopTypography(): Typography {
     )
 }
 
-private enum class DesktopDestination(val id: String, val label: String) {
+internal enum class DesktopDestination(val id: String, val label: String) {
     LISTEN_NOW("listen-now", "Home"),
     EXPLORE("explore", "Explore"),
     LIBRARY("library", "Library"),
@@ -515,7 +518,7 @@ private enum class DesktopDestination(val id: String, val label: String) {
     SETTINGS("settings", "Settings"),
 }
 
-private enum class DesktopRepeatMode {
+internal enum class DesktopRepeatMode {
     OFF,
     ALL,
     ONE,
@@ -599,6 +602,10 @@ fun BitChordDesktopApp() {
     var unifiedJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     // The microphone dialog: null when closed, otherwise which of its two jobs it was opened for.
     var voiceDialog by remember { mutableStateOf<VoiceAction?>(null) }
+    // The wide sidebar remembers whether it was left open or folded to a rail.
+    var sidebarCollapsed by remember {
+        mutableStateOf(persistence.boolean("sidebar_collapsed", false))
+    }
     var homeState by remember { mutableStateOf<UiState<List<HomeShelf>>>(UiState.Loading) }
     // The home feed is paged: `FEmusic_home` answers with a couple of shelves and a token, and
     // everything else arrives by following it.
@@ -3472,6 +3479,7 @@ fun BitChordDesktopApp() {
                 topBar = { compact ->
                     DesktopTopBar(
                         compact = compact,
+                        dockedPlayer = !compact,
                         song = selectedSong,
                         isPlaying = playback.isPlaying,
                         isLoading = playback.isLoading,
@@ -3512,7 +3520,12 @@ fun BitChordDesktopApp() {
                     )
                 },
                 sidebar = {
-                    DesktopSidebar(
+                    DesktopNavigationSidebar(
+                        collapsed = sidebarCollapsed,
+                        onToggleCollapsed = {
+                            sidebarCollapsed = !sidebarCollapsed
+                            persistence.saveBoolean("sidebar_collapsed", sidebarCollapsed)
+                        },
                         destination = destination,
                         settingsOpen = overlays.settingsPage != null,
                         accountPlaylists = sidebarAccountPlaylists,
@@ -3532,7 +3545,13 @@ fun BitChordDesktopApp() {
                         onOpenSettings = ::openSettings,
                         focusSearch = searchFocusRequested,
                         onSearchFocused = { searchFocusRequested = false },
-                        onMic = { voiceDialog = VoiceAction.IDENTIFY_SONG },
+                        onVoiceSearch = { voiceDialog = VoiceAction.VOICE_SEARCH },
+                        onIdentifySong = { voiceDialog = VoiceAction.IDENTIFY_SONG },
+                        lanSyncEnabled = lanSyncEnabled,
+                        onLanSyncToggle = { enabled ->
+                            lanSyncEnabled = enabled
+                            DesktopLanSync.setEnabled(enabled)
+                        },
                     )
                 },
                 bottomBar = { compact ->
@@ -3545,6 +3564,47 @@ fun BitChordDesktopApp() {
                         onExpand = { overlays.nowPlaying = true },
                         onPlayPause = { if (selectedSong != null) togglePlayPauseFromUser() },
                         onNext = ::playNext,
+                    )
+                },
+                dockedPlayer = {
+                    val duration = playback.durationMs
+                    DesktopDockedPlayerBar(
+                        song = selectedSong,
+                        isPlaying = playback.isPlaying,
+                        isLoading = playback.isLoading,
+                        previousEnabled = liveQueue.hasPrevious ||
+                            playback.positionMs > BACK_RESTARTS_AFTER_MS,
+                        progress = if (duration > 0L) {
+                            playback.positionMs.toFloat() / duration.toFloat()
+                        } else {
+                            0f
+                        },
+                        positionMs = playback.positionMs,
+                        durationMs = duration,
+                        volume = playback.volume,
+                        shuffle = shuffle,
+                        repeatMode = repeatMode,
+                        sidePanel = overlays.sidePanel,
+                        onPlayPause = { if (selectedSong != null) togglePlayPauseFromUser() },
+                        onPrevious = ::playPrevious,
+                        onNext = ::playNext,
+                        onSeekFraction = { fraction ->
+                            if (duration > 0L) seekPlayer((fraction * duration).toLong())
+                        },
+                        onShuffleChange = ::setShuffle,
+                        onRepeatModeChange = {
+                            repeatMode = it
+                            persistence.saveString("repeat_mode", it.name)
+                        },
+                        onOpenNowPlaying = { if (selectedSong != null) overlays.nowPlaying = true },
+                        onVolumeChange = {
+                            volume = it
+                            persistence.saveString("volume", it.toString())
+                        },
+                        onOpenAudioOutput = { overlays.audioOutput = true },
+                        onOpenLyrics = { overlays.toggleSidePanel(DesktopSidePanel.LYRICS) },
+                        onOpenQueue = { overlays.toggleSidePanel(DesktopSidePanel.QUEUE) },
+                        onIdentifySong = { voiceDialog = VoiceAction.IDENTIFY_SONG },
                     )
                 },
                 trailing = {
@@ -4602,6 +4662,7 @@ fun BitChordDesktopApp() {
                                 selectedMoodGenre = null
                                 destination = DesktopDestination.EXPLORE
                             },
+                            wide = !LocalDesktopCompact.current,
                         )
                         destination == DesktopDestination.EXPLORE && selectedMoodGenre != null -> Column(Modifier.fillMaxSize()) {
                             MoodGenrePlaylistsScreen(
@@ -4868,6 +4929,8 @@ fun BitChordDesktopApp() {
 @Composable
 private fun DesktopTopBar(
     compact: Boolean,
+    /** The wide shell draws the transport and utilities in the docked bar instead. */
+    dockedPlayer: Boolean = false,
     song: Song?,
     isPlaying: Boolean,
     isLoading: Boolean,
@@ -4946,7 +5009,7 @@ private fun DesktopTopBar(
                     )
                 }
                 Spacer(Modifier.width(6.dp))
-                if (!compact) {
+                if (!compact && !dockedPlayer) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(0.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -5098,6 +5161,7 @@ private fun DesktopTopBar(
                     horizontalArrangement = Arrangement.spacedBy(1.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (!dockedPlayer) {
                     Icon(
                         Icons.Rounded.VolumeUp,
                         DesktopStrings["d_volume", "Volume"],
@@ -5136,6 +5200,7 @@ private fun DesktopTopBar(
                             tint = if (sidePanel == DesktopSidePanel.QUEUE) Color.White else DesktopSecondary,
                             modifier = Modifier.size(19.dp),
                         )
+                    }
                     }
                     DesktopAccountButton(avatar = accountAvatar, onClick = onOpenAccounts)
                 }
@@ -5415,9 +5480,9 @@ private fun DesktopSidebarItem(
 }
 
 /** The secondary destinations that can be tucked away, by the key they hide under. */
-private const val HISTORY_KEY = "dest:HISTORY"
-private const val DOWNLOADS_KEY = "dest:DOWNLOADS"
-private const val LOCAL_MUSIC_KEY = "dest:LOCAL_MUSIC"
+internal const val HISTORY_KEY = "dest:HISTORY"
+internal const val DOWNLOADS_KEY = "dest:DOWNLOADS"
+internal const val LOCAL_MUSIC_KEY = "dest:LOCAL_MUSIC"
 
 /**
  * The "N hidden" row that brings tucked-away rows back: a menu of everything
@@ -5425,7 +5490,7 @@ private const val LOCAL_MUSIC_KEY = "dest:LOCAL_MUSIC"
  * something is hidden, so an ordinary sidebar never shows it.
  */
 @Composable
-private fun DesktopSidebarRestoreRow(hidden: Map<String, String>) {
+internal fun DesktopSidebarRestoreRow(hidden: Map<String, String>) {
     var open by remember { mutableStateOf(false) }
     Box {
         Row(
@@ -5681,6 +5746,8 @@ private fun DesktopFrame(
     topBar: @Composable (Boolean) -> Unit,
     sidebar: @Composable () -> Unit,
     bottomBar: @Composable (Boolean) -> Unit,
+    /** The wide desktop's docked player, under the page and beside nothing. */
+    dockedPlayer: @Composable () -> Unit = {},
     /** The column on the far side of the page — the lyrics or the queue, when one is open. */
     trailing: @Composable () -> Unit = {},
     overlay: @Composable () -> Unit = {},
@@ -5713,7 +5780,8 @@ private fun DesktopFrame(
                 DesktopTitleBar()
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     BoxWithConstraints(Modifier.fillMaxSize()) {
-                        val compact = maxWidth < 980.dp
+                        val compact = maxWidth < DesktopSidebarBreakpoint
+                        CompositionLocalProvider(LocalDesktopCompact provides compact) {
                         // The sidebar runs the full height of the window, its head the window's
                         // caption; the player's bar and the page share the column beside it.
                         Row(Modifier.fillMaxSize()) {
@@ -5761,7 +5829,10 @@ private fun DesktopFrame(
                                         ),
                                 ) { trailing() }
                             }
+                            // The docked player belongs to the page column, not the sidebar.
+                            if (!compact) dockedPlayer()
                             }
+                        }
                         }
                     }
                     overlay()
