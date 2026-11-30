@@ -14,6 +14,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -186,9 +188,15 @@ private fun desktopMain() = application {
                 close = { if (DesktopWindowVisibility.onCloseRequest()) exitApplication() },
             )
         }
+        // Read the chosen language so a switch recomposes the whole window, and
+        // supply the direction Compose for Desktop does not infer from it.
+        val language by DesktopStrings.language.collectAsState()
+        val displayMode by DesktopStrings.displayMode.collectAsState()
+        val rtl = remember(language, displayMode) { DesktopStrings.isRightToLeft() }
         CompositionLocalProvider(
             LocalDesktopWindowActions provides actions,
             LocalDesktopWindowScope provides this,
+            LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
         ) {
             BitChordDesktopApp()
         }

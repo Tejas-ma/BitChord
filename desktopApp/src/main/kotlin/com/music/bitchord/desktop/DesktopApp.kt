@@ -23,6 +23,7 @@ import com.music.bitchord.ui.components.trackColumnWidth
 import com.music.bitchord.ui.replay.ReplayCreditCard
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import com.music.bitchord.data.DisplayMode
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.security.CollectionLocks
 import com.music.bitchord.data.security.LockTimeout
@@ -6713,6 +6714,7 @@ private fun DesktopSettingsScreen(
                 SettingsGroup(DesktopStrings["language", "Language"]) {
                     var languageMenuOpen by remember { mutableStateOf(false) }
                     val chosen by DesktopStrings.language.collectAsState()
+                    val displayMode by DesktopStrings.displayMode.collectAsState()
                     Box {
                         SettingsRow(
                             Icons.Rounded.Language,
@@ -6721,15 +6723,28 @@ private fun DesktopSettingsScreen(
                         ) { languageMenuOpen = true }
                         DropdownMenu(languageMenuOpen, onDismissRequest = { languageMenuOpen = false }) {
                             DesktopStrings.available.forEach { language ->
+                                val mode = DisplayMode.of(language.tag)
+                                val selected = if (mode != DisplayMode.NORMAL) {
+                                    displayMode == mode
+                                } else {
+                                    language.tag == chosen && displayMode == DisplayMode.NORMAL
+                                }
                                 DropdownMenuItem(
                                     text = { Text(language.label) },
-                                    trailingIcon = if (language.tag == chosen) {
+                                    trailingIcon = if (selected) {
                                         { Icon(BitChordIcons.Check, contentDescription = null) }
                                     } else {
                                         null
                                     },
                                     onClick = {
-                                        DesktopStrings.setLanguage(language.tag)
+                                        if (mode != DisplayMode.NORMAL) {
+                                            // Display modes keep the language and
+                                            // change how its text is drawn.
+                                            DesktopStrings.setDisplayMode(mode)
+                                        } else {
+                                            DesktopStrings.setDisplayMode(DisplayMode.NORMAL)
+                                            DesktopStrings.setLanguage(language.tag)
+                                        }
                                         languageMenuOpen = false
                                     },
                                 )
@@ -7276,7 +7291,7 @@ private fun DesktopSettingsFooter(onLicenses: () -> Unit) {
     Text(
         text = buildAnnotatedString {
             append("bitchord $version  ")
-            withLink(LinkAnnotation.Url("https://github.com/kushagrasinghx/BitChord", linkStyles)) {
+            withLink(LinkAnnotation.Url("https://github.com/Tejas-ma/BitChord", linkStyles)) {
                 append("GitHub")
             }
             append("  ")

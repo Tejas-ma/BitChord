@@ -1,5 +1,7 @@
 package com.music.bitchord.desktop
 
+import com.music.bitchord.data.DisplayEncoding
+import com.music.bitchord.data.DisplayMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
@@ -17,48 +19,114 @@ import javax.xml.parsers.DocumentBuilderFactory
  */
 object DesktopStrings {
 
-    /** The languages there are catalogues for, by IETF tag. */
+    /**
+     * The languages there are catalogues for, by IETF tag, most-used first.
+     *
+     * The order is the phone's: English and the major Indian languages, then the
+     * large global catalogues, then everything else. Morse and Binary sit at the
+     * bottom as display modes; they have no catalogue and [get] encodes instead.
+     */
     val available: List<DesktopLanguage> = listOf(
         DesktopLanguage("", "System default"),
+        // Tier 1.
         DesktopLanguage("en", "English"),
-        DesktopLanguage("de", "Deutsch"),
-        DesktopLanguage("es", "Español"),
-        DesktopLanguage("fr", "Français"),
-        DesktopLanguage("he", "עברית"),
+        DesktopLanguage("en-IN", "English (India)"),
+        DesktopLanguage("en-GB", "English (UK)"),
         DesktopLanguage("hi", "हिन्दी"),
-        // Batch 1 Indian regional languages: Android ships the catalogues and
-        // they are copied in beside these, so the list matches the phone's.
-        DesktopLanguage("as", "অসমীয়া"),
         DesktopLanguage("bn", "বাংলা"),
+        DesktopLanguage("mr", "मराठी"),
+        DesktopLanguage("te", "తెలుగు"),
+        DesktopLanguage("ta", "தமிழ்"),
+        DesktopLanguage("gu", "ગુજરાતી"),
+        DesktopLanguage("ur", "اردو"),
+        DesktopLanguage("kn", "ಕನ್ನಡ"),
+        DesktopLanguage("ml", "മലയാളം"),
+        DesktopLanguage("pa", "ਪੰਜਾਬੀ"),
+        DesktopLanguage("or", "ଓଡ଼ିଆ"),
+        DesktopLanguage("as", "অসমীয়া"),
+        DesktopLanguage("es", "Español"),
+        DesktopLanguage("es-419", "Español (Latinoamérica)"),
+        DesktopLanguage("pt", "Português"),
+        DesktopLanguage("pt-BR", "Português (Brasil)"),
+        DesktopLanguage("fr", "Français"),
+        DesktopLanguage("de", "Deutsch"),
+        DesktopLanguage("ar", "العربية"),
+        DesktopLanguage("ru", "Русский"),
+        DesktopLanguage("ja", "日本語"),
+        DesktopLanguage("ko", "한국어"),
+        // Desktop keys Chinese by script; `zh` is the legacy Simplified
+        // catalogue and `catalogue()` folds it into zh-Hans.
+        DesktopLanguage("zh-Hans", "简体中文"),
+        DesktopLanguage("zh-Hant", "繁體中文"),
+        DesktopLanguage("id", "Bahasa Indonesia"),
+        DesktopLanguage("fil", "Filipino"),
+        DesktopLanguage("vi", "Tiếng Việt"),
+        DesktopLanguage("th", "ไทย"),
+        DesktopLanguage("tr", "Türkçe"),
+        DesktopLanguage("it", "Italiano"),
+        DesktopLanguage("pl", "Polski"),
+        // Tier 2 Indian regional languages.
         DesktopLanguage("bho", "भोजपुरी"),
         DesktopLanguage("brx", "बड़ो"),
         DesktopLanguage("doi", "डोगरी"),
-        DesktopLanguage("gu", "ગુજરાતી"),
-        DesktopLanguage("kn", "ಕನ್ನಡ"),
-        DesktopLanguage("ks", "کٲشُر"),
         DesktopLanguage("kok", "कोंकणी"),
+        DesktopLanguage("ks", "کٲشُر"),
         DesktopLanguage("mai", "मैथिली"),
-        DesktopLanguage("ml", "മലയാളം"),
         DesktopLanguage("mni", "মৈতৈলোন্"),
-        DesktopLanguage("mr", "मराठी"),
         DesktopLanguage("ne", "नेपाली"),
-        DesktopLanguage("or", "ଓଡ଼ିଆ"),
-        DesktopLanguage("pa", "ਪੰਜਾਬੀ"),
         DesktopLanguage("sa", "संस्कृतम्"),
         DesktopLanguage("sat", "ᱥᱟᱱᱛᱟᱲᱤ"),
         DesktopLanguage("sd", "سنڌي"),
-        DesktopLanguage("ta", "தமிழ்"),
-        DesktopLanguage("te", "తెలుగు"),
-        DesktopLanguage("ur", "اردو"),
-        DesktopLanguage("id", "Bahasa Indonesia"),
-        DesktopLanguage("it", "Italiano"),
-        DesktopLanguage("ja", "日本語"),
-        DesktopLanguage("pl", "Polski"),
-        DesktopLanguage("pt", "Português"),
-        DesktopLanguage("ru", "Русский"),
-        DesktopLanguage("tr", "Türkçe"),
-        DesktopLanguage("zh-Hans", "简体中文"),
-        DesktopLanguage("zh-Hant", "繁體中文"),
+        // Tier 2 global locales.
+        DesktopLanguage("af", "Afrikaans"),
+        DesktopLanguage("am", "አማርኛ"),
+        DesktopLanguage("az", "Azərbaycanca"),
+        DesktopLanguage("be", "Беларуская"),
+        DesktopLanguage("bg", "Български"),
+        DesktopLanguage("bs", "Bosanski"),
+        DesktopLanguage("ca", "Català"),
+        DesktopLanguage("cs", "Čeština"),
+        DesktopLanguage("da", "Dansk"),
+        DesktopLanguage("el", "Ελληνικά"),
+        DesktopLanguage("es-US", "Español (Estados Unidos)"),
+        DesktopLanguage("et", "Eesti"),
+        DesktopLanguage("eu", "Euskara"),
+        DesktopLanguage("fa", "فارسی"),
+        DesktopLanguage("fi", "Suomi"),
+        DesktopLanguage("fr-CA", "Français (Canada)"),
+        DesktopLanguage("gl", "Galego"),
+        DesktopLanguage("he", "עברית"),
+        DesktopLanguage("hr", "Hrvatski"),
+        DesktopLanguage("hu", "Magyar"),
+        DesktopLanguage("hy", "Հայերեն"),
+        DesktopLanguage("is", "Íslenska"),
+        DesktopLanguage("ka", "ქართული"),
+        DesktopLanguage("kk", "Қазақша"),
+        DesktopLanguage("km", "ខ្មែរ"),
+        DesktopLanguage("ky", "Кыргызча"),
+        DesktopLanguage("lo", "ລາວ"),
+        DesktopLanguage("lt", "Lietuvių"),
+        DesktopLanguage("lv", "Latviešu"),
+        DesktopLanguage("mk", "Македонски"),
+        DesktopLanguage("mn", "Монгол"),
+        DesktopLanguage("ms", "Bahasa Melayu"),
+        DesktopLanguage("my", "မြန်မာ"),
+        DesktopLanguage("nb", "Norsk bokmål"),
+        DesktopLanguage("nl", "Nederlands"),
+        DesktopLanguage("pt-PT", "Português (Portugal)"),
+        DesktopLanguage("ro", "Română"),
+        DesktopLanguage("si", "සිංහල"),
+        DesktopLanguage("sk", "Slovenčina"),
+        DesktopLanguage("sl", "Slovenščina"),
+        DesktopLanguage("sq", "Shqip"),
+        DesktopLanguage("sr", "Српски"),
+        DesktopLanguage("sw", "Kiswahili"),
+        DesktopLanguage("uk", "Українська"),
+        DesktopLanguage("uz", "Oʻzbekcha"),
+        DesktopLanguage("zu", "isiZulu"),
+        // Display modes, last.
+        DesktopLanguage(DisplayMode.MORSE.tag, "Morse"),
+        DesktopLanguage(DisplayMode.BINARY.tag, "Binary"),
     )
 
     private val english: Map<String, String> by lazy { catalogue("en") }
@@ -70,6 +138,11 @@ object DesktopStrings {
 
     /** The stored choice: a tag, or blank for the system's own language. */
     val language: StateFlow<String> = _language
+
+    private val _displayMode = MutableStateFlow(DisplayMode.of(DesktopPersistence().string(KEY_DISPLAY_MODE)))
+
+    /** Morse or binary display, chosen at the bottom of the language menu. */
+    val displayMode: StateFlow<DisplayMode> = _displayMode
 
     init {
         current = catalogue(resolvedTag())
@@ -116,6 +189,23 @@ object DesktopStrings {
         current = catalogue(resolvedTag())
     }
 
+    fun setDisplayMode(mode: DisplayMode) {
+        DesktopPersistence().saveString(KEY_DISPLAY_MODE, mode.tag)
+        _displayMode.value = mode
+    }
+
+    /**
+     * Whether the active catalogue is written right-to-left.
+     *
+     * The scripts that need it are Perso-Arabic (Arabic, Persian, Urdu, Kashmiri,
+     * Sindhi) and Hebrew. Compose for Desktop does not read this from the locale,
+     * so the root supplies `LocalLayoutDirection` from here.
+     */
+    fun isRightToLeft(): Boolean {
+        val base = resolvedTag().lowercase().substringBefore('-').substringBefore('_')
+        return base in setOf("ar", "fa", "he", "ur", "ks", "sd")
+    }
+
     /** The label shown for the stored choice. */
     fun languageLabel(): String =
         available.firstOrNull { it.tag == _language.value }?.label ?: "System default"
@@ -126,8 +216,12 @@ object DesktopStrings {
      * The fallback is the English text the call site would otherwise have held literally, so an
      * untranslated key still reads as the sentence it was written as.
      */
-    operator fun get(key: String, fallback: String = key): String =
-        current[key] ?: english[key] ?: fallback
+    operator fun get(key: String, fallback: String = key): String {
+        val text = current[key] ?: english[key] ?: fallback
+        // Morse and binary are display modes over the resolved text, not
+        // catalogues: format specifiers and digits survive the encoding.
+        return DisplayEncoding.encode(text, _displayMode.value)
+    }
 
     /** As [get], with Android's `%1$s`-style positional arguments filled in. */
     fun format(key: String, vararg arguments: Any?, fallback: String = key): String =
@@ -167,6 +261,7 @@ object DesktopStrings {
     private val UNICODE_ESCAPE = Regex("""\\u([0-9a-fA-F]{4})""")
 
     internal const val KEY_LANGUAGE = "app_language"
+    internal const val KEY_DISPLAY_MODE = "display_mode"
 }
 
 /** One entry in the language picker. */
