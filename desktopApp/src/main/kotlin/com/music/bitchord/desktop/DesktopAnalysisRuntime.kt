@@ -22,8 +22,28 @@ internal object DesktopAnalysisRuntime {
     /** Where unpacked resources and cached analyses live. */
     fun analysisHome(): java.io.File = home.toFile().also { Files.createDirectories(home) }
 
-    /** True once the native analyser is loaded and usable. */
-    val available: Boolean get() = ensureStarted().let { NativeAnalysisLibrary.available }
+    /**
+     * Whether this build can actually measure a track: the native analyser *and* ONNX Runtime.
+     *
+     * The analyser's beat tracker runs the Beat This! model through ONNX Runtime's JNI, and the
+     * published `onnxruntime` jar ships natives for Linux, macOS and Windows x64 only. On Windows
+     * arm64 the analyser library loads but the first inference dies with
+     * "no onnxruntime4j_jni in java.library.path", which used to surface as a failed analysis and a
+     * failed beat-model test instead of an honest "this build has no analyser". Probing once here
+     * keeps Automix, the player's Automix line and the tests agreeing with what can run.
+     */
+    val available: Boolean
+        get() {
+            ensureStarted()
+            return NativeAnalysisLibrary.available && onnxRuntimeAvailable
+        }
+
+    private val onnxRuntimeAvailable: Boolean by lazy {
+        // `OrtEnvironment`'s initialiser extracts and loads the platform native; an absent one is an
+        // `UnsatisfiedLinkError`, which is an Error and so needs `runCatching` rather than a catch
+        // of Exception.
+        runCatching { ai.onnxruntime.OrtEnvironment.getEnvironment() }.isSuccess
+    }
 
     fun ensureStarted() {
         if (!started.compareAndSet(false, true)) return

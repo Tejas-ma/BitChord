@@ -67,7 +67,14 @@ class DesktopAddonServerTest {
             // tier actually being asked for.
             assertTrue(searchQuery.get().contains("region=in"), searchQuery.get())
             assertTrue(searchQuery.get().contains("quality=lossless"), searchQuery.get())
-            assertTrue(searchQuery.get().contains("atmos=auto"), searchQuery.get())
+            // The Atmos hint is only sent when this build can decode E-AC-3. Windows arm64 has no
+            // FFmpeg natives at all, so asserting the hint unconditionally made the suite fail
+            // there for a capability the platform genuinely lacks.
+            if (DesktopCodecs.supportsDolbyAtmos) {
+                assertTrue(searchQuery.get().contains("atmos=auto"), searchQuery.get())
+            } else {
+                assertTrue(!searchQuery.get().contains("atmos="), searchQuery.get())
+            }
             assertTrue(searchQuery.get().contains("q=demo"), searchQuery.get())
 
             // Stream — metadata is read off the answer, including a bitrate stated in bits per
@@ -86,7 +93,7 @@ class DesktopAddonServerTest {
             // A LOW request is negotiated down to the addon's own spelling.
             DesktopAddonSource.stream(config, song, "LOW")
             assertTrue(streamQuery.get().contains("quality=low"), streamQuery.get())
-            assertTrue(streamQuery.get().contains("atmos=auto"), streamQuery.get())
+            assertEquals(DesktopCodecs.supportsDolbyAtmos, streamQuery.get().contains("atmos=auto"), streamQuery.get())
 
             // And the same URL identifies as an addon before it is stored.
             val detected = DesktopSourceFormats.identify(base).getOrThrow()

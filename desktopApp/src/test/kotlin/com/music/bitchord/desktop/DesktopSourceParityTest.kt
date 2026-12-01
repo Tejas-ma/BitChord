@@ -58,6 +58,13 @@ class DesktopSourceParityTest {
 
     @Test
     fun `module search and stream use the configured entry and requested tier`() = runBlocking {
+        // GraalVM publishes no Windows arm64 runtime; there the module engine cannot start, so
+        // search answers nothing and this test used to fail on `.single()`. Skipping with a line in
+        // the log matches how the analysis tests treat a build without its native.
+        if (!DesktopModuleSource.jsAvailable) {
+            println("GraalJS is unavailable on this platform — skipping")
+            return@runBlocking
+        }
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.start()
         try {

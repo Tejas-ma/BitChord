@@ -751,6 +751,14 @@ val packageAppImage by tasks.registering(Exec::class) {
     val tool = providers.gradleProperty("bitchord.appimageTool")
         .orElse(providers.environmentVariable("APPIMAGE_TOOL"))
         .getOrElse("appimagetool")
+    // A pre-downloaded runtime, so appimagetool never fetches one itself. CI downloads it next to
+    // appimagetool and exports APPIMAGE_RUNTIME_FILE; a local build can pass
+    // -Pbitchord.appimageRuntime=/path/to/runtime-<arch> instead, and an unset value leaves the
+    // task behaving exactly as before.
+    val runtime = providers.gradleProperty("bitchord.appimageRuntime")
+        .orElse(providers.environmentVariable("APPIMAGE_RUNTIME_FILE"))
+        .getOrElse("")
+    if (runtime.isNotBlank()) inputs.property("appimageRuntime", runtime)
     // A changed script has to rebuild the bundle; without this the task is
     // considered up to date and the previous .AppImage is silently kept.
     inputs.file(project.file("packaging/appimage.sh"))
@@ -770,6 +778,8 @@ val packageAppImage by tasks.registering(Exec::class) {
     )
     // Read by appimage.sh: appimagetool refuses to label an arm64 tree x86_64.
     environment("APPIMAGE_ARCH", appImageArch)
+    // appimage.sh adds --runtime-file when this names a real file.
+    if (runtime.isNotBlank()) environment("APPIMAGE_RUNTIME_FILE", runtime)
 }
 
 /**

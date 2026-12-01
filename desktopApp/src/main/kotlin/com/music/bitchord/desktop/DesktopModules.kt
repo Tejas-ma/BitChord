@@ -272,7 +272,19 @@ private class DesktopModuleEngine(
         }.toMap()
     }.getOrDefault(emptyMap())
 
-    private companion object {
+    companion object {
+        /**
+         * Whether GraalJS can start on this host.
+         *
+         * GraalVM supports Linux (x64/aarch64), macOS (x64/aarch64) and Windows **x64**; on
+         * Windows arm64 the polyglot engine refuses to initialise, so every module call failed and
+         * module search silently came back empty. Asking once turns that into a stated limitation
+         * (see [DesktopModuleSource.jsAvailable]) instead of a phantom "no results".
+         */
+        fun available(): Boolean = runCatching {
+            Context.newBuilder("js").build().close(true)
+        }.isSuccess
+
         const val CALL_TIMEOUT_NS = 45_000_000_000L
 
         fun preprocessModuleCode(jsCode: String): String {
@@ -456,6 +468,9 @@ internal object DesktopModuleSource {
 
     fun configured(config: DesktopSourceConfig): Boolean =
         config.kind.needsServer && config.baseUrl.isNotBlank()
+
+    /** False where GraalJS cannot start (Windows arm64), so module sources cannot answer at all. */
+    val jsAvailable: Boolean by lazy { DesktopModuleEngine.available() }
 
     /**
      * The modules an index document lists, read without fetching it again — the sources editor has
