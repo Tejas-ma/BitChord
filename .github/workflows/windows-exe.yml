@@ -199,11 +199,13 @@ jobs:
       # guessed, so the reports of the three test tasks are uploaded whether or
       # not the run is readable. Nothing to upload is ignored: a native build
       # failure earlier in the job never reaches the tests at all.
+      # Always and per-architecture: a failure on arm64 must neither cancel x64 nor make the two
+      # jobs contend for one artifact name.
       - name: Upload the test reports
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: windows-test-reports
+          name: windows-${{ matrix.arch }}-test-reports
           path: |
             shared/build/reports/tests/
             shared/build/test-results/

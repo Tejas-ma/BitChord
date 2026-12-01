@@ -8,9 +8,16 @@ internal object DesktopCodecs {
 
     private val known = ConcurrentHashMap<String, Boolean>()
 
-    /** Whether libavcodec holds a decoder registered under [name]. */
-    fun canDecode(name: String): Boolean =
-        known.getOrPut(name) { avcodec_find_decoder_by_name(name) != null }
+    /**
+     * Whether libavcodec holds a decoder registered under [name].
+     *
+     * A target without the FFmpeg natives (Windows arm64, which upstream does not publish them
+     * for) answers no instead of letting `UnsatisfiedLinkError` escape into the settings screen;
+     * everywhere the natives load, the answer comes from libavcodec itself.
+     */
+    fun canDecode(name: String): Boolean = known.getOrPut(name) {
+        runCatching { avcodec_find_decoder_by_name(name) != null }.getOrDefault(false)
+    }
 
     /** Whether a Dolby Atmos rendition can be played. */
     val supportsDolbyAtmos: Boolean get() = canDecode("eac3")

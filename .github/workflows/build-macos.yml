@@ -152,8 +152,10 @@ jobs:
             echo "::endgroup::"
           done < <(find shared desktopUi desktopApp -path '*/build/test-results/*/*.xml' -print 2>/dev/null | sort)
 
+      # Always, so a failure in one matrix job still publishes its report and never leaves the
+      # other architecture's run without evidence.
       - name: Upload the test reports
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v6
         with:
           name: macos-${{ matrix.arch }}-test-reports

@@ -119,6 +119,9 @@ jobs:
       # packaging step passes below. It is then started once, so a download that
       # is not executable on this runner is reported here by name instead of
       # surfacing later as "line 56: ./appimagetool: No such file or directory".
+      # libva is a runtime dependency of the FFmpeg natives: `libjniavutil.so` links against
+      # `libva-drm.so.2`, and without it :desktopApp:test dies with UnsatisfiedLinkError before a
+      # single assertion runs (the decoder, codec-parity and Automix suites all load it).
       - name: Install the packaging tools
         env:
           APPIMAGE_TOOL_URL: https://github.com/AppImage/appimagetool/releases/download/continuous
@@ -130,9 +133,9 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            fakeroot dpkg-dev binutils file rpm libfuse2t64 || \
+            fakeroot dpkg-dev binutils file rpm libfuse2t64 libva2 libva-drm2 || \
           sudo apt-get install -y --no-install-recommends \
-            fakeroot dpkg-dev binutils file rpm libfuse2
+            fakeroot dpkg-dev binutils file rpm libfuse2 libva2 libva-drm2
           curl -fsSL -o "$GITHUB_WORKSPACE/appimagetool" \
             "$APPIMAGE_TOOL_URL/$APPIMAGE_TOOL_FILE"
           chmod +x "$GITHUB_WORKSPACE/appimagetool"
@@ -166,8 +169,10 @@ jobs:
             echo "::endgroup::"
           done < <(find shared desktopUi desktopApp -path '*/build/test-results/*/*.xml' -print 2>/dev/null | sort)
 
+      # Always, so a failure in one matrix job still publishes its report and never leaves the
+      # other architecture's run without evidence.
       - name: Upload the test reports
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v6
         with:
           name: linux-${{ matrix.arch }}-test-reports
