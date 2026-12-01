@@ -512,6 +512,8 @@ internal enum class DesktopDestination(val id: String, val label: String) {
     EXPLORE("explore", "Explore"),
     LIBRARY("library", "Library"),
     SEARCH("search", "Search"),
+    /** Not a page: the rail's Radio button starts a station from the track on screen. */
+    RADIO("radio", "Radio"),
     HISTORY("history", "History"),
     DOWNLOADS("downloads", "Downloads"),
     LOCAL_MUSIC("local-music", "Local Music"),
@@ -3348,6 +3350,32 @@ fun BitChordDesktopApp() {
             }
     }
 
+    // The mini player is its own window, so it cannot read this composition: the track, the
+    // transport and the line being sung are pushed into it instead. Polled rather than driven by
+    // the playhead's recomposition, so a 500ms tick costs the player nothing.
+    val miniWidgetVisible by DesktopMiniWidget.visible.collectAsState()
+    LaunchedEffect(selectedSong?.videoId, playback.isPlaying, playback.durationMs, sharedLyrics) {
+        DesktopMiniWidget.onPlayPause = { if (selectedSong != null) togglePlayPauseFromUser() }
+        DesktopMiniWidget.onNext = { playNext() }
+        DesktopMiniWidget.onPrevious = { playPrevious() }
+        while (true) {
+            val position = playback.positionMs
+            DesktopMiniWidget.update(
+                DesktopMiniWidget.Snapshot(
+                    title = selectedSong?.title.orEmpty(),
+                    artist = selectedSong?.artist.orEmpty(),
+                    artworkUrl = selectedSong?.thumbnailUrl,
+                    isPlaying = playback.isPlaying,
+                    positionMs = position,
+                    durationMs = playback.durationMs,
+                    lyric = sharedLyrics?.lastOrNull { !it.isGap && it.timeMs <= position }?.text,
+                    isVideo = selectedSong?.isVideo == true,
+                ),
+            )
+            delay(500)
+        }
+    }
+
     // Every provider the song menu's lyrics drawer lists — all of them, in the
     // saved order, not just the enabled ones — each carrying what its last race
     // turned up so the row can read "Found", "Not found" or "Searching…". The
@@ -3584,6 +3612,14 @@ fun BitChordDesktopApp() {
                             lanSyncEnabled = enabled
                             DesktopLanSync.setEnabled(enabled)
                         },
+                        onStartRadio = {
+                            val seed = selectedSong
+                            // With nothing on screen there is no station to grow, so the rail
+                            // falls through to Explore's radio mixes rather than doing nothing.
+                            if (seed != null) startRadio(seed) else selectDestination(DesktopDestination.EXPLORE)
+                        },
+                        miniWidgetVisible = miniWidgetVisible,
+                        onToggleMiniWidget = DesktopMiniWidget::toggle,
                     )
                 },
                 bottomBar = { compact ->
@@ -5015,19 +5051,10 @@ private fun DesktopTopBar(
     DesktopTitleBarDragArea(Modifier.fillMaxWidth().height(64.dp)) {
         Box(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            // The window's own buttons live at the head of the sidebar; a compact window has no
-            // sidebar, so there they lead this bar instead.
-            if (compact && inlineCaption) {
-                Box(
-                    Modifier
-                        .fillMaxHeight()
-                        .desktopWindowGlass(DesktopChromeEdge.BOTTOM)
-                        .padding(start = if (DesktopPlatform.isMac) 16.dp else 10.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    DesktopWindowButtons()
-                }
-            }
+            // The window's own buttons are drawn at the far end of this bar, in the window's
+            // top-right corner, so the hero banners and the sidebar both run to the top edge
+            // without a title strip of their own. A compact window has no sidebar and gets them
+            // here for the same reason.
             Row(
                 Modifier
                     .weight(1f)
@@ -5246,6 +5273,10 @@ private fun DesktopTopBar(
                     }
                     }
                     DesktopAccountButton(avatar = accountAvatar, onClick = onOpenAccounts)
+                    if (inlineCaption) {
+                        Spacer(Modifier.width(4.dp))
+                        DesktopWindowButtons()
+                    }
                 }
             }
             }
@@ -8356,20 +8387,10 @@ internal fun Modifier.desktopWindowGlass(
     return if (backdrop == DesktopBackdrop.OFF) {
         desktopChromeGlass(edge, fade)
     } else {
-        val base = background(Color.Black.copy(alpha = WINDOW_GLASS_TINT))
-        if (DesktopPlatform.isMac && edge == DesktopChromeEdge.BOTTOM) {
-            base.drawBehind {
-                // Subtle liquid glass specular highlight along the top edge
-                drawLine(
-                    color = Color.White.copy(alpha = 0.08f),
-                    start = Offset(0f, 0f),
-                    end = Offset(size.width, 0f),
-                    strokeWidth = 1f,
-                )
-            }
-        } else {
-            base
-        }
+        // A hairline specular highlight used to be drawn along the top edge of every bottom-edged
+        // pane here. It read as a stray white line floating across the middle of the page wherever
+        // a bar sat over content, so the panes are flat tints now.
+        background(Color.Black.copy(alpha = WINDOW_GLASS_TINT))
     }
 }
 

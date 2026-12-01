@@ -21,8 +21,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Image
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Radio
+import bitchord.desktopapp.generated.resources.Res
+import bitchord.desktopapp.generated.resources.logo_mark
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Download
@@ -68,8 +74,8 @@ import java.nio.file.Path
 /** The window width at which the desktop shell takes over from the compact layout. */
 internal val DesktopSidebarBreakpoint = 840.dp
 
-internal val DesktopSidebarExpandedWidth = 240.dp
-internal val DesktopSidebarCollapsedWidth = 72.dp
+internal val DesktopSidebarExpandedWidth = 220.dp
+internal val DesktopSidebarCollapsedWidth = 64.dp
 
 /** The drag strip along the top of the sidebar when it carries the caption buttons. */
 private val SIDEBAR_CAPTION_HEIGHT = 34.dp
@@ -108,6 +114,9 @@ internal fun DesktopNavigationSidebar(
     onIdentifySong: () -> Unit,
     lanSyncEnabled: Boolean,
     onLanSyncToggle: (Boolean) -> Unit,
+    onStartRadio: () -> Unit,
+    miniWidgetVisible: Boolean,
+    onToggleMiniWidget: () -> Unit,
 ) {
     val width by animateDpAsState(
         targetValue = if (collapsed) DesktopSidebarCollapsedWidth else DesktopSidebarExpandedWidth,
@@ -133,17 +142,11 @@ internal fun DesktopNavigationSidebar(
             .desktopWindowGlass(DesktopChromeEdge.END, fade = 0.07f),
     ) {
         Column(Modifier.fillMaxSize()) {
+            // The window's caption now sits at the far end of the top bar, in the window's own
+            // top-right corner, so the rail starts with its mark and keeps the whole strip free to
+            // drag the window by.
             if (inlineCaption) {
-                DesktopTitleBarDragArea(Modifier.fillMaxWidth().height(SIDEBAR_CAPTION_HEIGHT)) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .padding(start = if (DesktopPlatform.isMac) 16.dp else 10.dp),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        if (!collapsed) DesktopWindowButtons()
-                    }
-                }
+                DesktopTitleBarDragArea(Modifier.fillMaxWidth().height(SIDEBAR_CAPTION_HEIGHT)) {}
             }
             Column(
                 Modifier
@@ -151,10 +154,12 @@ internal fun DesktopNavigationSidebar(
                     .padding(
                         start = if (collapsed) 8.dp else 12.dp,
                         end = if (collapsed) 8.dp else 12.dp,
-                        top = if (inlineCaption) 4.dp else 16.dp,
+                        top = if (inlineCaption) 8.dp else 16.dp,
                         bottom = 12.dp,
                     ),
             ) {
+                SidebarBrandRow(collapsed, onToggleCollapsed)
+                Spacer(Modifier.height(12.dp))
                 if (!collapsed) {
                     DesktopSearchField(
                         query = query,
@@ -175,6 +180,9 @@ internal fun DesktopNavigationSidebar(
                 }
                 SidebarDestination(BitChordIcons.Search, "Search", destination == DesktopDestination.SEARCH, collapsed) {
                     onDestinationSelected(DesktopDestination.SEARCH)
+                }
+                SidebarDestination(Icons.Rounded.Radio, "Radio", destination == DesktopDestination.RADIO, collapsed) {
+                    onStartRadio()
                 }
                 Spacer(Modifier.height(6.dp))
                 HorizontalDivider(color = desktopChromeDivider())
@@ -277,6 +285,8 @@ internal fun DesktopNavigationSidebar(
                     onLanSyncToggle = onLanSyncToggle,
                     onVoiceSearch = onVoiceSearch,
                     onIdentifySong = onIdentifySong,
+                    miniWidgetVisible = miniWidgetVisible,
+                    onToggleMiniWidget = onToggleMiniWidget,
                 )
                 Spacer(Modifier.height(4.dp))
                 SidebarDestination(
@@ -285,8 +295,9 @@ internal fun DesktopNavigationSidebar(
                     settingsOpen,
                     collapsed,
                 ) { onOpenSettings() }
-                Spacer(Modifier.height(2.dp))
-                SidebarCollapseButton(collapsed, onToggleCollapsed)
+                // Keeps the last row off the window's bottom edge, where a rounded window and a
+                // docked player bar both cut close.
+                Spacer(Modifier.height(8.dp))
             }
         }
         Box(
@@ -299,23 +310,45 @@ internal fun DesktopNavigationSidebar(
     }
 }
 
+/**
+ * The mark and the rail's own expand/collapse control. Clicking the mark opens Home; the chevron
+ * beside it widens the rail to 220dp or folds it back to 64dp.
+ */
 @Composable
-private fun SidebarCollapseButton(collapsed: Boolean, onToggle: () -> Unit) {
-    Box(
+private fun SidebarBrandRow(collapsed: Boolean, onToggle: () -> Unit) {
+    Row(
         Modifier
             .fillMaxWidth()
-            .height(30.dp)
-            .clip(RoundedCornerShape(7.dp))
+            .height(34.dp)
+            .clip(RoundedCornerShape(8.dp))
             .desktopHoverFill()
-            .clickable(onClick = onToggle),
-        contentAlignment = Alignment.Center,
+            .clickable(onClick = onToggle)
+            .padding(horizontal = if (collapsed) 0.dp else 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.Start,
     ) {
-        Icon(
-            imageVector = if (collapsed) Icons.Rounded.ChevronRight else Icons.Rounded.ChevronLeft,
-            contentDescription = if (collapsed) "Expand sidebar" else "Collapse sidebar",
-            tint = DesktopSecondary,
-            modifier = Modifier.size(18.dp),
+        Image(
+            painter = painterResource(Res.drawable.logo_mark),
+            contentDescription = "BitChord",
+            modifier = Modifier.size(width = 26.dp, height = 17.dp),
         )
+        if (!collapsed) {
+            Spacer(Modifier.width(9.dp))
+            Text(
+                "BitChord",
+                color = Color.White.copy(alpha = 0.9f),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+            Spacer(Modifier.weight(1f))
+            Icon(
+                imageVector = Icons.Rounded.ChevronLeft,
+                contentDescription = "Collapse sidebar",
+                tint = DesktopSecondary,
+                modifier = Modifier.size(17.dp),
+            )
+        }
     }
 }
 
@@ -474,6 +507,8 @@ private fun SidebarStatusStrip(
     onLanSyncToggle: (Boolean) -> Unit,
     onVoiceSearch: () -> Unit,
     onIdentifySong: () -> Unit,
+    miniWidgetVisible: Boolean,
+    onToggleMiniWidget: () -> Unit,
 ) {
     val lanStatus by DesktopLanSync.status.collectAsState()
     val lanConnected by DesktopLanSync.connected.collectAsState()
@@ -491,6 +526,12 @@ private fun SidebarStatusStrip(
             }
             SidebarStatusButton(Icons.Rounded.Mic, "Voice search", DesktopSecondary, onVoiceSearch)
             SidebarStatusButton(Icons.Rounded.GraphicEq, "Identify song", DesktopSecondary, onIdentifySong)
+            SidebarStatusButton(
+                Icons.Rounded.OpenInNew,
+                if (miniWidgetVisible) "Close mini player" else "Mini player",
+                if (miniWidgetVisible) DesktopAccent else DesktopSecondary,
+                onToggleMiniWidget,
+            )
         }
     } else {
         Row(
@@ -503,6 +544,12 @@ private fun SidebarStatusStrip(
             }
             SidebarStatusButton(Icons.Rounded.Mic, "Voice search", DesktopSecondary, onVoiceSearch)
             SidebarStatusButton(Icons.Rounded.GraphicEq, "Identify song", DesktopSecondary, onIdentifySong)
+            SidebarStatusButton(
+                Icons.Rounded.OpenInNew,
+                if (miniWidgetVisible) "Close mini player" else "Mini player",
+                if (miniWidgetVisible) DesktopAccent else DesktopSecondary,
+                onToggleMiniWidget,
+            )
             Spacer(Modifier.weight(1f))
             Text(
                 when (lanStatus) {
