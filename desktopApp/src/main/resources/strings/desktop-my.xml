@@ -97,4 +97,8 @@
     <string name="d_translation_unavailable">Translation unavailable</string>
     <string name="d_what_the_translate_button_translates_into">What the translate button on the lyrics translates into</string>
     <string name="d_off">Off</string>
+    <string name="set_custom_title_logo">Set custom title logo</string>
+    <string name="remove_custom_title_logo">Remove custom title logo</string>
+    <string name="full_screen_detail_cover">Full-screen album/playlist cover</string>
+    <string name="full_screen_detail_cover_subtitle">Runs album and playlist covers to the edges of the page instead of a framed sleeve</string>
 </resources>

@@ -759,6 +759,9 @@ fun BitChordDesktopApp() {
     var lyricsOrder by remember { mutableStateOf(persistence.lyricsSourceOrder()) }
     var lyricsOn by remember { mutableStateOf(persistence.lyricsEnabledSources()) }
     var fullBleedArtwork by remember { mutableStateOf(persistence.boolean("full_bleed_artwork", false)) }
+    // The album/playlist page's own version of [fullBleedArtwork]: the cover runs
+    // edge to edge behind the header instead of sitting in a framed sleeve.
+    var fullBleedDetailCover by remember { mutableStateOf(persistence.boolean("full_bleed_detail_cover", false)) }
     var accounts by remember { mutableStateOf(DesktopAccounts.accounts()) }
     var activeAccountId by remember { mutableStateOf(DesktopAccounts.activeAccountId()) }
     // LAN sync: on by default and gated on being signed in — the account is the
@@ -1623,6 +1626,35 @@ fun BitChordDesktopApp() {
         val collection = openedCollection ?: return
         val source = DesktopPlaylistCovers.chooseCoverFile() ?: return
         setPlaylistCover(collection, source)
+    }
+
+    /** The custom PNG title logo the open page draws, if it is still on disk. */
+    fun openCollectionTitleLogo(): DesktopTitleLogo? =
+        openedCollection?.let { DesktopTitleLogos.logoFor(it.browseId) }
+
+    fun chooseAndSetOpenCollectionTitleLogo() {
+        val collection = openedCollection ?: return
+        val source = DesktopTitleLogos.chooseLogoFile() ?: return
+        scope.launch {
+            DesktopTitleLogos.setLogo(collection.browseId, source)
+                .onFailure { error ->
+                    val message = error.message ?: "Could not set the title logo"
+                    playlistError = message
+                    DesktopTrackLog.log("title logo: $message")
+                }
+        }
+    }
+
+    fun removeOpenCollectionTitleLogo() {
+        val collection = openedCollection ?: return
+        scope.launch {
+            DesktopTitleLogos.removeLogo(collection.browseId)
+                .onFailure { error ->
+                    val message = error.message ?: "Could not remove the title logo"
+                    playlistError = message
+                    DesktopTrackLog.log("title logo: $message")
+                }
+        }
     }
 
     fun removeOpenCollectionCover() {
@@ -4375,6 +4407,11 @@ fun BitChordDesktopApp() {
                                         fullBleedArtwork = it
                                         persistence.saveBoolean("full_bleed_artwork", it)
                                     },
+                                    fullBleedDetailCover = fullBleedDetailCover,
+                                    onFullBleedDetailCoverChange = {
+                                        fullBleedDetailCover = it
+                                        persistence.saveBoolean("full_bleed_detail_cover", it)
+                                    },
                                     legacyMeshGradient = legacyMeshGradient,
                                     onLegacyMeshGradientChange = {
                                         legacyMeshGradient = it
@@ -4609,6 +4646,12 @@ fun BitChordDesktopApp() {
                             hasCustomCover = openCollectionCover() != null,
                             customCoverPath = openCollectionCover()?.path,
                             customCoverHash = openCollectionCover()?.hash,
+                            onSetCustomTitleLogo = { chooseAndSetOpenCollectionTitleLogo() }
+                                .takeIf { openCollectionCoverEditable() },
+                            onRemoveCustomTitleLogo = { removeOpenCollectionTitleLogo() }
+                                .takeIf { openCollectionCoverEditable() && openCollectionTitleLogo() != null },
+                            hasCustomTitleLogo = openCollectionTitleLogo() != null,
+                            fullBleedDetailCover = fullBleedDetailCover,
                             onShare = openedCollection
                                 ?.takeIf { it.type == BrowseType.ALBUM || it.type == BrowseType.PLAYLIST }
                                 ?.let { collection -> { shareCollection(collection) } },
@@ -6502,6 +6545,8 @@ private fun DesktopSettingsScreen(
     onShowNerdStatsChange: (Boolean) -> Unit,
     fullBleedArtwork: Boolean,
     onFullBleedArtworkChange: (Boolean) -> Unit,
+    fullBleedDetailCover: Boolean,
+    onFullBleedDetailCoverChange: (Boolean) -> Unit,
     legacyMeshGradient: Boolean,
     onLegacyMeshGradientChange: (Boolean) -> Unit,
     trayIconEnabled: Boolean,
@@ -7073,6 +7118,15 @@ private fun DesktopSettingsScreen(
                         DesktopStrings["full_screen_cover_art_subtitle", "Runs the cover to the edges of the player instead of a square sleeve"],
                         fullBleedArtwork,
                         onFullBleedArtworkChange,
+                    )
+                    SettingsToggle(
+                        DesktopStrings["full_screen_detail_cover", "Full-screen album/playlist cover"],
+                        DesktopStrings[
+                            "full_screen_detail_cover_subtitle",
+                            "Runs album and playlist covers to the edges of the page instead of a framed sleeve",
+                        ],
+                        fullBleedDetailCover,
+                        onFullBleedDetailCoverChange,
                     )
                     SettingsToggle(
                         DesktopStrings["legacy_mesh_gradient", "Legacy mesh gradient"],
@@ -7672,6 +7726,12 @@ private fun DesktopCollectionPage(
     hasCustomCover: Boolean = false,
     customCoverPath: String? = null,
     customCoverHash: String? = null,
+    /** The user's own PNG wordmark, drawn instead of the title when one is set. */
+    onSetCustomTitleLogo: (() -> Unit)? = null,
+    onRemoveCustomTitleLogo: (() -> Unit)? = null,
+    hasCustomTitleLogo: Boolean = false,
+    /** Runs the cover edge to edge behind the header, as Android's detail page does. */
+    fullBleedDetailCover: Boolean = false,
     /** Opens the drag-into-order sheet; only a playlist the account owns can be rearranged. */
     onReorder: (() -> Unit)?,
     /** Copies the release's own YouTube Music link; null for anything with no link to share. */
@@ -7690,6 +7750,14 @@ private fun DesktopCollectionPage(
     contentPadding: PaddingValues,
 ) {
     val songs = collection.songs
+    // The custom PNG title logo on this page. Read through the store's snapshot
+    // map so setting or removing one redraws the header immediately.
+    val titleLogo = remember(collection.browseId, DesktopTitleLogos.logos) {
+        DesktopTitleLogos.logoFor(collection.browseId)
+    }
+    val titleLogoUrl = titleLogo?.let {
+        remember(it.path) { runCatching { DesktopTitleLogos.fileUrlFor(Path.of(it.path)) }.getOrNull() }
+    }
     // Collected rather than read once: this registry is what the menu writes
     // to, and the badge and the Lock/Unlock row have to follow that write
     // without the page being reopened.
@@ -7741,6 +7809,57 @@ private fun DesktopCollectionPage(
             ),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
+            if (fullBleedDetailCover) {
+                item(key = "collection-bleed-header") {
+                    val file = customCoverPath?.let(::File)?.takeIf { it.isFile }
+                    Box(
+                        Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(14.dp)),
+                    ) {
+                        DesktopArtwork(
+                            file?.toURI()?.toString()
+                                ?: collection.thumbnailUrl
+                                ?: songs.firstOrNull()?.thumbnailUrl,
+                            Modifier.fillMaxSize(),
+                            cacheKey = file?.let { "playlist-cover:${customCoverHash ?: it.lastModified()}" },
+                        )
+                        // The scrim is what keeps a bright sleeve from swallowing
+                        // a white wordmark.
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                Brush.verticalGradient(
+                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
+                                ),
+                            ),
+                        )
+                        Column(
+                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            if (titleLogoUrl != null) {
+                                DesktopArtwork(
+                                    titleLogoUrl,
+                                    Modifier.fillMaxWidth(0.7f).heightIn(max = 84.dp),
+                                    contentScale = ContentScale.Fit,
+                                    contentDescription = collection.title,
+                                    cacheKey = "title-logo:${titleLogo?.hash}",
+                                )
+                            } else {
+                                Text(
+                                    collection.title,
+                                    style = MaterialTheme.typography.displaySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        if (locked) DesktopLockBadge(Modifier.align(Alignment.TopEnd))
+                    }
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
             item {
                 Row(
                     Modifier.fillMaxWidth().padding(bottom = 36.dp),
@@ -7765,27 +7884,29 @@ private fun DesktopCollectionPage(
                             }
                         }
                     }
-                    Box(Modifier.size(286.dp).clip(RoundedCornerShape(8.dp))) {
-                        DesktopArtwork(
-                            coverFile?.toURI()?.toString()
-                                ?: collection.thumbnailUrl
-                                ?: songs.firstOrNull()?.thumbnailUrl,
-                            Modifier.fillMaxSize(),
-                            cacheKey = coverCacheKey,
-                        )
-                        // A custom cover is the user's choice and stays in front;
-                        // the album-art lookup is only a fallback for the default
-                        // sleeve.
-                        if (coverFile == null) {
-                            albumCanvas?.let {
-                                DesktopCanvasView(it.url, Modifier.fillMaxSize(), fallbackUrl = it.fallbackUrl)
+                    if (!fullBleedDetailCover) {
+                        Box(Modifier.size(286.dp).clip(RoundedCornerShape(8.dp))) {
+                            DesktopArtwork(
+                                coverFile?.toURI()?.toString()
+                                    ?: collection.thumbnailUrl
+                                    ?: songs.firstOrNull()?.thumbnailUrl,
+                                Modifier.fillMaxSize(),
+                                cacheKey = coverCacheKey,
+                            )
+                            // A custom cover is the user's choice and stays in front;
+                            // the album-art lookup is only a fallback for the default
+                            // sleeve.
+                            if (coverFile == null) {
+                                albumCanvas?.let {
+                                    DesktopCanvasView(it.url, Modifier.fillMaxSize(), fallbackUrl = it.fallbackUrl)
+                                }
+                            }
+                            if (locked) {
+                                DesktopLockBadge(Modifier.align(Alignment.TopEnd))
                             }
                         }
-                        if (locked) {
-                            DesktopLockBadge(Modifier.align(Alignment.TopEnd))
-                        }
+                        Spacer(Modifier.width(30.dp))
                     }
-                    Spacer(Modifier.width(30.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             typeLabel.uppercase(),
@@ -7795,13 +7916,28 @@ private fun DesktopCollectionPage(
                             letterSpacing = 1.2.sp,
                         )
                         Spacer(Modifier.height(8.dp))
-                        Text(
-                            collection.title,
-                            style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (!fullBleedDetailCover) {
+                            if (titleLogoUrl != null) {
+                                // The custom PNG wordmark replaces the styled text.
+                                // Bounded height and `Fit` keep a tall logo from
+                                // crowding the credit and transport below it.
+                                DesktopArtwork(
+                                    titleLogoUrl,
+                                    Modifier.fillMaxWidth(0.8f).heightIn(max = 72.dp),
+                                    contentScale = ContentScale.Fit,
+                                    contentDescription = collection.title,
+                                    cacheKey = "title-logo:${titleLogo?.hash}",
+                                )
+                            } else {
+                                Text(
+                                    collection.title,
+                                    style = MaterialTheme.typography.displaySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                         if (credit.isNotBlank()) {
                             Spacer(Modifier.height(6.dp))
                             Text(
@@ -7892,6 +8028,35 @@ private fun DesktopCollectionPage(
                                                 onClick = {
                                                     moreOpen = false
                                                     removeCover()
+                                                },
+                                            )
+                                        }
+                                    }
+                                    onSetCustomTitleLogo?.let { setLogo ->
+                                        DropdownMenuItem(
+                                            text = { Text(DesktopStrings["set_custom_title_logo", "Set custom title logo"]) },
+                                            leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                                            onClick = {
+                                                moreOpen = false
+                                                setLogo()
+                                            },
+                                        )
+                                    }
+                                    if (hasCustomTitleLogo) {
+                                        onRemoveCustomTitleLogo?.let { removeLogo ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        DesktopStrings[
+                                                            "remove_custom_title_logo",
+                                                            "Remove custom title logo",
+                                                        ],
+                                                    )
+                                                },
+                                                leadingIcon = { Icon(Icons.Rounded.Delete, null) },
+                                                onClick = {
+                                                    moreOpen = false
+                                                    removeLogo()
                                                 },
                                             )
                                         }

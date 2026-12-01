@@ -204,6 +204,7 @@ import com.music.bitchord.ui.screens.SpotifyCanvasAuthScreen
 import com.music.bitchord.ui.screens.SpotifyLibraryScreen
 import com.music.bitchord.data.PlaylistCover
 import com.music.bitchord.data.PlaylistCoverStore
+import com.music.bitchord.data.TitleLogoStore
 import com.music.bitchord.data.spotify.LocalPlaylist
 import java.io.File
 import com.music.bitchord.data.spotify.LocalPlaylistStore
@@ -1114,6 +1115,9 @@ private fun BitChordApp(
     // in the app's own store, and sit on the same shelf as the downloaded ones.
     val localPlaylists by LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
     val playlistCovers by PlaylistCoverStore.covers.collectAsStateWithLifecycle()
+    // Custom PNG title logos, read here so the album/playlist menu can flip its
+    // Set/Remove rows the moment one is written.
+    val titleLogos by TitleLogoStore.logos.collectAsStateWithLifecycle()
     val localPlaylistItems = localPlaylists.map { playlist ->
         ShelfItem(
             title = playlist.title,
@@ -1486,6 +1490,25 @@ private fun BitChordApp(
         val key = pendingPlaylistCoverKey
         pendingPlaylistCoverKey = null
         if (uri != null && key != null) applyPlaylistCover(key, uri.toString())
+    }
+    // Title logos have their own pending key and launchers: a logo and a cover
+    // can be picked for the same release, and one picker's result must not
+    // write into the other's file. PNG only, because the store keeps the bytes
+    // as they are so transparent pixels survive.
+    var pendingTitleLogoKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val applyTitleLogo: (String, String) -> Unit = { key, source ->
+        scope.launch {
+            if (applyCustomTitleLogo(key, source) != null) {
+                Toast.makeText(context, context.getString(R.string.failed), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val titleLogoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        val key = pendingTitleLogoKey
+        pendingTitleLogoKey = null
+        if (uri != null && key != null) applyTitleLogo(key, uri.toString())
     }
 
     // Copies tracks to the WebDAV server, leaving the local files alone.
@@ -5587,6 +5610,20 @@ private fun BitChordApp(
             }
             val hasCustomCover = localPlaylistForCover?.customCoverPath
                 ?.let { File(it).isFile } == true || storedCover != null
+            // A title logo is a second, independent overlay: keyed by the same
+            // collection id the release page looks it up with.
+            val titleLogoKey = remember(
+                target.browseId,
+                target.type,
+                playlist,
+                offlineEditable,
+                localPlaylistForCover,
+            ) {
+                titleLogoKeyForTarget(target, playlist, offlineEditable?.browseId, localPlaylistForCover)
+            }
+            val storedTitleLogo = remember(titleLogoKey, titleLogos) {
+                titleLogoKey?.let(TitleLogoStore::logoFor)
+            }
             // A playlist imported onto this device (signed out, or YouTube
             // refused it) is the user's to rename and delete as well.
             val importEditable = remember(target.browseId, localPlaylists) {
@@ -5750,6 +5787,24 @@ private fun BitChordApp(
                         browseActions = null
                         scope.launch {
                             if (removeCustomCover(key) != null) {
+                                Toast.makeText(context, context.getString(R.string.failed), Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                },
+                hasCustomTitleLogo = storedTitleLogo != null,
+                onSetCustomTitleLogo = titleLogoKey?.let { key ->
+                    {
+                        browseActions = null
+                        pendingTitleLogoKey = key
+                        titleLogoPicker.launch("image/png")
+                    }
+                },
+                onRemoveCustomTitleLogo = titleLogoKey?.takeIf { storedTitleLogo != null }?.let { key ->
+                    {
+                        browseActions = null
+                        scope.launch {
+                            if (removeCustomTitleLogo(key) != null) {
                                 Toast.makeText(context, context.getString(R.string.failed), Toast.LENGTH_SHORT).show()
                             }
                         }
@@ -6977,6 +7032,32 @@ private fun coverKeyForTarget(
     }
 }
 
+/**
+ * The registry key a browse target's title logo lives under, or null when the
+ * menu offers no title-logo action for it.
+ *
+ * Unlike a cover, a title logo is not namespaced: every album, playlist and
+ * local album already has a unique browse id, and the release page looks the
+ * logo up by exactly that id. [TitleLogoStore.keyFor] performs the same
+ * playlist normalisation the page does.
+ */
+private fun titleLogoKeyForTarget(
+    target: BrowseTarget,
+    playlist: UserPlaylist?,
+    offlineEditableId: String?,
+    localPlaylist: LocalPlaylist?,
+): String? {
+    val id = target.browseId ?: return null
+    return when {
+        target.type == BrowseType.ALBUM -> id
+        target.type != BrowseType.PLAYLIST -> null
+        localPlaylist != null -> id
+        playlist != null -> id
+        offlineEditableId != null -> id
+        else -> null
+    }
+}
+
 /** The stored cover for [key], read through the collected map so a write is seen. */
 private fun storedCoverFor(key: String?, covers: Map<String, PlaylistCover>): PlaylistCover? {
     if (key == null) return null
@@ -7007,6 +7088,14 @@ private suspend fun applyCustomCover(key: String, source: String): Throwable? =
             PlaylistCoverStore.setCover(key, source).exceptionOrNull()
         }
     }
+
+/** Writes a picked PNG as [key]'s title logo, returning the failure to show or null. */
+private suspend fun applyCustomTitleLogo(key: String, source: String): Throwable? =
+    com.music.bitchord.data.TitleLogoStore.setLogo(key, source).exceptionOrNull()
+
+/** Removes [key]'s title logo, returning the failure or null. */
+private suspend fun removeCustomTitleLogo(key: String): Throwable? =
+    com.music.bitchord.data.TitleLogoStore.removeLogo(key).exceptionOrNull()
 
 /** Removes [key]'s cover from wherever it was stored, returning the failure or null. */
 private suspend fun removeCustomCover(key: String): Throwable? =

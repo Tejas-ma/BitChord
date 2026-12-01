@@ -1508,6 +1508,8 @@
     <string name="song_no_match">No match found.</string>
     <string name="song_silent">That was too quiet to recognise.</string>
     <string name="song_mic_unavailable">The microphone could not be opened.</string>
+    <string name="set_custom_title_logo">Set custom title logo</string>
+    <string name="remove_custom_title_logo">Remove custom title logo</string>
     <string name="set_custom_cover">Set custom cover</string>
     <string name="remove_custom_cover">Remove custom cover</string>
     <string name="find_a_playlist">חיפוש פלייליסט</string>

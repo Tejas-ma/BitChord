@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -133,6 +134,7 @@ import com.music.bitchord.data.LocalGroups
 import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.PlaylistCover
 import com.music.bitchord.data.PlaylistCoverStore
+import com.music.bitchord.data.TitleLogoStore
 import com.music.bitchord.data.matchesSearch
 import com.music.bitchord.data.sortedForLibrary
 import com.music.bitchord.data.useTrackTags
@@ -979,6 +981,28 @@ private fun ReleaseHeader(
     var customCoverFailed by remember(customFile?.absolutePath, coverVersion) { mutableStateOf(false) }
     val useCustomCover = customFile != null && !customCoverFailed
     val context = LocalPlatformContext.current
+    // A custom PNG title logo for this album, playlist or local album. Read
+    // through the store's collected map so setting or removing one redraws the
+    // header without reopening the page. Drawn in both header layouts: over the
+    // full-bleed art and in the framed sleeve layout, bounded so it never
+    // pushes the credit or Play/Shuffle off the page.
+    val titleLogos by TitleLogoStore.logos.collectAsStateWithLifecycle()
+    val titleLogo = remember(page.browseId, titleLogos) {
+        TitleLogoStore.logoFor(page.browseId)?.takeIf { File(it.path).isFile }
+    }
+    val titleLogoModel: Any? = remember(titleLogo?.path, titleLogo?.hash) {
+        titleLogo?.let { logo ->
+            // Keyed on the hash for the same reason a cover is: the path is
+            // unchanged when a logo is replaced, and Coil would otherwise keep
+            // drawing the previous bitmap from memory.
+            val key = "title-logo:${logo.path}:${logo.hash}"
+            ImageRequest.Builder(context)
+                .data(File(logo.path))
+                .memoryCacheKey(key)
+                .diskCacheKey(key)
+                .build()
+        }
+    }
     val coverModel: Any? = remember(customFile, coverVersion, useCustomCover, page.thumbnailUrl) {
         if (useCustomCover && customFile != null) {
             val key = "playlist-cover:${customFile.absolutePath}:$coverVersion"
@@ -1118,15 +1142,38 @@ private fun ReleaseHeader(
         }
 
         Spacer(Modifier.height(20.dp))
-        Text(
-            text = page.title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = palette.onBackground,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = HEADER_GUTTER),
-        )
+        if (titleLogoModel != null) {
+            // `ContentScale.Fit` inside a bounded box: a wide wordmark gets the
+            // page's width, a tall one stops at the height cap rather than
+            // running into the credit line below. The description carries the
+            // title so screen readers still announce the release.
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = HEADER_GUTTER)
+                    .fillMaxWidth(if (bleed) 0.72f else 0.82f)
+                    .heightIn(max = if (bleed) 104.dp else 80.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                AsyncImage(
+                    model = titleLogoModel,
+                    contentDescription = page.title,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = if (bleed) 104.dp else 80.dp),
+                )
+            }
+        } else {
+            Text(
+                text = page.title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = palette.onBackground,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = HEADER_GUTTER),
+            )
+        }
         if (credit.isNotBlank()) {
             Spacer(Modifier.height(2.dp))
             Text(
