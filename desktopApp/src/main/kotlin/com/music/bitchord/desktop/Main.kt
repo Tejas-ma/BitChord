@@ -193,11 +193,14 @@ private fun desktopMain() = application {
                 close = { if (DesktopWindowVisibility.onCloseRequest()) exitApplication() },
             )
         }
-        // Read the chosen language so a switch recomposes the whole window, and
-        // supply the direction Compose for Desktop does not infer from it.
+        // Read the chosen language so a switch recomposes the whole window: [DesktopStrings]
+        // is not Compose state, so this collect is what redraws every label.
         val language by DesktopStrings.language.collectAsState()
         val displayMode by DesktopStrings.displayMode.collectAsState()
-        val rtl = remember(language, displayMode) { DesktopStrings.isRightToLeft() }
+        LaunchedEffect(language, displayMode) {}
+        // The direction is deliberately not mirrored for Arabic, Hebrew, Persian and the rest.
+        // Their catalogues are shown, but the sidebar, rows, track numbers and durations keep
+        // their left-to-right order as in every other language; RTL text still shapes correctly.
         // A frameless window is clipped to its own rounded corners rather than left square, so
         // artwork and hero headers bleed to the edge and still end in the window's radius. The OS
         // frame is left alone on a platform that still draws one (Linux), where the clip would sit
@@ -212,7 +215,7 @@ private fun desktopMain() = application {
             CompositionLocalProvider(
                 LocalDesktopWindowActions provides actions,
                 LocalDesktopWindowScope provides windowScope,
-                LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                LocalLayoutDirection provides LayoutDirection.Ltr,
             ) {
                 BitChordDesktopApp()
             }

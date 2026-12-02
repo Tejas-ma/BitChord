@@ -114,7 +114,6 @@ internal fun DesktopNavigationSidebar(
     onIdentifySong: () -> Unit,
     lanSyncEnabled: Boolean,
     onLanSyncToggle: (Boolean) -> Unit,
-    onStartRadio: () -> Unit,
     miniWidgetVisible: Boolean,
     onToggleMiniWidget: () -> Unit,
 ) {
@@ -182,7 +181,7 @@ internal fun DesktopNavigationSidebar(
                     onDestinationSelected(DesktopDestination.SEARCH)
                 }
                 SidebarDestination(Icons.Rounded.Radio, "Radio", destination == DesktopDestination.RADIO, collapsed) {
-                    onStartRadio()
+                    onDestinationSelected(DesktopDestination.RADIO)
                 }
                 Spacer(Modifier.height(6.dp))
                 HorizontalDivider(color = desktopChromeDivider())

@@ -1853,15 +1853,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadExplore() {
         exploreRequested = true
+        val language = Innertube.currentLocaleTag
+        exploreRequestedFor = language
         _explore.value = UiState.Loading
-        viewModelScope.launch { fetchExplore() }
+        viewModelScope.launch { fetchExplore(language) }
     }
 
     private var exploreRequested = false
+    /** The language the shown categories were fetched in, so a switch reloads them. */
+    private var exploreRequestedFor: String? = null
 
-    /** Call when the Explore tab becomes visible; loads it the first time. */
+    /**
+     * Call when the Explore tab becomes visible; loads it the first time, and
+     * again when the app language changed underneath it. YouTube names the
+     * categories in the requested language, so the old list would otherwise
+     * stay on screen in the previous one.
+     */
     fun onExploreShown() {
-        if (!exploreRequested) loadExplore()
+        if (!exploreRequested || exploreRequestedFor != Innertube.currentLocaleTag) loadExplore()
     }
 
     /** Whose mixes are on screen, so an account switch loads the new listener's. */
@@ -1895,7 +1904,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (identity == listenerKey()) _mixes.value = state
     }
 
-    private suspend fun fetchExplore() {
+    private suspend fun fetchExplore(language: String? = null) {
         val state = YtMusicRepository.moodAndGenres().fold(
             onSuccess = { sections ->
                 if (sections.isEmpty()) {
@@ -1906,6 +1915,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             },
             onFailure = { UiState.Error(it.friendly()) },
         )
+        // A language switch while this was in flight has already asked for the
+        // new one; this answer is for a page nobody is looking at any more.
+        if (language != null && language != Innertube.currentLocaleTag) return
         _explore.value = state
         (state as? UiState.Success)?.data?.let(::loadMoodGenreArtwork)
     }

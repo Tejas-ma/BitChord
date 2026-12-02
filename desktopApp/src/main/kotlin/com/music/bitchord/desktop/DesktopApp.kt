@@ -39,6 +39,7 @@ import com.music.bitchord.ui.screens.CompactTrackRow
 import com.music.bitchord.ui.screens.LibraryGridPage
 import com.music.bitchord.ui.screens.LibraryLink
 import com.music.bitchord.ui.screens.LibraryScreen
+import com.music.bitchord.ui.screens.MixesScreen
 import com.music.bitchord.ui.screens.MoodGenrePlaylistsScreen
 import com.music.bitchord.ui.screens.SearchScreen
 import com.music.bitchord.data.NerdStats
@@ -302,6 +303,7 @@ import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.HEADER_ART_PX
 import com.music.bitchord.data.model.HomeShelf
+import com.music.bitchord.data.model.KeyedMix
 import com.music.bitchord.data.model.LibraryPage
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.MoodGenre
@@ -443,6 +445,9 @@ private const val ARTIST_SONGS_PER_COLUMN = 4
 /** The artist photograph's height. */
 private val ARTIST_BANNER_HEIGHT = 340.dp
 
+/** The tallest a custom title logo may draw, so it never crowds the credit below it. */
+private val DESKTOP_TITLE_LOGO_MAX_HEIGHT = 96.dp
+
 /** The library shelf the account's own playlists arrive on, and the one edits are spliced into. */
 private const val PLAYLISTS_SHELF = "Playlists"
 private const val STATS_MAX_DELTA_MS = 15_000L
@@ -512,7 +517,7 @@ internal enum class DesktopDestination(val id: String, val label: String) {
     EXPLORE("explore", "Explore"),
     LIBRARY("library", "Library"),
     SEARCH("search", "Search"),
-    /** Not a page: the rail's Radio button starts a station from the track on screen. */
+    /** The Radio page: the account's named, personal and mood mixes. */
     RADIO("radio", "Radio"),
     HISTORY("history", "History"),
     DOWNLOADS("downloads", "Downloads"),
@@ -619,6 +624,7 @@ fun BitChordDesktopApp() {
     // Held out here so a page keeps its place when another is visited and it is come back to.
     val homeListState = rememberLazyListState()
     val exploreListState = rememberLazyListState()
+    val radioListState = rememberLazyListState()
     val moodGenreListState = rememberLazyListState()
     val searchListState = rememberLazyListState()
     val libraryListState = rememberLazyListState()
@@ -637,7 +643,16 @@ fun BitChordDesktopApp() {
     val homeSeenTitles = remember { HashSet<String>() }
     var homeGeneration by remember { mutableStateOf(0) }
     var homeIdentity by remember { mutableStateOf<String?>(null) }
+    // The chosen language, so an Explore page fetched in the old one is replaced rather than
+    // left on screen with the previous language's category names.
+    val appLanguage by DesktopStrings.language.collectAsState()
     var exploreState by remember { mutableStateOf<UiState<List<MoodGenreSection>>>(UiState.Loading) }
+    var exploreForLanguage by remember { mutableStateOf<String?>(null) }
+    // The Radio page's mixes, loaded the first time it is opened and again for a new listener.
+    var mixesState by remember { mutableStateOf<UiState<List<KeyedMix>>>(UiState.Loading) }
+    var mixesRequested by remember { mutableStateOf(false) }
+    var mixesSession by remember { mutableStateOf(-1) }
+    var mixesReloads by remember { mutableStateOf(0) }
     var selectedMoodGenre by remember { mutableStateOf<MoodGenre?>(null) }
     // Bumped by a retry so the loaders below re-run without the state they are keyed on having to
     // change to something and back again.
@@ -2943,11 +2958,39 @@ fun BitChordDesktopApp() {
         )
     }
 
-    LaunchedEffect(destination, exploreReloads) {
+    LaunchedEffect(destination, exploreReloads, appLanguage) {
         if (destination == DesktopDestination.EXPLORE &&
-            (exploreState is UiState.Loading || exploreReloads > 0)
+            (exploreState is UiState.Loading || exploreReloads > 0 || exploreForLanguage != appLanguage)
         ) {
+            exploreForLanguage = appLanguage
             loadExplore()
+        }
+    }
+
+    suspend fun loadMixes() {
+        if (!youtubeSourceEnabled) {
+            mixesState = UiState.Error("YouTube Music is disabled")
+            return
+        }
+        mixesState = UiState.Loading
+        DesktopSearchClient.mixedForYouKeyed().fold(
+            onSuccess = { mixesState = UiState.Success(it) },
+            onFailure = { mixesState = UiState.Error(it.message ?: "Could not load Radio") },
+        )
+    }
+
+    // Loaded when the page is first opened, on a retry, and again when a different account takes
+    // over — the mixes are made from that account's listening, exactly as on the phone's tab.
+    LaunchedEffect(destination, mixesReloads, youtubeSignedIn, sessionRevision) {
+        if (destination != DesktopDestination.RADIO) return@LaunchedEffect
+        if (!youtubeSignedIn) {
+            mixesState = UiState.Success(emptyList())
+            return@LaunchedEffect
+        }
+        if (!mixesRequested || mixesSession != sessionRevision || mixesReloads > 0) {
+            mixesRequested = true
+            mixesSession = sessionRevision
+            loadMixes()
         }
     }
 
@@ -3611,12 +3654,6 @@ fun BitChordDesktopApp() {
                         onLanSyncToggle = { enabled ->
                             lanSyncEnabled = enabled
                             DesktopLanSync.setEnabled(enabled)
-                        },
-                        onStartRadio = {
-                            val seed = selectedSong
-                            // With nothing on screen there is no station to grow, so the rail
-                            // falls through to Explore's radio mixes rather than doing nothing.
-                            if (seed != null) startRadio(seed) else selectDestination(DesktopDestination.EXPLORE)
                         },
                         miniWidgetVisible = miniWidgetVisible,
                         onToggleMiniWidget = DesktopMiniWidget::toggle,
@@ -4767,6 +4804,22 @@ fun BitChordDesktopApp() {
                             pullState = rememberPullToRefreshState(),
                             contentPadding = sharedPagePadding,
                             showTitle = false,
+                        )
+                        destination == DesktopDestination.RADIO -> MixesScreen(
+                            title = DesktopStrings["radio", "Radio"],
+                            state = mixesState,
+                            signedIn = youtubeSignedIn,
+                            listState = radioListState,
+                            // A mix opens as the playlist it is — the phone's Radio tab does the
+                            // same — and plays from its own page.
+                            onItemClick = { item -> openShelfItem(item, DesktopDestination.RADIO.label) },
+                            onRetry = { mixesReloads++ },
+                            onSignIn = { overlays.accounts = true },
+                            refreshing = false,
+                            onRefresh = { mixesReloads++ },
+                            pullState = rememberPullToRefreshState(),
+                            contentPadding = sharedPagePadding,
+                            wide = !LocalDesktopCompact.current,
                         )
                         destination == DesktopDestination.SEARCH -> SearchScreen(
                             query = query,
@@ -7832,10 +7885,10 @@ private fun DesktopCollectionPage(
     DesktopPageScaffold(contentPadding) {
         val isCurrentRow = rememberPlayingRowMatcher(songs)
         LazyColumn(
+            // No horizontal inset here: the full-bleed cover has to reach both edges of the page.
+            // Every other item keeps [DesktopPageGutter] of its own instead.
             contentPadding = pagePadding(
-                start = DesktopPageGutter,
                 top = DesktopPageGutter,
-                end = DesktopPageGutter,
                 bottom = 32.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -7843,9 +7896,10 @@ private fun DesktopCollectionPage(
             if (fullBleedDetailCover) {
                 item(key = "collection-bleed-header") {
                     val file = customCoverPath?.let(::File)?.takeIf { it.isFile }
-                    Box(
-                        Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(14.dp)),
-                    ) {
+                    // Edge to edge, with no sleeve frame and no page gutter: the art runs the full
+                    // width of the page and dissolves into its background colour along the bottom,
+                    // the way the phone's detail header does.
+                    Box(Modifier.fillMaxWidth().height(340.dp)) {
                         DesktopArtwork(
                             file?.toURI()?.toString()
                                 ?: collection.thumbnailUrl
@@ -7853,47 +7907,30 @@ private fun DesktopCollectionPage(
                             Modifier.fillMaxSize(),
                             cacheKey = file?.let { "playlist-cover:${customCoverHash ?: it.lastModified()}" },
                         )
-                        // The scrim is what keeps a bright sleeve from swallowing
-                        // a white wordmark.
                         Box(
                             Modifier.fillMaxSize().background(
                                 Brush.verticalGradient(
-                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
+                                    0f to Color.Black.copy(alpha = 0.18f),
+                                    0.55f to Color.Transparent,
+                                    1f to DesktopBackground,
                                 ),
                             ),
                         )
-                        Column(
-                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            if (titleLogoUrl != null) {
-                                DesktopArtwork(
-                                    titleLogoUrl,
-                                    Modifier.fillMaxWidth(0.7f).heightIn(max = 84.dp),
-                                    contentScale = ContentScale.Fit,
-                                    contentDescription = collection.title,
-                                    cacheKey = "title-logo:${titleLogo?.hash}",
-                                )
-                            } else {
-                                Text(
-                                    collection.title,
-                                    style = MaterialTheme.typography.displaySmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                        if (locked) {
+                            DesktopLockBadge(Modifier.align(Alignment.TopEnd).padding(16.dp))
                         }
-                        if (locked) DesktopLockBadge(Modifier.align(Alignment.TopEnd))
                     }
-                    Spacer(Modifier.height(24.dp))
                 }
             }
             item {
                 Row(
-                    Modifier.fillMaxWidth().padding(bottom = 36.dp),
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = DesktopPageGutter)
+                        .padding(
+                            top = if (fullBleedDetailCover) 18.dp else 0.dp,
+                            bottom = 36.dp,
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // The services hang motion artwork off the release, so a page for one asks for
@@ -7947,27 +7984,33 @@ private fun DesktopCollectionPage(
                             letterSpacing = 1.2.sp,
                         )
                         Spacer(Modifier.height(8.dp))
-                        if (!fullBleedDetailCover) {
-                            if (titleLogoUrl != null) {
-                                // The custom PNG wordmark replaces the styled text.
-                                // Bounded height and `Fit` keep a tall logo from
-                                // crowding the credit and transport below it.
+                        // The custom PNG wordmark takes the title's own slot in both header
+                        // layouts — never a small box beside the cover. `Fit` inside a bounded,
+                        // transparent box lets a wide wordmark use the column's width while a tall
+                        // one stops at the height cap instead of crowding the credit below.
+                        if (titleLogoUrl != null) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(0.8f)
+                                    .heightIn(max = DESKTOP_TITLE_LOGO_MAX_HEIGHT),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
                                 DesktopArtwork(
                                     titleLogoUrl,
-                                    Modifier.fillMaxWidth(0.8f).heightIn(max = 72.dp),
+                                    Modifier.fillMaxWidth().heightIn(max = DESKTOP_TITLE_LOGO_MAX_HEIGHT),
                                     contentScale = ContentScale.Fit,
                                     contentDescription = collection.title,
                                     cacheKey = "title-logo:${titleLogo?.hash}",
                                 )
-                            } else {
-                                Text(
-                                    collection.title,
-                                    style = MaterialTheme.typography.displaySmall,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
                             }
+                        } else {
+                            Text(
+                                collection.title,
+                                style = MaterialTheme.typography.displaySmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                         if (credit.isNotBlank()) {
                             Spacer(Modifier.height(6.dp))
@@ -8134,13 +8177,17 @@ private fun DesktopCollectionPage(
                         query = listQuery,
                         onQueryChange = { listQuery = it },
                         onSearch = {},
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = DesktopPageGutter)
+                            .padding(bottom = 14.dp),
                         placeholder = DesktopStrings["search_this_list", "Search this list"],
                     )
                 }
             }
             itemsIndexed(shownSongs, key = { _, (index, song) -> "${song.videoId}-$index" }) { position, (index, song) ->
                 DesktopCollectionSongRow(
+                    modifier = Modifier.padding(horizontal = DesktopPageGutter),
                     // Striped by place on screen, not track number, so a filtered list still
                     // alternates.
                     striped = position % 2 == 1,
@@ -8163,7 +8210,7 @@ private fun DesktopCollectionPage(
                 item(key = "collection-more") {
                     LaunchedEffect(songs.size) { onLoadMore() }
                     Box(
-                        Modifier.fillMaxWidth().height(72.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = DesktopPageGutter).height(72.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (loadingMore) {
@@ -8190,6 +8237,7 @@ private fun collectionActionsWidth(hasRemove: Boolean): Dp =
 @Composable
 private fun DesktopCollectionSongRow(
     song: Song,
+    modifier: Modifier = Modifier,
     /** From the list's [rememberPlayingRowMatcher]; null falls back to the name rule. */
     isCurrent: Boolean? = null,
     collectionType: BrowseType,
@@ -8211,7 +8259,7 @@ private fun DesktopCollectionSongRow(
     val unresolved = song.isUnresolvedSpotify
     val openContextMenu = LocalDesktopContextMenu.current
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .alpha(if (song.isMatchMissing) 0.45f else 1f)
             .contextClick(if (unresolved) null else ({ openContextMenu(song) }))

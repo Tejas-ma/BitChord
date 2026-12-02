@@ -48,6 +48,8 @@
     <string name="listen_together_open_count">Listening together · %1$d</string>
     <string name="listen_together_you">You</string>
     <string name="mixing">Mixing</string>
+    <string name="mixes_none">No mixes yet. Listen to some music and they will appear here.</string>
+    <string name="mixes_yours">Your Mixes</string>
     <string name="lossless">Lossless</string>
     <string name="lyrics_already_in_language">These lyrics are already in %1$s</string>
     <string name="lyrics_already_romanized">These lyrics already use Latin characters</string>

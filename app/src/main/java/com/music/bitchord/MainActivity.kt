@@ -121,6 +121,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -487,6 +488,12 @@ class MainActivity : AppCompatActivity() {
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
                     LocalAppBackdrop provides appBackdrop,
+                    // Arabic, Hebrew, Persian and the other right-to-left catalogues are
+                    // translated, but the app's structure stays left-to-right: rows, track
+                    // numbers, durations and navigation keep the same order as in every other
+                    // language. Text that is itself RTL still shapes and aligns correctly on its
+                    // own, so only the mirroring is omitted.
+                    LocalLayoutDirection provides LayoutDirection.Ltr,
                 ) {
                 // The window's width, measured rather than asked for.
                 //
