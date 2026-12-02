@@ -134,10 +134,14 @@ internal fun DesktopNavigationSidebar(
         }
     }
 
+    val compactDensity = DesktopThemeEngine.theme.compactDensity
     Box(
         Modifier
             .width(width)
             .fillMaxHeight()
+            // The look's sidebar tint sits under the frosted edge, so Paper or Midnight reads
+            // as itself rather than as the window material showing through.
+            .background(DesktopThemeEngine.theme.palette.sidebarBackground.copy(alpha = 0.55f))
             .desktopWindowGlass(DesktopChromeEdge.END, fade = 0.07f),
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -153,8 +157,12 @@ internal fun DesktopNavigationSidebar(
                     .padding(
                         start = if (collapsed) 8.dp else 12.dp,
                         end = if (collapsed) 8.dp else 12.dp,
-                        top = if (inlineCaption) 8.dp else 16.dp,
-                        bottom = 12.dp,
+                        top = when {
+                            inlineCaption -> 8.dp
+                            compactDensity -> 10.dp
+                            else -> 16.dp
+                        },
+                        bottom = if (compactDensity) 8.dp else 12.dp,
                     ),
             ) {
                 SidebarBrandRow(collapsed, onToggleCollapsed)
@@ -335,7 +343,7 @@ private fun SidebarBrandRow(collapsed: Boolean, onToggle: () -> Unit) {
             Spacer(Modifier.width(9.dp))
             Text(
                 "BitChord",
-                color = Color.White.copy(alpha = 0.9f),
+                color = DesktopThemeEngine.theme.palette.onSurface.copy(alpha = 0.9f),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -367,7 +375,7 @@ private fun SidebarDestination(
                 .fillMaxWidth()
                 .desktopHoverFill()
                 .clip(RoundedCornerShape(7.dp))
-                .background(if (selected) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+                .background(if (selected) DesktopThemeEngine.theme.palette.onSurface.copy(alpha = 0.12f) else Color.Transparent)
                 .clickable(onClick = onClick)
                 .then(
                     if (onHide == null) Modifier
@@ -397,7 +405,7 @@ private fun SidebarDestination(
                 Spacer(Modifier.width(10.dp))
                 Text(
                     label,
-                    color = if (selected) Color.White else DesktopSecondary,
+                    color = if (selected) DesktopThemeEngine.theme.palette.onSurface else DesktopSecondary,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -435,7 +443,7 @@ private fun SidebarPlaylist(
                 .fillMaxWidth()
                 .desktopHoverFill()
                 .clip(RoundedCornerShape(7.dp))
-                .background(if (selected) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+                .background(if (selected) DesktopThemeEngine.theme.palette.onSurface.copy(alpha = 0.12f) else Color.Transparent)
                 .clickable(onClick = onClick)
                 .pointerInput(onHide) {
                     awaitPointerEventScope {
@@ -469,7 +477,7 @@ private fun SidebarPlaylist(
                         Icon(
                             Icons.Rounded.Lock,
                             DesktopStrings["locked_badge", "Locked"],
-                            tint = Color.White,
+                            tint = DesktopThemeEngine.theme.palette.onSurface,
                             modifier = Modifier.size(8.dp),
                         )
                     }
@@ -479,7 +487,7 @@ private fun SidebarPlaylist(
                 Spacer(Modifier.width(9.dp))
                 Text(
                     title,
-                    color = if (selected) Color.White else DesktopSecondary,
+                    color = if (selected) DesktopThemeEngine.theme.palette.onSurface else DesktopSecondary,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

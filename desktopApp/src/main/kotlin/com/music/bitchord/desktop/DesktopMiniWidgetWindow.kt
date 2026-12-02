@@ -131,22 +131,24 @@ internal fun DesktopMiniWidgetWindow() {
     }
 }
 
-private val WIDGET_SHAPE = RoundedCornerShape(16.dp)
-
 @Composable
 private fun WindowScope.DesktopMiniWidgetContent(transparent: Boolean) {
     val snapshot by DesktopMiniWidget.snapshot.collectAsState()
+    // The widget is its own window and its own composition, but the look is global: it follows
+    // the active .bitlook shape, colours and accent like the rest of the shell.
+    val palette = DesktopThemeEngine.theme.palette
+    val widgetShape = RoundedCornerShape(DesktopThemeEngine.theme.cornerRadius.coerceIn(10.dp, 24.dp))
     Box(
         Modifier
             .fillMaxSize()
             // The whole pane is the drag handle, except the controls, which take the press first.
-            .clip(WIDGET_SHAPE)
+            .clip(widgetShape)
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xF21C1C20), Color(0xF20E0E10)),
+                    listOf(palette.surface, palette.background),
                 ),
             )
-            .border(0.5.dp, Color.White.copy(alpha = 0.10f), WIDGET_SHAPE)
+            .border(0.5.dp, palette.hairlineBorder, widgetShape)
             // The whole pane moves the window; the transport controls still take their own press.
             .widgetDrag(window)
             .padding(horizontal = 14.dp, vertical = 11.dp),
@@ -171,7 +173,7 @@ private fun WindowScope.DesktopMiniWidgetContent(transparent: Boolean) {
                         Column(Modifier.weight(1f)) {
                             Text(
                                 snapshot.title.ifBlank { "Nothing playing" },
-                                color = Color.White,
+                                color = palette.onSurface,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -196,14 +198,14 @@ private fun WindowScope.DesktopMiniWidgetContent(transparent: Boolean) {
                                     Modifier
                                         .size(30.dp)
                                         .clip(CircleShape)
-                                        .background(Color.White)
+                                        .background(palette.primaryAccent)
                                         .clickable { DesktopMiniWidget.onPlayPause() },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
                                         if (snapshot.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                         if (snapshot.isPlaying) "Pause" else "Play",
-                                        tint = Color.Black,
+                                        tint = palette.onAccent,
                                         modifier = Modifier.size(17.dp),
                                     )
                                 }
@@ -218,7 +220,7 @@ private fun WindowScope.DesktopMiniWidgetContent(transparent: Boolean) {
                         snapshot.lyric?.takeIf { it.isNotBlank() }
                             ?: snapshot.title.takeIf { it.isNotBlank() }?.let { "♪ $it" }
                             ?: "Open BitChord to start listening",
-                        color = Color.White.copy(alpha = 0.78f),
+                        color = palette.onSurface.copy(alpha = 0.78f),
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -259,7 +261,7 @@ private fun WidgetBrand() {
         Spacer(Modifier.width(6.dp))
         Text(
             "BitChord",
-            color = Color.White.copy(alpha = 0.62f),
+            color = DesktopThemeEngine.theme.palette.onSurface.copy(alpha = 0.62f),
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.6.sp,
@@ -284,7 +286,7 @@ private fun WidgetIconButton(
         Icon(
             icon,
             description,
-            tint = Color.White.copy(alpha = alpha),
+            tint = DesktopThemeEngine.theme.palette.onSurface.copy(alpha = alpha),
             modifier = Modifier.size(17.dp),
         )
     }
@@ -310,10 +312,10 @@ private fun WidgetProgress(positionMs: Long, durationMs: Long) {
                 .weight(1f)
                 .height(3.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.18f))
+                .background(DesktopThemeEngine.theme.palette.onSurface.copy(alpha = 0.18f))
                 .drawBehind {
                     drawRect(
-                        color = Color.White.copy(alpha = 0.82f),
+                        color = DesktopThemeEngine.theme.palette.primaryAccent.copy(alpha = 0.82f),
                         size = androidx.compose.ui.geometry.Size(size.width * fraction, size.height),
                     )
                 },

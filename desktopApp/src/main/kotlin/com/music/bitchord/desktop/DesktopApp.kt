@@ -71,6 +71,7 @@ import com.music.bitchord.ui.player.rememberMixPulse
 import androidx.compose.runtime.SideEffect
 import com.music.bitchord.data.model.QueueTier
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -209,6 +210,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -375,14 +377,21 @@ import org.jetbrains.compose.resources.painterResource
  */
 internal val DesktopPageGutter = PAGE_GUTTER
 
-internal val DesktopBackground = Color(0xFF202020)
-internal val DesktopSurface = Color(0xFF0D0D0F)
-private val DesktopSurfaceRaised = Color(0xFF1C1C1E)
-internal val DesktopGlass = Color(0x661C1C1E)
-internal val DesktopGlassStrong = Color(0xCC0D0D0F)
+// Every shell colour is read from the active .bitlook look. These stay properties rather than
+// constants so the hundreds of existing call sites keep working, and they read a Compose
+// snapshot (see DesktopThemeEngine) so a theme switch repaints them without a restart.
+internal val DesktopBackground: Color get() = DesktopThemeEngine.theme.palette.background
+internal val DesktopSurface: Color get() = DesktopThemeEngine.theme.palette.surface
+private val DesktopSurfaceRaised: Color get() = DesktopThemeEngine.theme.palette.surfaceVariant
+internal val DesktopGlass: Color
+    get() = DesktopThemeEngine.theme.palette.glassTint
+        .copy(alpha = DesktopThemeEngine.theme.palette.glassAlpha)
+internal val DesktopGlassStrong: Color
+    get() = DesktopThemeEngine.theme.palette.glassTint
+        .copy(alpha = (DesktopThemeEngine.theme.palette.glassAlpha + 0.35f).coerceIn(0f, 0.95f))
 
 /** The floating bars in the narrow layout. */
-private val DesktopBarGlass = Color(0xB324242A)
+private val DesktopBarGlass: Color get() = DesktopThemeEngine.theme.palette.surface.copy(alpha = 0.62f)
 
 /** The backdrop the floating bars blur. */
 private val LocalDesktopHaze = staticCompositionLocalOf<HazeState?> { null }
@@ -393,9 +402,9 @@ private val LocalDesktopBottomInset = staticCompositionLocalOf { 0.dp }
 /** Whether the window is below the sidebar breakpoint, for pages that adapt to width. */
 private val LocalDesktopCompact = staticCompositionLocalOf { true }
 
-/** Android's own edge on these bars: `Color.White.copy(alpha = 0.10f)`. */
-private val DesktopBarEdge = Color(0x1AFFFFFF)
-internal val DesktopAccent = Color.White
+/** Android's own edge on these bars, now taken from the look's hairline. */
+private val DesktopBarEdge: Color get() = DesktopThemeEngine.theme.palette.hairlineBorder.copy(alpha = 0.55f)
+internal val DesktopAccent: Color get() = DesktopThemeEngine.theme.palette.primaryAccent
 
 /** Deleting, signing out, and anything that failed — the one place a colour survives, as on Android. */
 internal val DesktopDestructive = Color(0xFFFF453A)
@@ -405,22 +414,22 @@ internal val DesktopDestructive = Color(0xFFFF453A)
 internal fun desktopChipColors() = FilterChipDefaults.filterChipColors(
     containerColor = Color.Transparent,
     labelColor = DesktopSecondary,
-    selectedContainerColor = Color.White,
-    selectedLabelColor = Color.Black,
+    selectedContainerColor = DesktopThemeEngine.theme.palette.primaryAccent,
+    selectedLabelColor = DesktopThemeEngine.theme.palette.onAccent,
 )
 
 /** Android's switch: a white track with a black knob on, a faint wash off. */
 @Composable
 internal fun desktopSwitchColors() = SwitchDefaults.colors(
-    checkedTrackColor = Color.White,
-    checkedThumbColor = Color.Black,
+    checkedTrackColor = DesktopThemeEngine.theme.palette.primaryAccent,
+    checkedThumbColor = DesktopThemeEngine.theme.palette.onAccent,
     checkedBorderColor = Color.Transparent,
-    uncheckedTrackColor = Color.White.copy(alpha = 0.10f),
-    uncheckedThumbColor = Color.White.copy(alpha = 0.35f),
+    uncheckedTrackColor = DesktopThemeEngine.theme.palette.onSurface.copy(alpha = 0.10f),
+    uncheckedThumbColor = DesktopThemeEngine.theme.palette.onSurface.copy(alpha = 0.35f),
     uncheckedBorderColor = Color.Transparent,
 )
-internal val DesktopSecondary = Color(0xFF8E8E93)
-internal val DesktopDivider = Color(0xFF2C2C2E)
+internal val DesktopSecondary: Color get() = DesktopThemeEngine.theme.palette.onSurfaceMuted
+internal val DesktopDivider: Color get() = DesktopThemeEngine.theme.palette.hairlineBorder
 private const val STATS_SAMPLE_MS = 5_000L
 
 /** How often the playhead is offered to the history tracker. */
@@ -465,33 +474,84 @@ private const val PARTY_AUTOPLAY_ECHO_TIMEOUT_MS = 5_000L
 /** The phone gives one empty station response a delayed second chance. */
 private const val AUTOPLAY_EMPTY_REFRESH_DELAY_MS = 2_000L
 
-/** The phone's dark scheme, which the shared pages are drawn against. */
-internal fun desktopColorScheme() = darkColorScheme(
-    primary = DesktopAccent,
-    // Black on the accent, now that the accent is white.
-    onPrimary = Color.Black,
-    primaryContainer = Color.White.copy(alpha = 0.16f),
-    onPrimaryContainer = Color.White,
-    background = DesktopBackground,
-    onBackground = Color.White,
-    surface = DesktopSurface,
-    onSurface = Color.White,
-    surfaceVariant = DesktopSurfaceRaised,
-    onSurfaceVariant = DesktopSecondary,
-    outline = Color(0xFF2C2C2E),
-    outlineVariant = DesktopDivider,
-    surfaceTint = DesktopAccent,
-)
+/**
+ * The Material scheme the shared pages are drawn against, built from the active look.
+ *
+ * The phone's pages were written for a dark palette; a light look supplies the same
+ * slots with ink-on-paper values so Home, Radio, Library and Settings follow it too.
+ * Every slot the pages read is animated, so applying a look fades rather than snapping.
+ */
+@Composable
+internal fun desktopColorScheme() = DesktopThemeEngine.theme.let { theme ->
+    val palette = theme.palette
+    val colors = if (theme.isDark) {
+        darkColorScheme(
+            primary = palette.primaryAccent,
+            onPrimary = palette.onAccent,
+            primaryContainer = palette.primaryAccent.copy(alpha = 0.16f),
+            onPrimaryContainer = palette.onBackground,
+            secondary = palette.secondaryAccent,
+            onSecondary = palette.onAccent,
+            background = palette.background,
+            onBackground = palette.onBackground,
+            surface = palette.surface,
+            onSurface = palette.onSurface,
+            surfaceVariant = palette.surfaceVariant,
+            onSurfaceVariant = palette.onSurfaceMuted,
+            outline = palette.hairlineBorder,
+            outlineVariant = palette.hairlineBorder.copy(alpha = 0.7f),
+            surfaceTint = palette.primaryAccent,
+        )
+    } else {
+        lightColorScheme(
+            primary = palette.primaryAccent,
+            onPrimary = palette.onAccent,
+            primaryContainer = palette.primaryAccent.copy(alpha = 0.14f),
+            onPrimaryContainer = palette.onBackground,
+            secondary = palette.secondaryAccent,
+            onSecondary = palette.onAccent,
+            background = palette.background,
+            onBackground = palette.onBackground,
+            surface = palette.surface,
+            onSurface = palette.onSurface,
+            surfaceVariant = palette.surfaceVariant,
+            onSurfaceVariant = palette.onSurfaceMuted,
+            outline = palette.hairlineBorder,
+            outlineVariant = palette.hairlineBorder.copy(alpha = 0.7f),
+            surfaceTint = palette.primaryAccent,
+        )
+    }
+    val transition = tween<Color>(durationMillis = 380)
+    colors.copy(
+        primary = animateColorAsState(colors.primary, transition, label = "look-primary").value,
+        onPrimary = animateColorAsState(colors.onPrimary, transition, label = "look-on-primary").value,
+        background = animateColorAsState(colors.background, transition, label = "look-background").value,
+        onBackground = animateColorAsState(colors.onBackground, transition, label = "look-on-background").value,
+        surface = animateColorAsState(colors.surface, transition, label = "look-surface").value,
+        onSurface = animateColorAsState(colors.onSurface, transition, label = "look-on-surface").value,
+        surfaceVariant = animateColorAsState(colors.surfaceVariant, transition, label = "look-surface-variant").value,
+        onSurfaceVariant = animateColorAsState(colors.onSurfaceVariant, transition, label = "look-on-surface-variant").value,
+        outline = animateColorAsState(colors.outline, transition, label = "look-outline").value,
+        outlineVariant = animateColorAsState(colors.outlineVariant, transition, label = "look-outline-variant").value,
+    )
+}
 
 @Composable
 internal fun desktopTypography(): Typography {
-    val sfProDisplay = FontFamily(
+    val bundledFace = FontFamily(
         composeFont(Res.font.sf_pro_display_regular, FontWeight.W400),
         composeFont(Res.font.sf_pro_display_medium, FontWeight.W500),
         composeFont(Res.font.sf_pro_display_semibold, FontWeight.W600),
         composeFont(Res.font.sf_pro_display_bold, FontWeight.W700),
         composeFont(Res.font.sf_pro_display_heavy, FontWeight.W800),
     )
+    // The look's typography token. Rounded has no bundled face, so it keeps the app's own
+    // humanist sans rather than falling back to a cursive system font.
+    val sfProDisplay = when (DesktopThemeEngine.theme.fontFamily) {
+        BitLookFont.DEFAULT, BitLookFont.ROUNDED -> bundledFace
+        BitLookFont.SERIF -> FontFamily.Serif
+        BitLookFont.MONOSPACE -> FontFamily.Monospace
+    }
     val defaults = Typography()
     return defaults.copy(
         displayLarge = defaults.displayLarge.copy(fontFamily = sfProDisplay, fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.8).sp),
@@ -579,6 +639,14 @@ fun BitChordDesktopApp() {
                 }
             },
         )
+    }
+    // A hand-edited or newly dropped .bitlook in the imported folder is noticed within a
+    // couple of seconds, wherever the app happens to be.
+    LaunchedEffect(Unit) {
+        while (currentCoroutineContext().isActive) {
+            delay(2_500L)
+            runCatching { DesktopThemeEngine.reloadImportedIfChanged() }
+        }
     }
     var destination by remember { mutableStateOf(DesktopDestination.LISTEN_NOW) }
     var query by remember { mutableStateOf("") }
@@ -3486,6 +3554,7 @@ fun BitChordDesktopApp() {
         partySyncHolder[0]?.onLocalIntent()
     }
 
+    val activeLook by DesktopThemeEngine.active.collectAsState()
     MaterialTheme(
         colorScheme = desktopColorScheme(),
         typography = desktopTypography(),
@@ -3493,7 +3562,8 @@ fun BitChordDesktopApp() {
         val ambientBackdrop by DesktopAppearanceSettings.ambientBackdrop.collectAsState()
         val windowActions = LocalDesktopWindowActions.current
         CompositionLocalProvider(
-            LocalContentColor provides Color.White,
+            LocalBitLookTheme provides activeLook,
+            LocalContentColor provides MaterialTheme.colorScheme.onBackground,
             LocalNowPlaying provides selectedSong,
         ) {
             DesktopFrame(
@@ -3504,10 +3574,20 @@ fun BitChordDesktopApp() {
                     val ambientArtworkUrl = replaySummary.songs.firstOrNull()?.song?.thumbnailUrl
                         .takeIf { overlays.replay }
                         ?: selectedSong?.thumbnailUrl.takeIf { ambientBackdrop }
-                    DesktopPageBackdrop(
-                        artworkUrl = ambientArtworkUrl,
-                        transparentBase = transparentBase,
-                    )
+                    Box(Modifier.fillMaxSize()) {
+                        DesktopPageBackdrop(
+                            artworkUrl = ambientArtworkUrl,
+                            transparentBase = transparentBase,
+                        )
+                        // A Live Theme's layer sits above the page's own backdrop and below
+                        // every page, so it never competes with text or artwork.
+                        DesktopLiveBackdrop(
+                            theme = activeLook,
+                            playing = playback.isPlaying,
+                            artworkUrl = ambientArtworkUrl ?: selectedSong?.thumbnailUrl,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                    }
                 },
                 modifier = Modifier.onPreviewKeyEvent { event ->
                     if (event.type != KeyEventType.KeyUp) return@onPreviewKeyEvent false
@@ -4597,6 +4677,7 @@ fun BitChordDesktopApp() {
                                     },
                                     onOpenIntegrations = { overlays.settingsPage = DesktopSettingsPage.INTEGRATIONS },
                                     onOpenLicenses = { overlays.settingsPage = DesktopSettingsPage.LICENSES },
+                                    onOpenThemes = { overlays.settingsPage = DesktopSettingsPage.THEMES },
                                 )
                                 DesktopSettingsPage.EQUALIZER -> DesktopEqualizerDialog(onDismiss = ::goBack)
                                 DesktopSettingsPage.AUDIO_OUTPUT -> DesktopAudioOutputDialog(onDismiss = ::goBack)
@@ -4655,6 +4736,7 @@ fun BitChordDesktopApp() {
                                     onDismiss = ::goBack,
                                 )
                                 DesktopSettingsPage.LICENSES -> DesktopLicensesPage(onDismiss = ::goBack)
+                                DesktopSettingsPage.THEMES -> DesktopThemesScreen(onDismiss = ::goBack)
                             }
                             }
                         }
@@ -6663,6 +6745,7 @@ private fun DesktopSettingsScreen(
     onTestSource: (DesktopSourceConfig) -> Unit,
     onOpenIntegrations: () -> Unit,
     onOpenLicenses: () -> Unit,
+    onOpenThemes: () -> Unit,
 ) {
     var editingSource by remember { mutableStateOf<DesktopSourceConfig?>(null) }
     val sourceProbeKey = sourceConfigs
@@ -7113,6 +7196,16 @@ private fun DesktopSettingsScreen(
 
             if (section == DesktopSettingsSection.APPEARANCE) item {
                 SettingsGroup(DesktopStrings["appearance", "Appearance"]) {
+                    // What the whole window is drawn with: colours, shape, type and any live
+                    // layer. Its own page, so the gallery has room for previews.
+                    SettingsNavigationRow(
+                        title = DesktopStrings["themes", "Themes"],
+                        subtitle = DesktopStrings[
+                            "themes_subtitle",
+                            "Colours, shape and type — including Live Themes from BitChordPC--Themes",
+                        ],
+                        onClick = onOpenThemes,
+                    )
                     val reduceDynamicBlur by DesktopAppearanceSettings.reduceDynamicBlur.collectAsState()
                     SettingsToggle(
                         DesktopStrings["reduce_dynamic_blur", "Reduce dynamic blur"],

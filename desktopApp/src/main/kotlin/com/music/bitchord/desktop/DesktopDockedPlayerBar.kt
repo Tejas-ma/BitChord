@@ -78,11 +78,14 @@ internal fun DesktopDockedPlayerBar(
     onOpenQueue: () -> Unit,
     onIdentifySong: () -> Unit,
 ) {
+    val palette = DesktopThemeEngine.theme.palette
     Column(
         Modifier
             .fillMaxWidth()
+            // The look's player-bar tint under the frosted edge.
+            .background(palette.playerBarBackground.copy(alpha = 0.55f))
             .desktopWindowGlass(DesktopChromeEdge.NONE)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 18.dp, vertical = if (DesktopThemeEngine.theme.compactDensity) 7.dp else 10.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // Left: what is playing, opening the full player.
@@ -117,7 +120,7 @@ internal fun DesktopDockedPlayerBar(
                 Column(Modifier.widthIn(max = 260.dp)) {
                     Text(
                         song?.title ?: "Nothing playing",
-                        color = if (song == null) DesktopSecondary else Color.White,
+                        color = if (song == null) DesktopSecondary else DesktopThemeEngine.theme.palette.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleSmall,
@@ -160,7 +163,7 @@ internal fun DesktopDockedPlayerBar(
                         Icon(
                             Icons.Rounded.FastRewind,
                             DesktopStrings["widget_previous", "Previous"],
-                            tint = if (previousEnabled) Color.White else DesktopSecondary.copy(alpha = 0.4f),
+                            tint = if (previousEnabled) DesktopThemeEngine.theme.palette.onSurface else DesktopSecondary.copy(alpha = 0.4f),
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -168,14 +171,14 @@ internal fun DesktopDockedPlayerBar(
                         if (isLoading) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
-                                color = Color.White,
+                                color = DesktopThemeEngine.theme.palette.onSurface,
                                 strokeWidth = 2.dp,
                             )
                         } else {
                             Icon(
                                 if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                 if (isPlaying) "Pause" else "Play",
-                                tint = Color.White,
+                                tint = DesktopThemeEngine.theme.palette.onSurface,
                                 modifier = Modifier.size(24.dp),
                             )
                         }
@@ -184,7 +187,7 @@ internal fun DesktopDockedPlayerBar(
                         Icon(
                             Icons.Rounded.FastForward,
                             DesktopStrings["widget_next", "Next"],
-                            tint = if (song != null) Color.White else DesktopSecondary.copy(alpha = 0.4f),
+                            tint = if (song != null) DesktopThemeEngine.theme.palette.onSurface else DesktopSecondary.copy(alpha = 0.4f),
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -240,7 +243,7 @@ internal fun DesktopDockedPlayerBar(
                     Icon(
                         BitChordIcons.LyricsQuote,
                         DesktopStrings["lyrics", "Lyrics"],
-                        tint = if (sidePanel == DesktopSidePanel.LYRICS) Color.White else DesktopSecondary,
+                        tint = if (sidePanel == DesktopSidePanel.LYRICS) DesktopThemeEngine.theme.palette.onSurface else DesktopSecondary,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -248,7 +251,7 @@ internal fun DesktopDockedPlayerBar(
                     Icon(
                         BitChordIcons.Queue,
                         DesktopStrings["queue", "Queue"],
-                        tint = if (sidePanel == DesktopSidePanel.QUEUE) Color.White else DesktopSecondary,
+                        tint = if (sidePanel == DesktopSidePanel.QUEUE) DesktopThemeEngine.theme.palette.onSurface else DesktopSecondary,
                         modifier = Modifier.size(18.dp),
                     )
                 }
