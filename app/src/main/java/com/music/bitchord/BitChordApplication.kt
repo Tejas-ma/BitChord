@@ -20,6 +20,7 @@ import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.lansync.LanSyncAndroid
 import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.YouTubeThumbnailFallback
+import com.music.bitchord.data.blend.AndroidBlend
 import com.music.bitchord.data.lyrics.LyricsTranslation
 import androidx.appcompat.app.AppCompatDelegate
 import com.music.bitchord.ui.player.AndroidPlayerHost
@@ -73,6 +74,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         AndroidStreamHooks.installEarly()
         PlayerPlatform.install(AndroidPlayerHost(this))
         com.music.bitchord.ui.AppUi.install(com.music.bitchord.ui.AndroidAppUiHost)
+        // Blend: the saved profiles and Blends, and the LAN pairing server
+        // that runs only while its sheet is open.
+        AndroidBlend.install(this)
         // The shared data layer (lyrics, the YouTube Music client) logs to
         // logcat on debug builds only, as the app's own DebugLog always has.
         if (BuildConfig.DEBUG) {

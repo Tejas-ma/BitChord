@@ -137,6 +137,7 @@ import com.music.bitchord.auth.WebSessionMode
 import com.music.bitchord.auth.YtMusicLoginScreen
 import com.music.bitchord.data.AppUpdateChecker
 import com.music.bitchord.data.LocalMediaRepository
+import com.music.bitchord.data.blend.AndroidBlend
 import com.music.bitchord.data.listentogether.JamInviteLink
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.listentogether.partyQueueIndexOf
@@ -382,6 +383,9 @@ import com.music.bitchord.ui.screens.HomeScreen
 import com.music.bitchord.ui.screens.MixesScreen
 import com.music.bitchord.ui.screens.LibraryGridPage
 import com.music.bitchord.ui.screens.LibraryScreen
+import com.music.bitchord.ui.screens.BlendDetailScreen
+import com.music.bitchord.ui.screens.BlendHubScreen
+import com.music.bitchord.ui.screens.BlendLibraryEntry
 import com.music.bitchord.ui.screens.MoodGenrePlaylistsScreen
 import com.music.bitchord.ui.screens.SearchScreen
 import com.music.bitchord.data.settings.SongSort
@@ -3285,6 +3289,41 @@ private fun BitChordApp(
                                 onClick = playMood,
                                 contentPadding = listPadding,
                             )
+                        } else if (pageRoute == AppRoute.Blend) {
+                            BlendHubScreen(
+                                onBack = { navigator.pop() },
+                                onOpenBlend = { blendId ->
+                                    navigator.push(AppRoute.BlendDetail(blendId))
+                                },
+                                contentPadding = listPadding,
+                            )
+                        } else if (pageRoute is AppRoute.BlendDetail) {
+                            BlendDetailScreen(
+                                id = pageRoute.id,
+                                onBack = { navigator.pop() },
+                                onSendCodeBack = { navigator.push(AppRoute.Blend) },
+                                onPlay = { tracks, shuffle ->
+                                    val songs = tracks.map { track ->
+                                        Song(
+                                            videoId = track.videoId,
+                                            title = track.title,
+                                            artist = track.artist,
+                                            thumbnailUrl = track.artworkUrl,
+                                            durationText = track.durationText,
+                                        )
+                                    }
+                                    val ordered = if (shuffle) songs.shuffled() else songs
+                                    if (ordered.isNotEmpty()) {
+                                        val name = AndroidBlend.repository.find(pageRoute.id)?.name() ?: "Blend"
+                                        playFrom(
+                                            ordered,
+                                            0,
+                                            QueueSource(name, PlaybackSourceType.BROWSE, "blend:${pageRoute.id}"),
+                                        )
+                                    }
+                                },
+                                contentPadding = listPadding,
+                            )
                         } else if (pageRoute == AppRoute.Replay) {
                             ReplayScreen(
                                 state = replay,
@@ -4063,6 +4102,11 @@ private fun BitChordApp(
                                 onNewPlaylist = { creatingPlaylist = true },
                                 onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
                                 onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
+                                blend = {
+                                    BlendLibraryEntry(
+                                        onClick = { navigator.push(AppRoute.Blend) },
+                                    )
+                                },
                                 replay = {
                                     LibraryReplayEntry(
                                         cards = replayCards,
@@ -7153,5 +7197,6 @@ private fun topBarTitleFor(
     is AppRoute.SettingsChoice -> stringResource(route.choice.title)
     AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
     AppRoute.Replay -> stringResource(R.string.replay)
+    AppRoute.Blend, is AppRoute.BlendDetail -> "Blend"
     null -> shelfTitle ?: detailTitle ?: moodTitle ?: homeTitle
 }

@@ -23,6 +23,13 @@ sealed interface AppRoute {
     data object WearOs : AppRoute
     data object Equalizer : AppRoute
     data object Replay : AppRoute
+
+    /** Library → Blend: the pairing hub, its code and the saved Blends. */
+    data object Blend : AppRoute
+
+    /** One saved Blend, by id. */
+    data class BlendDetail(val id: String) : AppRoute
+
     data object History : AppRoute
     data object Discord : AppRoute
     data object Spotify : AppRoute

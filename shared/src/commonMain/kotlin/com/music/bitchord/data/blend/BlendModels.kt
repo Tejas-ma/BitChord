@@ -1,0 +1,424 @@
+package com.music.bitchord.data.blend
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlin.random.Random
+
+/**
+ * A genre and how much of somebody's listening it accounts for.
+ *
+ * [percent] is a share of the genres that could be named, 0..100, and the list it
+ * rides on is sorted and sums to about 100. Deliberately not a play count: the
+ * other device has no way to compare counts and does not need one — all a Blend
+ * shows is what two people have in common, and a share of what each listens to is
+ * the only number that can be compared on both sides.
+ */
+@Serializable
+data class BlendGenre(
+    val title: String,
+    val percent: Int,
+)
+
+/** One of somebody's top five artists, as their own profile says it. */
+@Serializable
+data class BlendArtist(
+    val name: String,
+    val browseId: String? = null,
+    val artworkUrl: String? = null,
+)
+
+/** One of somebody's top five songs. */
+@Serializable
+data class BlendSong(
+    val videoId: String,
+    val title: String,
+    val artist: String = "",
+    val artworkUrl: String? = null,
+    val durationText: String? = null,
+)
+
+/**
+ * What a Blend asks another device for, and all it ever shares.
+ *
+ * The field list is the privacy contract: a display name, a genre breakdown, the
+ * top five artists and songs, and a random peer id. There is no listening
+ * history, no timestamps, no account id, no e-mail address and no device id —
+ * not hidden in a nested object, simply not here. [BlendCodec] round-trips
+ * exactly this shape, so anything else could not be sent by accident.
+ */
+@Serializable
+data class BlendProfile(
+    val displayName: String,
+    val peerId: String,
+    val genres: List<BlendGenre> = emptyList(),
+    val artists: List<BlendArtist> = emptyList(),
+    val songs: List<BlendSong> = emptyList(),
+)
+
+/** Who contributed a track to a Blend, from the point of view of this device. */
+@Serializable
+enum class BlendContributor {
+    SELF,
+    PEER,
+    BOTH,
+}
+
+/**
+ * One row of a blended playlist.
+ *
+ * [contributor] is relative to whichever device the playlist was built on. Two
+ * devices therefore share the same tracks in the same order, and each is told
+ * whether a song is theirs, the other's, or both's.
+ */
+@Serializable
+data class BlendTrack(
+    val videoId: String,
+    val title: String,
+    val artist: String = "",
+    val artworkUrl: String? = null,
+    val durationText: String? = null,
+    val contributor: BlendContributor = BlendContributor.BOTH,
+)
+
+/**
+ * A saved Blend.
+ *
+ * [localName] and [peerName] are snapshots, so a Blend still reads correctly
+ * after somebody renames themselves. [peerProfile] is kept for exactly one
+ * reason: "Send my code back" has to be able to produce a code after this page
+ * has been reopened, when the pairing server that originally answered is gone.
+ */
+@Serializable
+data class BlendPlaylist(
+    val id: String,
+    val localName: String,
+    val peerName: String,
+    val peerId: String,
+    val localPeerId: String = "",
+    val tasteMatchPercent: Int,
+    val sharedGenres: List<BlendGenre> = emptyList(),
+    val tracks: List<BlendTrack> = emptyList(),
+    val customCoverUri: String? = null,
+    val isMutualSync: Boolean = false,
+    val peerProfile: BlendProfile? = null,
+    val createdAtMs: Long = 0L,
+) {
+    /** `<you> + <peer>`, the way every card, title and share card names it. */
+    fun name(): String = "$localName + $peerName"
+
+    /** `On both devices: you and <peer> have the same Blend`, or the pending line. */
+    fun syncLabel(): String = if (isMutualSync) {
+        "On both devices: you and $peerName have the same Blend"
+    } else {
+        "Waiting for $peerName to send their code back"
+    }
+}
+
+/**
+ * The `.bitblend`-style text code a camera or a paste box accepts.
+ *
+ * `BITBLEND1:` then base64url of a compact JSON payload. Base64url without
+ * padding because the code is also typed and pasted: `+`, `/` and `=` are the
+ * three characters people reliably drop, and none of them appear in the alphabet.
+ */
+@Serializable
+data class BlendCodePayload(
+    val v: Int = 1,
+    val ips: List<String> = emptyList(),
+    val port: Int = 0,
+    val token: String = "",
+    val profile: BlendProfile,
+)
+
+object BlendCodec {
+
+    const val PREFIX = "BITBLEND1:"
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    /** The code for [payload], or a fragment-free payload if none is given. */
+    fun encode(payload: BlendCodePayload): String =
+        PREFIX + Base64Url.encode(json.encodeToString(BlendCodePayload.serializer(), payload).encodeToByteArray())
+
+    /**
+     * Decodes a scanned, pasted or pasted-back code.
+     *
+     * Tolerant of the two things a scanner adds: surrounding whitespace and a
+     * lowercased scheme. Everything else has to be one of ours — a URL, a party
+     * invite or a bare token is refused rather than handed to a pairing attempt.
+     */
+    fun decode(code: String?): BlendCodePayload? {
+        val text = code?.trim() ?: return null
+        if (text.length <= PREFIX.length) return null
+        if (!text.startsWith(PREFIX, ignoreCase = true)) return null
+        val body = text.substring(PREFIX.length)
+        val bytes = Base64Url.decode(body) ?: return null
+        return runCatching {
+            json.decodeFromString(BlendCodePayload.serializer(), bytes.decodeToString())
+        }.getOrNull()?.takeIf { it.v == 1 && it.profile.peerId.isNotBlank() }
+    }
+}
+
+/**
+ * Who a Blend is, what it contains, and in what order — deterministically.
+ *
+ * Both devices run this over the same two profiles and must arrive at the same
+ * playlist. Nothing here reads a clock, a locale, a hash iteration order or the
+ * network: the ordering is by lowercased title and then video id, the shared
+ * genre list is sorted by combined share, and the interleave is the same
+ * round-robin from the lower peer id upward. That is what makes a mutual Blend
+ * something both sides can save without a second round trip.
+ */
+object BlendTaste {
+
+    /** The taste-match percentage, 0..100, from genres, artists and songs. */
+    fun match(a: BlendProfile, b: BlendProfile): Int {
+        val genres = genreSimilarity(a.genres, b.genres)
+        val artists = overlap(a.artists.map { it.name }, b.artists.map { it.name })
+        val songs = overlap(a.songs.map { it.videoId }, b.songs.map { it.videoId })
+        if (genres == 0.0 && artists == 0.0 && songs == 0.0) return 0
+        return (genres * 55 + artists * 25 + songs * 20).toInt().coerceIn(0, 100)
+    }
+
+    /** The genres both profiles share, largest combined share first, as one list. */
+    fun sharedGenres(a: BlendProfile, b: BlendProfile, limit: Int = 5): List<BlendGenre> {
+        val merged = LinkedHashMap<String, Pair<Int, Int>>()
+        fun add(genres: List<BlendGenre>) {
+            genres.forEach { genre ->
+                val key = genre.title.trim()
+                if (key.isEmpty()) return@forEach
+                val current = merged[key] ?: (0 to 0)
+                merged[key] = current.first + genre.percent to current.second + 1
+            }
+        }
+        add(a.genres)
+        add(b.genres)
+        val shared = merged
+            .filterValues { it.second > 1 }
+            .map { (title, _) -> title }
+            .toSet()
+        if (shared.isEmpty()) return emptyList()
+        val combined = merged.filterKeys { it in shared }
+        val total = combined.values.sumOf { it.first }.coerceAtLeast(1)
+        return combined.entries
+            .sortedWith(compareByDescending<Map.Entry<String, Pair<Int, Int>>> { it.value.first }.thenBy { it.key.lowercase() })
+            .take(limit)
+            .map { (title, weights) ->
+                BlendGenre(title = title, percent = (weights.first * 100 / total).coerceIn(0, 100))
+            }
+    }
+
+    /**
+     * The mutual playlist both devices save.
+     *
+     * [lower] and [higher] are the two profiles ordered by peer id; the tracks
+     * are ordered for that pair, and [localPeerId] only decides whether a row
+     * reads as yours, theirs or both. Passing the same pair in the same order
+     * from either device therefore produces the same songs in the same order.
+     */
+    fun blend(
+        lower: BlendProfile,
+        higher: BlendProfile,
+        localPeerId: String,
+        localName: String,
+        peerName: String,
+        id: String,
+        isMutualSync: Boolean,
+        createdAtMs: Long = 0L,
+    ): BlendPlaylist {
+        val shared = sharedSongs(lower, higher)
+        val lowerOnly = lower.onlySongs() - shared.keys
+        val higherOnly = higher.onlySongs() - shared.keys
+        val order = interleave(shared.keys.toList(), lowerOnly.keys.toList(), higherOnly.keys.toList())
+        val rows = order.map { key ->
+            val song = shared[key] ?: lowerOnly[key] ?: higherOnly[key]!!
+            val contributor = when {
+                key in shared -> BlendContributor.BOTH
+                key in lowerOnly -> if (localPeerId == lower.peerId) BlendContributor.SELF else BlendContributor.PEER
+                else -> if (localPeerId == lower.peerId) BlendContributor.PEER else BlendContributor.SELF
+            }
+            BlendTrack(
+                videoId = song.videoId,
+                title = song.title,
+                artist = song.artist,
+                artworkUrl = song.artworkUrl,
+                durationText = song.durationText,
+                contributor = contributor,
+            )
+        }
+        val peerProfile = if (localPeerId == lower.peerId) higher else lower
+        return BlendPlaylist(
+            id = id,
+            localName = localName,
+            peerName = peerName,
+            peerId = peerProfile.peerId,
+            localPeerId = localPeerId,
+            tasteMatchPercent = match(lower, higher),
+            sharedGenres = sharedGenres(lower, higher),
+            tracks = rows,
+            isMutualSync = isMutualSync,
+            peerProfile = peerProfile,
+            createdAtMs = createdAtMs,
+        )
+    }
+
+    /** The two profiles in a fixed order, whichever device is asking. */
+    fun ordered(a: BlendProfile, b: BlendProfile): Pair<BlendProfile, BlendProfile> =
+        if (a.peerId <= b.peerId) a to b else b to a
+
+    /**
+     * A profile from whatever this device knows about its own listening.
+     *
+     * [genreWeights] are relative weights, commonly milliseconds, and are turned
+     * into the shares [BlendGenre.percent] promises. A profile with nothing in
+     * it is still a valid profile: a new listener can pair, they just have less
+     * in common with whoever they pair with.
+     */
+    fun profile(
+        displayName: String,
+        peerId: String,
+        genreWeights: List<Pair<String, Long>> = emptyList(),
+        artists: List<BlendArtist> = emptyList(),
+        songs: List<BlendSong> = emptyList(),
+    ): BlendProfile {
+        val named = genreWeights
+            .map { (title, weight) -> title.trim() to weight.coerceAtLeast(0L) }
+            .filter { it.first.isNotEmpty() && it.second > 0L }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, weights) -> weights.sum() }
+            .entries
+            .sortedWith(compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key.lowercase() })
+            .take(8)
+        val total = named.sumOf { it.value }.coerceAtLeast(1L)
+        val genres = named.map { (title, weight) ->
+            BlendGenre(title, (weight * 100 / total).toInt().coerceIn(1, 100))
+        }
+        return BlendProfile(
+            displayName = displayName.trim().ifEmpty { "You" },
+            peerId = peerId,
+            genres = genres,
+            artists = artists.take(5),
+            songs = songs.take(5),
+        )
+    }
+
+    /** A random peer id, kept across restarts by the repository. */
+    fun newPeerId(random: Random = Random.Default): String =
+        (0 until 12).joinToString("") { random.nextInt(16).toString(16) }
+
+    private fun genreSimilarity(a: List<BlendGenre>, b: List<BlendGenre>): Double {
+        val left = a.associate { it.title.trim().lowercase() to it.percent.coerceAtLeast(0) }
+        val right = b.associate { it.title.trim().lowercase() to it.percent.coerceAtLeast(0) }
+        if (left.isEmpty() || right.isEmpty()) return 0.0
+        val overlap = left.keys.intersect(right.keys).sumOf { minOf(left.getValue(it), right.getValue(it)) }
+        val union = left.keys.union(right.keys).sumOf { maxOf(left[it] ?: 0, right[it] ?: 0) }
+        return if (union <= 0) 0.0 else (overlap.toDouble() / union).coerceIn(0.0, 1.0)
+    }
+
+    private fun overlap(a: List<String>, b: List<String>): Double {
+        val left = a.map { it.trim().lowercase() }.filter(String::isNotEmpty).toSet()
+        val right = b.map { it.trim().lowercase() }.filter(String::isNotEmpty).toSet()
+        if (left.isEmpty() || right.isEmpty()) return 0.0
+        return left.intersect(right).size.toDouble() / left.union(right).size
+    }
+
+    private fun BlendProfile.onlySongs(): LinkedHashMap<String, BlendSong> {
+        val map = LinkedHashMap<String, BlendSong>()
+        songs.sortedWith(compareBy({ it.title.lowercase() }, { it.videoId })).forEach { song ->
+            if (song.videoId.isNotBlank()) map.putIfAbsent(song.videoId, song)
+        }
+        return map
+    }
+
+    private fun sharedSongs(a: BlendProfile, b: BlendProfile): LinkedHashMap<String, BlendSong> {
+        val right = b.songs.associateBy { it.videoId }
+        val shared = LinkedHashMap<String, BlendSong>()
+        a.songs.sortedWith(compareBy({ it.title.lowercase() }, { it.videoId })).forEach { song ->
+            val other = right[song.videoId] ?: return@forEach
+            shared.putIfAbsent(
+                song.videoId,
+                song.copy(
+                    title = song.title.ifBlank { other.title },
+                    artist = song.artist.ifBlank { other.artist },
+                    artworkUrl = song.artworkUrl ?: other.artworkUrl,
+                    durationText = song.durationText ?: other.durationText,
+                ),
+            )
+        }
+        return shared
+    }
+
+    private fun interleave(
+        shared: List<String>,
+        lowerOnly: List<String>,
+        higherOnly: List<String>,
+    ): List<String> {
+        val order = ArrayList<String>(shared.size + lowerOnly.size + higherOnly.size)
+        shared.forEach { order += it }
+        var index = 0
+        while (index < lowerOnly.size || index < higherOnly.size) {
+            lowerOnly.getOrNull(index)?.let(order::add)
+            higherOnly.getOrNull(index)?.let(order::add)
+            index++
+        }
+        return order
+    }
+}
+
+/**
+ * Base64url without padding, small enough to live in `commonMain`.
+ *
+ * `kotlin.io.encoding.Base64` would do, but it is opt-in and this project does
+ * not opt in per source set. The alphabet is the URL-safe one for the reason in
+ * [BlendCodec]'s comment; the decoder is strict about every other character,
+ * because a code is only ever produced by [encode].
+ */
+internal object Base64Url {
+
+    private const val ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+
+    fun encode(bytes: ByteArray): String {
+        val out = StringBuilder((bytes.size * 4 + 2) / 3)
+        var index = 0
+        while (index < bytes.size) {
+            val b0 = bytes[index].toInt() and 0xFF
+            val b1 = bytes.getOrNull(index + 1)?.toInt()?.and(0xFF)
+            val b2 = bytes.getOrNull(index + 2)?.toInt()?.and(0xFF)
+            out.append(ALPHABET[b0 shr 2])
+            out.append(ALPHABET[((b0 and 0x03) shl 4) or ((b1 ?: 0) shr 4)])
+            if (b1 == null) break
+            out.append(ALPHABET[((b1 and 0x0F) shl 2) or ((b2 ?: 0) shr 6)])
+            if (b2 == null) break
+            out.append(ALPHABET[b2 and 0x3F])
+            index += 3
+        }
+        return out.toString()
+    }
+
+    fun decode(value: String): ByteArray? {
+        val clean = value.trim().trimEnd('=')
+        if (clean.isEmpty() || clean.length % 4 == 1) return null
+        val out = ByteArray(clean.length * 3 / 4)
+        var length = 0
+        var buffer = 0
+        var bits = 0
+        for (character in clean) {
+            val digit = ALPHABET.indexOf(character)
+            if (digit < 0) return null
+            // Masked after every byte: an IntShifted unbounded would lose the
+            // leading bits of a code longer than five or six characters.
+            buffer = (buffer shl 6) or digit
+            bits += 6
+            if (bits >= 8) {
+                bits -= 8
+                out[length++] = ((buffer shr bits) and 0xFF).toByte()
+                buffer = buffer and ((1 shl bits) - 1)
+            }
+        }
+        if (length == out.size) return out
+        return out.copyOf(length)
+    }
+}

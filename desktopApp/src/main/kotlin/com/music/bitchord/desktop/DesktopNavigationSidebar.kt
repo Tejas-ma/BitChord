@@ -25,6 +25,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Radio
 import bitchord.desktopapp.generated.resources.Res
 import bitchord.desktopapp.generated.resources.logo_mark
@@ -176,20 +177,20 @@ internal fun DesktopNavigationSidebar(
                     )
                     Spacer(Modifier.height(16.dp))
                 }
-                SidebarDestination(BitChordIcons.Home, "Home", destination == DesktopDestination.LISTEN_NOW, collapsed) {
+                SidebarDestination(BitChordIcons.Home, DesktopStrings["home", "Home"], destination == DesktopDestination.LISTEN_NOW, collapsed) {
                     onDestinationSelected(DesktopDestination.LISTEN_NOW)
                 }
-                SidebarDestination(BitChordIcons.Explore, "Explore", destination == DesktopDestination.EXPLORE, collapsed) {
-                    onDestinationSelected(DesktopDestination.EXPLORE)
+                SidebarDestination(Icons.Rounded.NewReleases, DesktopStrings["new", "New"], destination == DesktopDestination.NEW, collapsed) {
+                    onDestinationSelected(DesktopDestination.NEW)
                 }
-                SidebarDestination(BitChordIcons.Library, "Library", destination == DesktopDestination.LIBRARY, collapsed) {
-                    onDestinationSelected(DesktopDestination.LIBRARY)
-                }
-                SidebarDestination(BitChordIcons.Search, "Search", destination == DesktopDestination.SEARCH, collapsed) {
+                SidebarDestination(BitChordIcons.Search, DesktopStrings["search", "Search"], destination == DesktopDestination.SEARCH, collapsed) {
                     onDestinationSelected(DesktopDestination.SEARCH)
                 }
-                SidebarDestination(Icons.Rounded.Radio, "Radio", destination == DesktopDestination.RADIO, collapsed) {
+                SidebarDestination(Icons.Rounded.Radio, DesktopStrings["radio", "Radio"], destination == DesktopDestination.RADIO, collapsed) {
                     onDestinationSelected(DesktopDestination.RADIO)
+                }
+                SidebarDestination(BitChordIcons.Library, DesktopStrings["library", "Library"], destination == DesktopDestination.LIBRARY, collapsed) {
+                    onDestinationSelected(DesktopDestination.LIBRARY)
                 }
                 Spacer(Modifier.height(6.dp))
                 HorizontalDivider(color = desktopChromeDivider())

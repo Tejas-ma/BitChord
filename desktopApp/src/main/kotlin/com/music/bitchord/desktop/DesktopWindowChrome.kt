@@ -55,7 +55,13 @@ internal fun DesktopTitleBar() {
             .desktopWindowGlass(),
     ) {
         Box(Modifier.fillMaxSize()) {
-            DesktopWindowButtons(Modifier.align(Alignment.CenterStart))
+            // macOS keeps its traffic lights on the left; every other platform
+            // draws the caption buttons where its users expect them, top right.
+            DesktopWindowButtons(
+                Modifier.align(
+                    if (DesktopPlatform.isMac) Alignment.CenterStart else Alignment.CenterEnd,
+                ),
+            )
         }
     }
 }

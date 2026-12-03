@@ -6,6 +6,8 @@ import com.music.bitchord.ui.components.ShelfRowChrome
 import com.music.bitchord.ui.components.ShelfRow
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
@@ -33,7 +35,7 @@ import com.music.bitchord.data.model.TopPickMood
 import com.music.bitchord.data.model.EntityType
 import com.music.bitchord.data.model.SearchHistoryEntity
 import com.music.bitchord.ui.LocalPullToRefreshEnabled
-import com.music.bitchord.ui.screens.ExploreScreen
+import com.music.bitchord.ui.screens.ExploreBrowseContent
 import com.music.bitchord.ui.screens.HomeScreen
 import com.music.bitchord.ui.screens.CompactTrackRow
 import com.music.bitchord.ui.screens.LibraryGridPage
@@ -574,11 +576,11 @@ internal fun desktopTypography(): Typography {
 
 internal enum class DesktopDestination(val id: String, val label: String) {
     LISTEN_NOW("listen-now", "Home"),
-    EXPLORE("explore", "Explore"),
-    LIBRARY("library", "Library"),
+    NEW("new", "New"),
     SEARCH("search", "Search"),
     /** The Radio page: the account's named, personal and mood mixes. */
     RADIO("radio", "Radio"),
+    LIBRARY("library", "Library"),
     HISTORY("history", "History"),
     DOWNLOADS("downloads", "Downloads"),
     LOCAL_MUSIC("local-music", "Local Music"),
@@ -692,6 +694,7 @@ fun BitChordDesktopApp() {
     // Held out here so a page keeps its place when another is visited and it is come back to.
     val homeListState = rememberLazyListState()
     val exploreListState = rememberLazyListState()
+    val newReleasesListState = rememberLazyListState()
     val radioListState = rememberLazyListState()
     val moodGenreListState = rememberLazyListState()
     val searchListState = rememberLazyListState()
@@ -699,6 +702,9 @@ fun BitChordDesktopApp() {
     val libraryGridState = rememberLazyGridState()
     /** A Library shelf's "Show all", open as a grid in place of the page. */
     var libraryShowAll by remember { mutableStateOf<HomeShelf?>(null) }
+    /** Library → Blend, with the open Blend's id when a card has been opened. */
+    var blendHubOpen by remember { mutableStateOf(false) }
+    var openBlendId by remember { mutableStateOf<String?>(null) }
     /** What the Spotify grid is waiting on, or why it is empty; null once its playlists are in. */
     var spotifyLibraryStatus by remember { mutableStateOf<String?>(null) }
     var spotifyImportOpen by remember { mutableStateOf(false) }
@@ -716,6 +722,11 @@ fun BitChordDesktopApp() {
     val appLanguage by DesktopStrings.language.collectAsState()
     var exploreState by remember { mutableStateOf<UiState<List<MoodGenreSection>>>(UiState.Loading) }
     var exploreForLanguage by remember { mutableStateOf<String?>(null) }
+    // New is its own page rather than a Home shelf: the one-shot new-releases
+    // browse, with the same cards and the same open/queue actions as Home.
+    var newReleasesState by remember { mutableStateOf<UiState<List<HomeShelf>>>(UiState.Loading) }
+    var newReleasesForLanguage by remember { mutableStateOf<String?>(null) }
+    var newReleasesReloads by remember { mutableStateOf(0) }
     // The Radio page's mixes, loaded the first time it is opened and again for a new listener.
     var mixesState by remember { mutableStateOf<UiState<List<KeyedMix>>>(UiState.Loading) }
     var mixesRequested by remember { mutableStateOf(false) }
@@ -3027,11 +3038,40 @@ fun BitChordDesktopApp() {
     }
 
     LaunchedEffect(destination, exploreReloads, appLanguage) {
-        if (destination == DesktopDestination.EXPLORE &&
+        // Explore is Search's empty state now, so the category shelves are
+        // fetched when Search is opened rather than when a tab was.
+        if (destination == DesktopDestination.SEARCH &&
             (exploreState is UiState.Loading || exploreReloads > 0 || exploreForLanguage != appLanguage)
         ) {
             exploreForLanguage = appLanguage
             loadExplore()
+        }
+    }
+
+    suspend fun loadNewReleases() {
+        if (!youtubeSourceEnabled) {
+            newReleasesState = UiState.Error("YouTube Music is disabled")
+            return
+        }
+        newReleasesState = UiState.Loading
+        DesktopSearchClient.homeSupplement("FEmusic_new_releases").fold(
+            onSuccess = { shelves ->
+                newReleasesState = if (shelves.isEmpty()) {
+                    UiState.Error("Nothing new right now")
+                } else {
+                    UiState.Success(shelves)
+                }
+            },
+            onFailure = { newReleasesState = UiState.Error(it.message ?: "Could not load New") },
+        )
+    }
+
+    LaunchedEffect(destination, newReleasesReloads, appLanguage) {
+        if (destination == DesktopDestination.NEW &&
+            (newReleasesState is UiState.Loading || newReleasesReloads > 0 || newReleasesForLanguage != appLanguage)
+        ) {
+            newReleasesForLanguage = appLanguage
+            loadNewReleases()
         }
     }
 
@@ -4858,11 +4898,11 @@ fun BitChordDesktopApp() {
                             onMoodClick = ::openMood,
                             onMoodsShowAll = {
                                 selectedMoodGenre = null
-                                destination = DesktopDestination.EXPLORE
+                                selectDestination(DesktopDestination.SEARCH)
                             },
                             wide = !LocalDesktopCompact.current,
                         )
-                        destination == DesktopDestination.EXPLORE && selectedMoodGenre != null -> Column(Modifier.fillMaxSize()) {
+                        destination == DesktopDestination.SEARCH && selectedMoodGenre != null -> Column(Modifier.fillMaxSize()) {
                             MoodGenrePlaylistsScreen(
                                 title = selectedMoodGenre!!.title,
                                 state = moodGenreShelves,
@@ -4876,16 +4916,21 @@ fun BitChordDesktopApp() {
                                 modifier = Modifier.weight(1f),
                             )
                         }
-                        destination == DesktopDestination.EXPLORE -> ExploreScreen(
-                            state = exploreState,
-                            listState = exploreListState,
-                            onCategoryClick = ::openMoodGenre,
-                            onRetry = { exploreReloads++ },
+                        destination == DesktopDestination.NEW -> HomeScreen(
+                            state = newReleasesState,
+                            listState = newReleasesListState,
+                            onItemClick = { item, shelfTitle -> openShelfItem(item, shelfTitle) },
+                            onRetry = { newReleasesReloads++ },
                             refreshing = false,
-                            onRefresh = { exploreReloads++ },
+                            onRefresh = { newReleasesReloads++ },
                             pullState = rememberPullToRefreshState(),
                             contentPadding = sharedPagePadding,
-                            showTitle = false,
+                            title = DesktopStrings["new", "New"],
+                            signedIn = youtubeSignedIn,
+                            onSignIn = { overlays.accounts = true },
+                            onItemLongPress = { item -> if (item.videoId != null) openMenu(item.toSong()) },
+                            leadHero = false,
+                            wide = !LocalDesktopCompact.current,
                         )
                         destination == DesktopDestination.RADIO -> MixesScreen(
                             title = DesktopStrings["radio", "Radio"],
@@ -4903,7 +4948,12 @@ fun BitChordDesktopApp() {
                             contentPadding = sharedPagePadding,
                             wide = !LocalDesktopCompact.current,
                         )
-                        destination == DesktopDestination.SEARCH -> SearchScreen(
+                        destination == DesktopDestination.SEARCH -> Box(
+                            Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                        SearchScreen(
+                            modifier = Modifier.fillMaxHeight().widthIn(max = 1240.dp),
                             query = query,
                             onQueryChange = ::editQuery,
                             filter = searchFilter,
@@ -5020,7 +5070,15 @@ fun BitChordDesktopApp() {
                             contentPadding = sharedPagePadding,
                             topPadding = 0.dp,
                             showField = false,
+                            browse = {
+                                ExploreBrowseContent(
+                                    state = exploreState,
+                                    onCategoryClick = ::openMoodGenre,
+                                    onRetry = { exploreReloads++ },
+                                )
+                            },
                         )
+                        }
                         destination == DesktopDestination.LIBRARY && libraryShowAll != null -> Column(Modifier.fillMaxSize()) {
                             // The phone keeps the grid's sort beside it, in the bar above; here it sits
                             // at the end of the row the way back is on.
@@ -5047,6 +5105,42 @@ fun BitChordDesktopApp() {
                                     .takeIf { libraryShowAll?.title == PLAYLISTS_SHELF },
                             )
                         }
+                        destination == DesktopDestination.LIBRARY && blendHubOpen && openBlendId != null ->
+                            DesktopBlendDetailScreen(
+                                id = openBlendId!!,
+                                onBack = { openBlendId = null },
+                                onSendCodeBack = {
+                                    openBlendId = null
+                                    blendHubOpen = true
+                                },
+                                onPlay = { tracks, shuffle ->
+                                    val songs = tracks.map { track ->
+                                        Song(
+                                            videoId = track.videoId,
+                                            title = track.title,
+                                            artist = track.artist,
+                                            thumbnailUrl = track.artworkUrl,
+                                            durationText = track.durationText,
+                                        )
+                                    }
+                                    val ordered = if (shuffle) songs.shuffled() else songs
+                                    if (ordered.isNotEmpty()) {
+                                        playSongs(
+                                            ordered,
+                                            0,
+                                            DesktopQueueSource("Blend", PlaybackSourceType.BROWSE),
+                                        )
+                                    }
+                                },
+                            )
+                        destination == DesktopDestination.LIBRARY && blendHubOpen ->
+                            DesktopBlendHubScreen(
+                                onBack = {
+                                    blendHubOpen = false
+                                    openBlendId = null
+                                },
+                                onOpenBlend = { blendId -> openBlendId = blendId },
+                            )
                         destination == DesktopDestination.LIBRARY -> LibraryScreen(
                             signedIn = youtubeSignedIn,
                             state = libraryState,
@@ -5090,6 +5184,14 @@ fun BitChordDesktopApp() {
                             links = libraryLinks,
                             deviceItems = libraryDeviceItems,
                             showTitle = false,
+                            blend = {
+                                DesktopBlendLibraryEntry(
+                                    onClick = {
+                                        openBlendId = null
+                                        blendHubOpen = true
+                                    },
+                                )
+                            },
                         )
                         destination == DesktopDestination.HISTORY -> DesktopHistoryPage(
                             // The account's history when there is one, and what
@@ -5408,7 +5510,10 @@ private fun DesktopTopBar(
                     }
                     }
                     DesktopAccountButton(avatar = accountAvatar, onClick = onOpenAccounts)
-                    if (inlineCaption) {
+                    // macOS has the traffic lights in the sidebar already; the
+                    // other platforms put the caption buttons here, after the
+                    // account, against the window's right edge.
+                    if (inlineCaption && !DesktopPlatform.isMac) {
                         Spacer(Modifier.width(4.dp))
                         DesktopWindowButtons()
                     }
@@ -5504,13 +5609,18 @@ private fun DesktopSidebar(
             // three buttons, and room to take hold of the window by.
             if (inlineCaption) {
                 DesktopTitleBarDragArea(Modifier.fillMaxWidth().height(SIDEBAR_CAPTION_HEIGHT)) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .padding(start = if (DesktopPlatform.isMac) 16.dp else 10.dp),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        DesktopWindowButtons()
+                    // The sidebar head owns the traffic lights on macOS. Other
+                    // platforms draw their caption buttons in the top bar's
+                    // trailing corner instead, so this stays an empty grip.
+                    if (DesktopPlatform.isMac) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .padding(start = 16.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            DesktopWindowButtons()
+                        }
                     }
                 }
             }
@@ -5529,14 +5639,17 @@ private fun DesktopSidebar(
             DesktopSidebarItem(BitChordIcons.Home, DesktopStrings["home", "Home"], destination == DesktopDestination.LISTEN_NOW) {
                 onDestinationSelected(DesktopDestination.LISTEN_NOW)
             }
-            DesktopSidebarItem(BitChordIcons.Explore, "Explore", destination == DesktopDestination.EXPLORE) {
-                onDestinationSelected(DesktopDestination.EXPLORE)
+            DesktopSidebarItem(Icons.Rounded.NewReleases, DesktopStrings["new", "New"], destination == DesktopDestination.NEW) {
+                onDestinationSelected(DesktopDestination.NEW)
             }
-            DesktopSidebarItem(BitChordIcons.Library, "Library", destination == DesktopDestination.LIBRARY) {
-                onDestinationSelected(DesktopDestination.LIBRARY)
-            }
-            DesktopSidebarItem(BitChordIcons.Search, "Search", destination == DesktopDestination.SEARCH) {
+            DesktopSidebarItem(BitChordIcons.Search, DesktopStrings["search", "Search"], destination == DesktopDestination.SEARCH) {
                 onDestinationSelected(DesktopDestination.SEARCH)
+            }
+            DesktopSidebarItem(Icons.Rounded.Radio, DesktopStrings["radio", "Radio"], destination == DesktopDestination.RADIO) {
+                onDestinationSelected(DesktopDestination.RADIO)
+            }
+            DesktopSidebarItem(BitChordIcons.Library, DesktopStrings["library", "Library"], destination == DesktopDestination.LIBRARY) {
+                onDestinationSelected(DesktopDestination.LIBRARY)
             }
             Spacer(Modifier.height(6.dp))
             HorizontalDivider(color = desktopChromeDivider())
@@ -5786,10 +5899,11 @@ private fun DesktopFloatingNavigation(
     onDestinationSelected: (DesktopDestination) -> Unit,
 ) {
     val tabs = listOf(
-        DesktopDestination.LISTEN_NOW to (BitChordIcons.Play to "Play"),
-        DesktopDestination.EXPLORE to (BitChordIcons.Explore to "Explore"),
-        DesktopDestination.LIBRARY to (BitChordIcons.Library to "Library"),
+        DesktopDestination.LISTEN_NOW to (BitChordIcons.Home to "Home"),
+        DesktopDestination.NEW to (Icons.Rounded.NewReleases to "New"),
         DesktopDestination.SEARCH to (BitChordIcons.Search to "Search"),
+        DesktopDestination.RADIO to (Icons.Rounded.Radio to "Radio"),
+        DesktopDestination.LIBRARY to (BitChordIcons.Library to "Library"),
     )
     val selected = tabs.firstOrNull { it.first == destination }?.first ?: DesktopDestination.LIBRARY
     val shape = RoundedCornerShape(percent = 50)
@@ -5977,7 +6091,7 @@ private fun DesktopFrame(
         Box(
             modifier
                 .fillMaxSize()
-                .then(if (roundCorners) Modifier.clip(RoundedCornerShape(10.dp)) else Modifier)
+                .then(if (roundCorners) Modifier.clip(RoundedCornerShape(16.dp)) else Modifier)
                 .then(if (glass) Modifier else Modifier.background(containerColor)),
         ) {
             // Both sources of the same state: the chrome blurs the backdrop behind it, and the
@@ -8919,11 +9033,17 @@ private fun DesktopPageScaffold(contentPadding: PaddingValues, content: @Composa
             end = contentPadding.calculateEndPadding(direction),
             top = contentPadding.calculateTopPadding(),
         ),
+        contentAlignment = Alignment.TopCenter,
     ) {
         CompositionLocalProvider(
             LocalDesktopBottomInset provides contentPadding.calculateBottomPadding(),
         ) {
-            content()
+            // One reading column for every list page, the same 1240dp Home
+            // and Radio use, so a wide window grows the margins rather than
+            // stretching rows across the whole display.
+            Box(Modifier.fillMaxHeight().widthIn(max = 1240.dp).fillMaxWidth()) {
+                content()
+            }
         }
     }
 }

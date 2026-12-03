@@ -79,12 +79,23 @@ internal fun DesktopDockedPlayerBar(
     onIdentifySong: () -> Unit,
 ) {
     val palette = DesktopThemeEngine.theme.palette
-    Column(
+    val shape = RoundedCornerShape(22.dp)
+    Box(
         Modifier
             .fillMaxWidth()
-            // The look's player-bar tint under the frosted edge.
-            .background(palette.playerBarBackground.copy(alpha = 0.55f))
-            .desktopWindowGlass(DesktopChromeEdge.NONE)
+            .padding(horizontal = 24.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+    Column(
+        Modifier
+            .widthIn(max = 1240.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            // The look's player-bar tint under the frosted edge. A floating
+            // pill rather than a full-width strip, so the page keeps its
+            // margins and the bar reads as one detached object.
+            .background(palette.playerBarBackground.copy(alpha = 0.62f))
+            .desktopBarGlass(shape)
             .padding(horizontal = 18.dp, vertical = if (DesktopThemeEngine.theme.compactDensity) 7.dp else 10.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -289,7 +300,7 @@ internal fun DesktopDockedPlayerBar(
             }
         }
     }
-    HorizontalDivider(thickness = 1.dp, color = desktopChromeDivider())
+    }
 }
 
 private fun formatDockedTime(ms: Long): String {
