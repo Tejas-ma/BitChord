@@ -12,11 +12,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.platform.LocalDensity
@@ -31,11 +31,17 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** A cached, theme-independent invite QR for a nearby phone to scan. */
+/**
+ * A cached, theme-independent invite QR for a nearby phone to scan.
+ *
+ * Square modules on a pure-white card with a generous quiet zone, drawn at
+ * whole pixels per module and scaled with nearest-neighbour: a phone's camera
+ * reads this through a window, at an angle, or off a monitor's pixel grid, and
+ * every rounded or interpolated edge costs it margin.
+ */
 @Composable
-internal fun DesktopQrCode(content: String, size: Dp = 104.dp) {
+internal fun DesktopQrCode(content: String, size: Dp = 104.dp, quietZone: Dp = 9.dp) {
     val density = LocalDensity.current
-    val quietZone = 9.dp
     val sidePx = with(density) { (size - quietZone * 2).roundToPx() }
     val image by produceState<ImageBitmap?>(null, content, sidePx) {
         value = withContext(Dispatchers.Default) { renderDesktopQr(content, sidePx, density) }
@@ -46,7 +52,14 @@ internal fun DesktopQrCode(content: String, size: Dp = 104.dp) {
             .background(Color.White)
             .padding(quietZone),
     ) {
-        image?.let { Image(it, contentDescription = "Party invite QR code", modifier = Modifier.fillMaxSize()) }
+        image?.let {
+            Image(
+                it,
+                contentDescription = "Party invite QR code",
+                filterQuality = FilterQuality.None,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }
 
@@ -65,20 +78,25 @@ private fun renderDesktopQr(content: String, sidePx: Int, density: Density): Ima
             ),
         )
     }.getOrNull() ?: return null
-    val image = ImageBitmap(sidePx, sidePx)
-    val side = sidePx.toFloat()
-    CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(image), Size(side, side)) {
-        val cell = side / matrix.width
-        val dot = cell * 0.86f
-        val inset = (cell - dot) / 2f
-        val radius = CornerRadius(dot * 0.3f, dot * 0.3f)
-        for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
+    val modules = matrix.width
+    if (modules <= 0) return null
+    // Whole pixels per module, and a bitmap of exactly that grid, so no module
+    // edge lands mid-pixel.
+    val modulePx = (sidePx / modules).coerceAtLeast(1)
+    val pixels = modulePx * modules
+    val image = ImageBitmap(pixels, pixels)
+    CanvasDrawScope().draw(
+        density,
+        LayoutDirection.Ltr,
+        Canvas(image),
+        Size(pixels.toFloat(), pixels.toFloat()),
+    ) {
+        for (y in 0 until modules) for (x in 0 until modules) {
             if (matrix.get(x, y)) {
-                drawRoundRect(
+                drawRect(
                     color = Color.Black,
-                    topLeft = Offset(x * cell + inset, y * cell + inset),
-                    size = Size(dot, dot),
-                    cornerRadius = radius,
+                    topLeft = Offset((x * modulePx).toFloat(), (y * modulePx).toFloat()),
+                    size = Size(modulePx.toFloat(), modulePx.toFloat()),
                 )
             }
         }

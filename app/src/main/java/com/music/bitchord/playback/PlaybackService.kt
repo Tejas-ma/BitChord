@@ -9550,8 +9550,21 @@ class PlaybackService : MediaLibraryService() {
                 .add(queueClearUndoCommand)
                 .add(queueUndoCommand)
                 .build()
+            // Explicit rather than inherited: Android Auto, the assistant and a
+            // Bluetooth head unit all need to be able to hand the session a
+            // queue ("play this album"), not merely drive the one already there.
+            // DEFAULT_PLAYER_COMMANDS omits the item-installing commands.
+            val playerCommands = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
+                .buildUpon()
+                .addAll(
+                    Player.COMMAND_SET_MEDIA_ITEM,
+                    Player.COMMAND_CHANGE_MEDIA_ITEMS,
+                    Player.COMMAND_SEEK_TO_MEDIA_ITEM,
+                    Player.COMMAND_PREPARE,
+                )
+                .build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
+                .setAvailablePlayerCommands(playerCommands)
                 .setAvailableSessionCommands(sessionCommands)
                 .build()
         }
@@ -9990,7 +10003,22 @@ class PlaybackService : MediaLibraryService() {
                 )
             }
 
-            // 2. Fallback to local downloaded songs (offline-ready). Capped, as is
+            // 2. The on-disk snapshot from the previous process. The service
+            // normally restores this in onCreate before a controller can ask,
+            // but a resumption request can race that restore (or follow a
+            // restore that declined a damaged record) — and then the last queue
+            // is still the right answer, not the first download in the library.
+            val last = runCatching { LastPlayed.load() }.getOrNull()
+            if (last != null && last.songs.isNotEmpty()) {
+                val index = last.index.coerceIn(last.songs.indices)
+                return@future MediaSession.MediaItemsWithStartPosition(
+                    ImmutableList.copyOf(last.songs.map { it.toMediaItem() }),
+                    index,
+                    last.positionMs.coerceAtLeast(0L),
+                )
+            }
+
+            // 3. Fallback to local downloaded songs (offline-ready). Capped, as is
             // the device library below: this answers a headset's play button
             // with nothing queued, which has no use for the whole collection.
             val downloaded = Downloads.getDownloadedSongs(this@PlaybackService)
@@ -10003,7 +10031,7 @@ class PlaybackService : MediaLibraryService() {
                 )
             }
 
-            // 3. Fallback to device local music
+            // 4. Fallback to device local music
             val localSongs = LocalMediaRepository.getLocalMusic(this@PlaybackService)
             if (localSongs.isNotEmpty()) {
                 val items = localSongs.take(BoundedQueuePlanner.MAX_PHYSICAL_CONTEXT).map { it.toMediaItem() }
@@ -10050,7 +10078,11 @@ class PlaybackService : MediaLibraryService() {
         ): ListenableFuture<LibraryResult<Void>> = scope.future(Dispatchers.IO) {
             val (songs, browses) = searchAll(query)
             storeSearchResults(query, songs, browses)
-            session.notifySearchResultChanged(browser, query, songs.size + browses.size, params)
+            // The session's own notification has to run on the application
+            // thread; the search itself must not.
+            withContext(Dispatchers.Main) {
+                session.notifySearchResultChanged(browser, query, songs.size + browses.size, params)
+            }
             LibraryResult.ofVoid(params)
         }
 
@@ -10168,9 +10200,15 @@ class PlaybackService : MediaLibraryService() {
 
         private suspend fun resolveMediaItems(mediaItems: List<MediaItem>): List<MediaItem> {
             val resolved = mutableListOf<MediaItem>()
-            for (item in mediaItems) {
+            itemLoop@ for (item in mediaItems) {
                 val id = item.mediaId
                 val searchQuery = item.requestMetadata.searchQuery
+                // A legacy MediaBrowser or a head unit may send only the
+                // MediaStore extras, with no searchQuery at all. Reading the
+                // extras unconditionally is what makes those requests playable.
+                val voiceRequest = VoicePlayback
+                    .request(item.requestMetadata.extras, searchQuery)
+                    .takeUnless { it.isEmpty }
                 when {
                     // Adding one browsed track to an existing queue must resolve
                     // the browser-only id too, without replacing that queue.
@@ -10181,7 +10219,7 @@ class PlaybackService : MediaLibraryService() {
                             resolved.add(context.page.songs[index].toMediaItem())
                         }
                     }
-                    !searchQuery.isNullOrBlank() -> {
+                    voiceRequest != null -> {
                         // What Gemini, Google Assistant, Android Auto and a
                         // legacy MediaBrowser send for "play X": a query plus
                         // the structured extras Media3 copied off the legacy
@@ -10189,7 +10227,7 @@ class PlaybackService : MediaLibraryService() {
                         // album or playlist, so a named collection is opened
                         // in order rather than reduced to a single search hit.
                         // Resolved with no activity alive, which is the point.
-                        val voice = VoicePlayback.request(item.requestMetadata.extras, searchQuery)
+                        val voice = voiceRequest
                         val spoken = VoicePlayback.resolve(voice)
                         if (spoken != null) {
                             spoken.songs.forEach { songCache[it.videoId] = it }
@@ -10198,7 +10236,7 @@ class PlaybackService : MediaLibraryService() {
                             // Song/free-form text, or a locked collection the car
                             // must not open. Fall back to the plain song search
                             // rather than leaving the request unanswered.
-                            val fallbackQuery = voice.searchQuery.ifEmpty { searchQuery }
+                            val fallbackQuery = voice.searchQuery.ifEmpty { searchQuery.orEmpty() }
                             val cached = searchResults[fallbackQuery]
                             val songs = if (!cached.isNullOrEmpty()) {
                                 cached
@@ -10211,6 +10249,11 @@ class PlaybackService : MediaLibraryService() {
                                 } catch (_: Exception) {
                                     emptyList()
                                 }
+                            }.ifEmpty {
+                                // Offline, or the catalogue had nothing: a
+                                // downloaded or on-device match still answers a
+                                // car asking for a song by name.
+                                offlineMatches(fallbackQuery)
                             }
                             songs.forEach { songCache[it.videoId] = it }
                             if (songs.isNotEmpty()) {
@@ -10220,6 +10263,10 @@ class PlaybackService : MediaLibraryService() {
                     }
                     id.startsWith("playlist:") -> {
                         val playlistId = id.removePrefix("playlist:")
+                        // No PIN can be asked for from a car or a headset, so a
+                        // locked playlist is simply not opened here — the caller
+                        // gets an empty result rather than a crash or its rows.
+                        if (CollectionLocks.isGated(playlistId)) continue@itemLoop
                         val songs = try {
                             withTimeoutOrNull(3000L) {
                                 YtMusicRepository.browseSongs("VL$playlistId").getOrNull()?.songs
@@ -10233,6 +10280,7 @@ class PlaybackService : MediaLibraryService() {
                     }
                     id.startsWith("browse:") -> {
                         val browseId = id.removePrefix("browse:")
+                        if (CollectionLocks.isGated(browseId)) continue@itemLoop
                         val songs = try {
                             withTimeoutOrNull(3000L) {
                                 YtMusicRepository.browseSongs(browseId).getOrNull()?.songs
@@ -10374,6 +10422,35 @@ class PlaybackService : MediaLibraryService() {
             subtitle = playlist.subtitle,
             artworkUrl = playlist.thumbnailUrl,
         )
+    }
+
+    /**
+     * Songs already on this device that answer [query].
+     *
+     * A head unit with no signal should still be able to say "play <song>":
+     * downloads and the local library are the catalogue that is always there.
+     * Every token has to appear somewhere in the track's title, artist or
+     * album, which keeps "play the weeknd blinding lights" from matching on one
+     * vague word alone.
+     */
+    private suspend fun offlineMatches(query: String): List<Song> {
+        val tokens = query.lowercase()
+            .split(Regex("\\s+"))
+            .filter { it.length > 1 }
+        if (tokens.isEmpty()) return emptyList()
+        val downloaded = runCatching { Downloads.getDownloadedSongs(this@PlaybackService) }
+            .getOrDefault(emptyList())
+        val local = runCatching { LocalMediaRepository.getLocalMusic(this@PlaybackService) }
+            .getOrDefault(emptyList())
+        return (downloaded + local)
+            .distinctBy { it.videoId }
+            .filter { song ->
+                val haystack = listOfNotNull(song.title, song.artist, song.albumName)
+                    .joinToString(" ")
+                    .lowercase()
+                tokens.all(haystack::contains)
+            }
+            .take(MAX_OFFLINE_VOICE_RESULTS)
     }
 
     private suspend fun searchAll(query: String): Pair<List<Song>, List<BrowseItem>> {
@@ -10553,6 +10630,9 @@ class PlaybackService : MediaLibraryService() {
         const val MAX_AUTO_PAGE_SIZE = 50
         const val MAX_AUTO_SEARCH_QUERY_CHARS = 200
         const val MAX_AUTO_SEARCH_CACHE_ENTRIES = 20
+
+        /** How many on-device matches one offline voice request may return. */
+        const val MAX_OFFLINE_VOICE_RESULTS = 40
 
         val ROOT_CHILDREN: List<String> = listOf(
             MEDIA_QUICK_PICKS_ID,

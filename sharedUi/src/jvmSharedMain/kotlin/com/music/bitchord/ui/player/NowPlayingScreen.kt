@@ -2805,6 +2805,13 @@ fun NowPlayingScreen(
                             },
                         )
                     }
+                    // The live cover's own light, behind the sleeve and under
+                    // the panels. Draws nothing unless "Live media cover" is on.
+                    LiveCoverAmbientGlow(
+                        imageUrl = remoteArt,
+                        playing = isPlaying,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                     fullArtworkBlurContent(
                         Modifier
                             .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
@@ -3876,6 +3883,7 @@ fun NowPlayingScreen(
                                 // with nothing to upscale between them.
                                 art = art,
                                 frames = autoMixFrames.baseUnderCanvas(pair),
+                                playing = isPlaying,
                                 // TextureView-backed canvas frames can arrive
                                 // before Coil has decoded the sleeve. Alpha alone
                                 // doesn't hide this layer for that window: a

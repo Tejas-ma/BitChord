@@ -504,6 +504,13 @@ object AppSettings {
     val reduceAnimation = MutableStateFlow(false)
 
     /**
+     * Breathes the sleeve, blooms its colours behind it and follows track
+     * changes with the lock-screen wallpaper. Off by default: it is the one
+     * appearance option that reaches outside the app.
+     */
+    val liveMediaCoverEnabled = MutableStateFlow(false)
+
+    /**
      * Whether the welcome pages (party name, then YouTube sign-in) have been
      * through. Absent rather than true for anyone updating from a build that
      * had no onboarding, so they get it once too — they have no party name yet.
@@ -1180,6 +1187,7 @@ object AppSettings {
         showBestPart.value = prefs.getBoolean(KEY_BEST_PART, true)
         showListenTogetherButton.value = prefs.getBoolean(KEY_LISTEN_TOGETHER_BUTTON, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
+        liveMediaCoverEnabled.value = prefs.getBoolean(KEY_LIVE_MEDIA_COVER, false)
         onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, false)
         highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
         performanceRefreshRate.value = normalizePerformanceRefreshRate(
@@ -1651,6 +1659,11 @@ object AppSettings {
         val editor = prefs.edit().putBoolean(KEY_REDUCE_ANIMATION, value)
         if (value) editor.putBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
         editor.apply()
+    }
+
+    fun setLiveMediaCoverEnabled(value: Boolean) {
+        liveMediaCoverEnabled.value = value
+        prefs.edit().putBoolean(KEY_LIVE_MEDIA_COVER, value).apply()
     }
 
     fun setOnboardingComplete() {
@@ -2602,6 +2615,7 @@ object AppSettings {
     private const val KEY_LISTEN_TOGETHER_BUTTON = "show_listen_together_button"
     private const val KEY_CACHE_LIMIT = "audio_cache_limit_bytes"
     private const val KEY_REDUCE_ANIMATION = "reduce_animation"
+    private const val KEY_LIVE_MEDIA_COVER = "live_media_cover_enabled"
     private const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
     private const val KEY_HIGH_PERFORMANCE_MODE = "high_performance_mode"
     private const val KEY_PERFORMANCE_REFRESH_RATE = "performance_refresh_rate"

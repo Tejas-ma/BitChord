@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -42,6 +41,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -61,8 +61,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -122,10 +128,10 @@ fun BlendHubScreen(
         }
         scope.launch {
             val current = profile ?: AndroidBlend.profile()
-            val result = pairer.join(text, current)
-            if (result == null && failed == null) {
-                failed = "That code could not be read."
-            }
+            // join() sets the one line that explains a refusal — a code that is
+            // not ours, or this device's own — so the sheet shows that rather
+            // than a second, vaguer error beside it.
+            pairer.join(text, current)
         }
     }
 
@@ -178,12 +184,10 @@ fun BlendHubScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Rounded.ArrowBack, contentDescription = "Back")
-                    }
-                    Text("Blend", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                }
+                // The page's back button is the one in the app's top bar. A
+                // second arrow here read as two ways back and was in the way of
+                // the heading on a phone.
+                Text("Blend", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
             }
             item {
                 Text(
@@ -204,12 +208,22 @@ fun BlendHubScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     val code = session?.code
+                    // A phone's code is read from a sheet held in the hand; a
+                    // tablet's from a stand across the table, so it gets the
+                    // larger square and never scales down to fit the column.
+                    val qrSize = if (LocalConfiguration.current.screenWidthDp >= 600) 272.dp else 220.dp
                     if (code != null) {
                         QrCode(
                             content = code,
-                            size = 220.dp,
-                            foreground = MaterialTheme.colorScheme.onSurface,
-                            background = MaterialTheme.colorScheme.surface,
+                            size = qrSize,
+                            // Pure black on pure white, not theme colours: a dark
+                            // theme's "surface" is a grey that costs a camera
+                            // contrast, and the quiet zone has to be genuinely
+                            // empty for the code to be found at all.
+                            foreground = Color.Black,
+                            background = Color.White,
+                            quietZone = 16.dp,
+                            crisp = true,
                         )
                         Text(
                             "Point the other phone's camera here, or paste the code below.",
@@ -224,7 +238,7 @@ fun BlendHubScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                     } else {
-                        Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(qrSize), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 CircularProgressIndicator(Modifier.size(28.dp))
                                 Spacer(Modifier.height(12.dp))
@@ -415,20 +429,67 @@ fun BlendLibraryEntry(onClick: () -> Unit) {
                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                Icons.Rounded.QrCodeScanner,
-                contentDescription = null,
+            BlendMark(
+                modifier = Modifier.size(24.dp),
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Blend", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            // Bound explicitly rather than inherited: inside a partly transparent
+            // surface variant the ambient content colour can land close to the
+            // card behind it in dark mode, and the title is the row's whole point.
+            Text(
+                "Blend",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             Text(
                 "Two people's taste, one playlist",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/**
+ * Blend's own mark: two waves crossing, one solid and one lighter, the way two
+ * people's listening overlaps but is not the same.
+ *
+ * Drawn rather than an icon font glyph so it keeps its shape at the 24dp the
+ * Library row and the hub heading use, and so it reads as a mark rather than as
+ * a QR scanner — this is a playlist, not a pairing utility.
+ */
+@Composable
+fun BlendMark(
+    modifier: Modifier = Modifier,
+    tint: Color = Color.Unspecified,
+    secondary: Color = Color.Unspecified,
+) {
+    val primaryColor = if (tint == Color.Unspecified) LocalContentColor.current else tint
+    val secondColor = when {
+        secondary != Color.Unspecified -> secondary
+        tint == Color.Unspecified -> LocalContentColor.current.copy(alpha = 0.55f)
+        else -> tint.copy(alpha = 0.55f)
+    }
+    androidx.compose.foundation.Canvas(modifier) {
+        val stroke = size.minDimension * 0.12f
+        val width = size.width
+        val height = size.height
+        fun wave(flip: Boolean, color: Color) {
+            val path = Path().apply {
+                moveTo(width * 0.06f, height * if (flip) 0.34f else 0.66f)
+                cubicTo(
+                    width * 0.30f, height * if (flip) 0.06f else 0.94f,
+                    width * 0.70f, height * if (flip) 0.06f else 0.94f,
+                    width * 0.94f, height * if (flip) 0.34f else 0.66f,
+                )
+            }
+            drawPath(path, color, style = Stroke(width = stroke, cap = StrokeCap.Round))
+        }
+        wave(flip = false, color = primaryColor)
+        wave(flip = true, color = secondColor)
     }
 }
 

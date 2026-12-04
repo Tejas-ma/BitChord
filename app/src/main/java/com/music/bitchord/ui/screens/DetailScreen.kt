@@ -206,7 +206,7 @@ private const val ARTIST_PHOTO_RATIO = 0.95f
 private const val SLEEVE_FRACTION = 0.76f
 
 /** ...and of its height, so a landscape window still shows the title under it. */
-private const val SLEEVE_MAX_HEIGHT = 0.5f
+private const val SLEEVE_MAX_HEIGHT = 0.56f
 
 private val SLEEVE_SHAPE = RoundedCornerShape(12.dp)
 private val SLEEVE_SHADOW = 18.dp
@@ -583,7 +583,16 @@ fun DetailScreen(
                 // the narrow one it was written for.
                 val artHeight = (maxWidth / ARTIST_PHOTO_RATIO).coerceAtMost(maxHeight * 0.6f)
                 val sleeveSize = (maxWidth * SLEEVE_FRACTION).coerceAtMost(maxHeight * SLEEVE_MAX_HEIGHT)
-                val fullBleedSleeve = fullBleedArtwork && maxWidth <= maxHeight * FULL_BLEED_MAX_HEIGHT
+                // A tablet or a landscape window is wide but not tall: the square
+                // bleed would stand taller than the window, so it used to fall back
+                // to a sleeve capped at half the height — a small picture in the
+                // middle of a large page. There it becomes a hero band instead,
+                // the page's full width and a fixed share of its height, with the
+                // art cropped rather than shrunk.
+                val wideHero = maxWidth > maxHeight
+                val fullBleedSleeve = fullBleedArtwork &&
+                    (maxWidth <= maxHeight * FULL_BLEED_MAX_HEIGHT || wideHero)
+                val fullBleedHeight = if (wideHero) maxHeight * 0.58f else null
                 // A folder's grid view: the same column count the Library's
                 // "Show all" grids reach at this width.
                 val gridColumns = libraryGrid(maxWidth - PAGE_GUTTER * 2).columns
@@ -622,6 +631,7 @@ fun DetailScreen(
                         palette = palette,
                         sleeveSize = sleeveSize,
                         fullBleed = fullBleedSleeve,
+                        fullBleedHeight = fullBleedHeight,
                         canvas = visibleCanvas,
                         songs = songs,
                         onPlay = { onPlay(songs) },
@@ -957,6 +967,13 @@ private fun ReleaseHeader(
      * one. Everything under it is unchanged.
      */
     fullBleed: Boolean,
+    /**
+     * The bleed's height when it is a wide hero band rather than a square, or
+     * null for the square a phone's page draws. A wide window has no room for a
+     * square the page's width, and cropping one to a band is how a tablet's
+     * header keeps the artwork instead of shrinking it to a tile.
+     */
+    fullBleedHeight: Dp? = null,
     canvas: CanvasArtwork?,
     songs: List<Song>,
     onPlay: () -> Unit,
@@ -1044,7 +1061,7 @@ private fun ReleaseHeader(
                         val height = (placeable.height - FULL_BLEED_TITLE_OVERLAP.roundToPx()).coerceAtLeast(0)
                         layout(placeable.width, height) { placeable.place(0, 0) }
                     }
-                    .aspectRatio(1f),
+                    .let { if (fullBleedHeight != null) it.height(fullBleedHeight) else it.aspectRatio(1f) },
             ) {
                 var canvasCover by remember(canvas) { mutableStateOf(0f) }
                 AsyncImage(
@@ -1147,11 +1164,20 @@ private fun ReleaseHeader(
             // page's width, a tall one stops at the height cap rather than
             // running into the credit line below. The description carries the
             // title so screen readers still announce the release.
+            // A wordmark is meant to be the loudest thing on the header, so it
+            // gets a larger cap than a text title needs: a wide logo fills the
+            // page's width, a tall one stops short of the credit below, and the
+            // full-bleed header has room for more than the framed one.
+            val logoMaxHeight = when {
+                bleed -> 124.dp
+                fullBleedHeight != null -> 116.dp
+                else -> 96.dp
+            }
             Box(
                 modifier = Modifier
                     .padding(horizontal = HEADER_GUTTER)
-                    .fillMaxWidth(if (bleed) 0.72f else 0.82f)
-                    .heightIn(max = if (bleed) 104.dp else 80.dp),
+                    .fillMaxWidth(if (bleed) 0.8f else 0.88f)
+                    .heightIn(max = logoMaxHeight),
                 contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(
@@ -1160,7 +1186,7 @@ private fun ReleaseHeader(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = if (bleed) 104.dp else 80.dp),
+                        .heightIn(max = logoMaxHeight),
                 )
             }
         } else {

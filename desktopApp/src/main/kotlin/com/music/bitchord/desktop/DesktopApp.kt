@@ -457,7 +457,7 @@ private const val ARTIST_SONGS_PER_COLUMN = 4
 private val ARTIST_BANNER_HEIGHT = 340.dp
 
 /** The tallest a custom title logo may draw, so it never crowds the credit below it. */
-private val DESKTOP_TITLE_LOGO_MAX_HEIGHT = 96.dp
+private val DESKTOP_TITLE_LOGO_MAX_HEIGHT = 116.dp
 
 /** The library shelf the account's own playlists arrive on, and the one edits are spliced into. */
 private const val PLAYLISTS_SHELF = "Playlists"
@@ -1661,7 +1661,13 @@ fun BitChordDesktopApp() {
 
     /** The playlist entity behind an open local page, or null for a remote or read-only page. */
     fun localPlaylistFor(collection: DesktopCollection?): DesktopPlaylist? =
-        collection?.let { current -> playlists.firstOrNull { it.id == current.browseId } }
+        collection?.let { current ->
+            // A page opened from the Library's device list carries the
+            // `local:playlist:` page id while the record is keyed by its own
+            // id, and both name the same playlist.
+            val raw = current.browseId
+            playlists.firstOrNull { it.id == raw || it.id == raw.removePrefix("local:playlist:") }
+        }
 
     /**
      * The custom cover the open page shows, if it still exists.
@@ -1687,7 +1693,11 @@ fun BitChordDesktopApp() {
     fun openCollectionCoverEditable(): Boolean {
         val collection = openedCollection ?: return false
         return when (collection.type) {
-            BrowseType.PLAYLIST -> collection.owned == true || localPlaylistFor(collection) != null
+            BrowseType.PLAYLIST -> collection.owned == true ||
+                collection.browseId.startsWith("local:") ||
+                localPlaylistFor(collection) != null
+            // An album's cover or wordmark is this device's overlay, so every
+            // album gets one — including a release downloaded whole.
             BrowseType.ALBUM -> true
             else -> false
         }
@@ -2116,6 +2126,9 @@ fun BitChordDesktopApp() {
         }
     }
     val playback by playbackEngine.state.collectAsState()
+    // Follows manual skips and automated advances onto the desktop wallpaper,
+    // coalesced in the painter; draws nothing while the setting is off.
+    DesktopLiveWallpaperEffect(playback.song)
 
     // The shared player reads the playhead off this one object, and only where it
     // draws it — see PlaybackPosition — so a tick never recomposes the player.
@@ -7419,6 +7432,18 @@ private fun DesktopSettingsScreen(
                         fullBleedDetailCover,
                         onFullBleedDetailCoverChange,
                     )
+                    val liveMediaCover by DesktopAppearanceSettings.liveMediaCoverEnabled.collectAsState()
+                    SettingsToggle(
+                        DesktopStrings["live_media_cover", "Live media cover"],
+                        DesktopStrings[
+                            "live_media_cover_subtitle",
+                            "When off, your wallpaper stays exactly as you set it. When on, the cover " +
+                                "breathes and the desktop wallpaper follows every track change — " +
+                                "manual or automatic.",
+                        ],
+                        liveMediaCover,
+                        DesktopAppearanceSettings::setLiveMediaCoverEnabled,
+                    )
                     SettingsToggle(
                         DesktopStrings["legacy_mesh_gradient", "Legacy mesh gradient"],
                         DesktopStrings["d_use_the_older_blob_backdrop_behind_the_player", "Use the older blob backdrop behind the player"],
@@ -8198,7 +8223,7 @@ private fun DesktopCollectionPage(
                         if (titleLogoUrl != null) {
                             Box(
                                 Modifier
-                                    .fillMaxWidth(0.8f)
+                                    .fillMaxWidth(0.86f)
                                     .heightIn(max = DESKTOP_TITLE_LOGO_MAX_HEIGHT),
                                 contentAlignment = Alignment.CenterStart,
                             ) {

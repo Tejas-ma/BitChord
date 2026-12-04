@@ -179,7 +179,10 @@ fun DesktopBlendHubScreen(
                 ) {
                     val code = session?.code
                     if (code != null) {
-                        DesktopQrCode(content = code, size = 220.dp)
+                        // A pairing code read from a monitor wants the same quiet
+                        // zone and module grid a phone's does; the larger square
+                        // is what makes it scannable across a desk.
+                        DesktopQrCode(content = code, size = 240.dp, quietZone = 14.dp)
                         Text(
                             "Point a phone's camera here, or copy the code and send it.",
                             style = MaterialTheme.typography.bodySmall,
@@ -464,15 +467,53 @@ fun DesktopBlendLibraryEntry(onClick: () -> Unit) {
                 .background(DesktopAccent.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, tint = DesktopAccent)
+            DesktopBlendMark(Modifier.size(24.dp), tint = DesktopAccent)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Blend", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            // Explicit, like the phone's row: a partial-opacity surface overlay
+            // can leave inherited content colour too close to the page colour.
+            Text(
+                "Blend",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             Text(
                 "Two people's taste, one playlist",
                 style = MaterialTheme.typography.bodySmall,
-                color = DesktopSecondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/** The same two crossing waves the phone's Library row and hub heading draw. */
+@Composable
+internal fun DesktopBlendMark(modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
+    val primary = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurface else tint
+    androidx.compose.foundation.Canvas(modifier) {
+        val stroke = size.minDimension * 0.12f
+        val w = size.width
+        val h = size.height
+        fun wave(flip: Boolean, color: Color) {
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(w * 0.06f, h * if (flip) 0.34f else 0.66f)
+                cubicTo(
+                    w * 0.30f, h * if (flip) 0.06f else 0.94f,
+                    w * 0.70f, h * if (flip) 0.06f else 0.94f,
+                    w * 0.94f, h * if (flip) 0.34f else 0.66f,
+                )
+            }
+            drawPath(
+                path,
+                color,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = stroke,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                ),
+            )
+        }
+        wave(flip = false, color = primary)
+        wave(flip = true, color = primary.copy(alpha = 0.55f))
     }
 }

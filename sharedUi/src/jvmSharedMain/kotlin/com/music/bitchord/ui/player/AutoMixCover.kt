@@ -386,14 +386,20 @@ internal fun DecodedCover(result: DecodedAutoMixCover, modifier: Modifier) {
 }
 
 @Composable
-internal fun AutoMixPlayerCover(art: PlayerArtwork, frames: AutoMixCoverFrames?, modifier: Modifier) {
+internal fun AutoMixPlayerCover(
+    art: PlayerArtwork,
+    frames: AutoMixCoverFrames?,
+    modifier: Modifier,
+    playing: Boolean = true,
+) {
+    val live = liveCoverMotion(art.url, playing)
     AutoMixCover(frames, modifier, blur = true) { artworkModifier ->
         AsyncImage(
             model = art.request,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             onState = art::onState,
-            modifier = artworkModifier,
+            modifier = artworkModifier.then(live),
         )
     }
 }

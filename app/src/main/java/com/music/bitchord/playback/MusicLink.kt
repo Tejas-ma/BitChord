@@ -94,17 +94,16 @@ object MusicLink {
             // The assistant's "play <something>". An empty query is the whole
             // point of the Resume case: "play music" names nothing, and the
             // useful answer is to carry on with what was already on.
-            MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH -> {
-                val query = intent.getStringExtra(SearchManager.QUERY).orEmpty().trim()
+            MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH -> searchRequest(
+                action = intent.action,
+                query = intent.getStringExtra(SearchManager.QUERY),
                 // The assistant sends both the utterance and the extras it
                 // derived from it. The extras are what say whether "After
                 // Hours" is a song, an album or a playlist.
-                val extras = intent.extras
+                extras = intent.extras
                     ?.let { bundle -> bundle.keySet().associateWith { bundle.getString(it) } }
-                    .orEmpty()
-                val voice = VoiceSearchRequest.from(extras, query)
-                if (voice.isEmpty) LinkRequest.Resume else LinkRequest.Voice(voice)
-            }
+                    .orEmpty(),
+            )
             else -> null
         } ?: return false
         intent.putExtra(EXTRA_CONSUMED, true)
@@ -122,6 +121,24 @@ object MusicLink {
      */
     fun handled() {
         _pending.value = null
+    }
+
+    /**
+     * The `MEDIA_PLAY_FROM_SEARCH` half of [consume], in terms plain Java can
+     * hold: an action string, the spoken query and a string map of extras.
+     *
+     * Split out so the request shape can be tested on the JVM without an
+     * Android `Intent` — the behaviour that matters is which structured fields
+     * win over the raw utterance, and that "play music" names nothing.
+     */
+    internal fun searchRequest(
+        action: String?,
+        query: String?,
+        extras: Map<String, String?>,
+    ): LinkRequest? {
+        if (action != MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) return null
+        val voice = VoiceSearchRequest.from(extras, query?.trim().orEmpty())
+        return if (voice.isEmpty) LinkRequest.Resume else LinkRequest.Voice(voice)
     }
 
     /**

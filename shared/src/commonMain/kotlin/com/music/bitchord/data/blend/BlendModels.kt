@@ -151,7 +151,7 @@ object BlendCodec {
      * invite or a bare token is refused rather than handed to a pairing attempt.
      */
     fun decode(code: String?): BlendCodePayload? {
-        val text = code?.trim() ?: return null
+        val text = code?.let(::normalize) ?: return null
         if (text.length <= PREFIX.length) return null
         if (!text.startsWith(PREFIX, ignoreCase = true)) return null
         val body = text.substring(PREFIX.length)
@@ -160,6 +160,17 @@ object BlendCodec {
             json.decodeFromString(BlendCodePayload.serializer(), bytes.decodeToString())
         }.getOrNull()?.takeIf { it.v == 1 && it.profile.peerId.isNotBlank() }
     }
+
+    /**
+     * A pasted code, stripped of everything a paste box or a chat app adds.
+     *
+     * Surrounding quotes and backticks, and every whitespace character — a code
+     * copied from a message that wrapped it hex-edits itself into several lines,
+     * and the base64url alphabet never contains whitespace, so removing all of
+     * it can only repair a code rather than change one.
+     */
+    private fun normalize(code: String): String =
+        code.trim().trim('"', '\'', '`').filterNot(Char::isWhitespace)
 }
 
 /**
@@ -174,40 +185,60 @@ object BlendCodec {
  */
 object BlendTaste {
 
-    /** The taste-match percentage, 0..100, from genres, artists and songs. */
+    /**
+     * The taste-match percentage, 0..100, from genres, artists and songs.
+     *
+     * Only the parts both profiles actually have are counted, and their weights
+     * are renormalised over exactly those parts. A profile with no genre rows
+     * (a device with no Last.fm key, or no listening yet) must not cap the match
+     * at the genre share: two people who share their whole top five should read
+     * as a high match even when neither device could name a genre. Conversely a
+     * pair with nothing in common in every measurable part is 0.
+     *
+     * Names are normalised before comparing — case, punctuation and a leading
+     * "the" are not a taste difference — so "The Weeknd" and "weeknd" count as
+     * the same artist.
+     */
     fun match(a: BlendProfile, b: BlendProfile): Int {
-        val genres = genreSimilarity(a.genres, b.genres)
-        val artists = overlap(a.artists.map { it.name }, b.artists.map { it.name })
-        val songs = overlap(a.songs.map { it.videoId }, b.songs.map { it.videoId })
-        if (genres == 0.0 && artists == 0.0 && songs == 0.0) return 0
-        return (genres * 55 + artists * 25 + songs * 20).toInt().coerceIn(0, 100)
+        val parts = ArrayList<Pair<Double, Int>>(3)
+        if (a.genres.isNotEmpty() && b.genres.isNotEmpty()) {
+            parts += genreSimilarity(a.genres, b.genres) to GENRE_WEIGHT
+        }
+        if (a.artists.isNotEmpty() && b.artists.isNotEmpty()) {
+            parts += similarity(a.artists.map { it.name }, b.artists.map { it.name }) to ARTIST_WEIGHT
+        }
+        if (a.songs.isNotEmpty() && b.songs.isNotEmpty()) {
+            parts += similarity(a.songs.map(::songKey), b.songs.map(::songKey)) to SONG_WEIGHT
+        }
+        if (parts.isEmpty()) return 0
+        val weight = parts.sumOf { it.second }.coerceAtLeast(1)
+        val score = parts.sumOf { (value, part) -> value * part } / weight
+        return kotlin.math.round(score * 100).toInt().coerceIn(0, 100)
     }
 
     /** The genres both profiles share, largest combined share first, as one list. */
     fun sharedGenres(a: BlendProfile, b: BlendProfile, limit: Int = 5): List<BlendGenre> {
-        val merged = LinkedHashMap<String, Pair<Int, Int>>()
+        // Keyed by the normalised name so "R&B" and "r & b" are one genre, but
+        // displayed with the first spelling either profile used.
+        val merged = LinkedHashMap<String, Triple<String, Int, Int>>()
         fun add(genres: List<BlendGenre>) {
             genres.forEach { genre ->
-                val key = genre.title.trim()
+                val key = normalizeName(genre.title)
                 if (key.isEmpty()) return@forEach
-                val current = merged[key] ?: (0 to 0)
-                merged[key] = current.first + genre.percent to current.second + 1
+                val current = merged[key] ?: Triple(genre.title.trim(), 0, 0)
+                merged[key] = Triple(current.first, current.second + genre.percent, current.third + 1)
             }
         }
         add(a.genres)
         add(b.genres)
-        val shared = merged
-            .filterValues { it.second > 1 }
-            .map { (title, _) -> title }
-            .toSet()
+        val shared = merged.filterValues { it.third > 1 }
         if (shared.isEmpty()) return emptyList()
-        val combined = merged.filterKeys { it in shared }
-        val total = combined.values.sumOf { it.first }.coerceAtLeast(1)
-        return combined.entries
-            .sortedWith(compareByDescending<Map.Entry<String, Pair<Int, Int>>> { it.value.first }.thenBy { it.key.lowercase() })
+        val total = shared.values.sumOf { it.second }.coerceAtLeast(1)
+        return shared.entries
+            .sortedWith(compareByDescending<Map.Entry<String, Triple<String, Int, Int>>> { it.value.second }.thenBy { it.key })
             .take(limit)
-            .map { (title, weights) ->
-                BlendGenre(title = title, percent = (weights.first * 100 / total).coerceIn(0, 100))
+            .map { (_, value) ->
+                BlendGenre(title = value.first, percent = (value.second * 100 / total).coerceIn(0, 100))
             }
     }
 
@@ -310,20 +341,48 @@ object BlendTaste {
         (0 until 12).joinToString("") { random.nextInt(16).toString(16) }
 
     private fun genreSimilarity(a: List<BlendGenre>, b: List<BlendGenre>): Double {
-        val left = a.associate { it.title.trim().lowercase() to it.percent.coerceAtLeast(0) }
-        val right = b.associate { it.title.trim().lowercase() to it.percent.coerceAtLeast(0) }
+        val left = HashMap<String, Int>()
+        a.forEach { genre ->
+            val key = normalizeName(genre.title)
+            if (key.isNotEmpty()) left[key] = (left[key] ?: 0) + genre.percent.coerceAtLeast(0)
+        }
+        val right = HashMap<String, Int>()
+        b.forEach { genre ->
+            val key = normalizeName(genre.title)
+            if (key.isNotEmpty()) right[key] = (right[key] ?: 0) + genre.percent.coerceAtLeast(0)
+        }
         if (left.isEmpty() || right.isEmpty()) return 0.0
         val overlap = left.keys.intersect(right.keys).sumOf { minOf(left.getValue(it), right.getValue(it)) }
         val union = left.keys.union(right.keys).sumOf { maxOf(left[it] ?: 0, right[it] ?: 0) }
         return if (union <= 0) 0.0 else (overlap.toDouble() / union).coerceIn(0.0, 1.0)
     }
 
-    private fun overlap(a: List<String>, b: List<String>): Double {
-        val left = a.map { it.trim().lowercase() }.filter(String::isNotEmpty).toSet()
-        val right = b.map { it.trim().lowercase() }.filter(String::isNotEmpty).toSet()
+    private fun similarity(a: List<String>, b: List<String>): Double {
+        val left = a.mapNotNull { it.normalizedKey() }.toSet()
+        val right = b.mapNotNull { it.normalizedKey() }.toSet()
         if (left.isEmpty() || right.isEmpty()) return 0.0
-        return left.intersect(right).size.toDouble() / left.union(right).size
+        val shared = left.intersect(right).size.toDouble()
+        // A name one side knows and the other only partly repeats — "Kendrick
+        // Lamar" against "Kendrick Lamar feat. SZA" — still counts, at half
+        // weight, but only where neither side has an exact row for it.
+        val near = if (shared > 0.0) 0.0 else {
+            left.count { one -> right.any { other -> one.contains(other) || other.contains(one) } }
+                .toDouble() * 0.5
+        }
+        return (shared + near) / left.union(right).size.coerceIn(1, Int.MAX_VALUE)
     }
+
+    /** A song is the same song by id, or by its normalised title and artist. */
+    private fun songKey(song: BlendSong): String =
+        song.videoId.trim().ifEmpty {
+            "${normalizeName(song.title)}|${normalizeName(song.artist)}"
+        }
+
+    private fun String.normalizedKey(): String? = normalizeName(this).takeIf(String::isNotEmpty)
+
+    private const val GENRE_WEIGHT = 55
+    private const val ARTIST_WEIGHT = 25
+    private const val SONG_WEIGHT = 20
 
     private fun BlendProfile.onlySongs(): LinkedHashMap<String, BlendSong> {
         val map = LinkedHashMap<String, BlendSong>()
@@ -366,6 +425,23 @@ object BlendTaste {
         }
         return order
     }
+}
+
+/**
+ * A name with the differences that are not taste differences removed.
+ *
+ * Lowercase, punctuation flattened to single spaces, and a leading "the"
+ * dropped: two devices must agree that "The Beatles" and "beatles" name the
+ * same artist, or every artist overlap reads as zero.
+ */
+internal fun normalizeName(value: String): String {
+    val flattened = value.lowercase()
+        .map { character -> if (character.isLetterOrDigit()) character else ' ' }
+        .joinToString("")
+        .split(' ')
+        .filter(String::isNotEmpty)
+        .joinToString(" ")
+    return flattened.removePrefix("the ").trim()
 }
 
 /**

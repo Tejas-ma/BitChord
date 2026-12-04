@@ -456,6 +456,7 @@ internal fun LandscapeArtwork(
                 // portrait sleeve's note on TextureView stacking order.
                 modifier = Modifier
                     .fillMaxSize()
+                    .liveCoverMotion(artRequest.data, isPlaying)
                     .drawWithContent { if (artLoaded || !canvasRendered) drawContent() },
             )
             canvas?.let { clip ->

@@ -135,7 +135,10 @@ class BlendNetworkPairer(
         var engine: EmbeddedServer<*, *>? = null
         for (candidate in PORT_START..(PORT_START + PORT_TRIES)) {
             val started = runCatching {
-                embeddedServer(CIO, port = candidate) {
+                // Bound to every interface, explicitly: a phone handing out a
+                // hotspot is reached on the hotspot's own address, not on
+                // loopback, and the default host is not something to rely on.
+                embeddedServer(CIO, host = PAIRING_HOST, port = candidate) {
                     install(WebSockets) {}
                     routing {
                         post("/bitchord/blend/pair") {
@@ -219,6 +222,14 @@ class BlendNetworkPairer(
             _message.value = "That is not a BitChord Blend code."
             return null
         }
+        // A device's own code is the easiest one to scan by accident — a
+        // screenshot on the same phone, a code copied back, a code this sheet
+        // itself is showing. Pairing it would save "You + You" at 100% and
+        // write over the real Blend with that peer, so it is refused instead.
+        if (payload.profile.peerId == profile.peerId || payload.profile.peerId == repository.peerId.value) {
+            _message.value = "That is this device's own code. Scan the other device's code instead."
+            return null
+        }
         _joining.value = true
         _message.value = null
         try {
@@ -290,6 +301,7 @@ class BlendNetworkPairer(
 
     private companion object {
         const val TAG = "BlendPairer"
+        const val PAIRING_HOST = "0.0.0.0"
         const val PORT_START = 47831
         const val PORT_TRIES = 8
         const val PROBE_TIMEOUT_MS = 1_500
@@ -314,4 +326,18 @@ fun localAddresses(): List<String> = runCatching {
         .map { it.hostAddress ?: "" }
         .filter { it.isNotBlank() }
         .distinct()
+        // The address a hotspot hands out (192.168.43.1 and friends) is what
+        // the other device can actually reach, so the private ranges are tried
+        // first; a carrier or VPN address stays in the code as a last resort.
+        .sortedWith(compareBy<String> { if (it.isPrivateIpv4()) 0 else 1 }.thenBy { it })
 }.getOrDefault(emptyList())
+
+/** Whether [address] is in one of the RFC 1918 / hotspot private ranges. */
+private fun String.isPrivateIpv4(): Boolean {
+    val parts = split('.').mapNotNull { it.toIntOrNull() }
+    if (parts.size != 4) return false
+    val (first, second) = parts
+    return first == 10 ||
+        (first == 172 && second in 16..31) ||
+        (first == 192 && second == 168)
+}

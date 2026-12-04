@@ -55,18 +55,31 @@ internal object DesktopBlend {
      */
     suspend fun profile(): BlendProfile {
         val summary = runCatching { DesktopListeningStats.summary() }.getOrNull()
-        val artists = summary?.artists.orEmpty().take(5).map {
+        var artists = summary?.artists.orEmpty().take(5).map {
             BlendArtist(it.title, it.browseId, it.artworkUrl)
         }
-        val songs = summary?.songs.orEmpty().take(5).map { entry ->
-            val song = entry.song
-            BlendSong(
-                videoId = song.videoId,
-                title = song.title,
-                artist = song.artist,
-                artworkUrl = song.thumbnailUrl,
-                durationText = song.durationText,
-            )
+        var songs = summary?.songs.orEmpty().take(5).map { entry ->
+            entry.song.toBlendSong()
+        }
+        // As on the phone: an empty history still has a library, and the local
+        // playlists are the listening this computer would otherwise be bland on.
+        // Without a fallback the first Blend from a fresh install matched at 0%.
+        if (artists.isEmpty() && songs.isEmpty()) {
+            val library = runCatching {
+                DesktopPersistence().playlists()
+                    .flatMap { it.songs }
+                    .filter { it.videoId.isNotBlank() }
+                    .distinctBy { it.videoId }
+            }.getOrDefault(emptyList())
+            songs = library.take(5).map { it.toBlendSong() }
+            artists = library
+                .mapNotNull { it.artist.takeIf(String::isNotBlank) }
+                .groupingBy { it.trim() }
+                .eachCount()
+                .entries
+                .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key.lowercase() })
+                .take(5)
+                .map { BlendArtist(name = it.key) }
         }
         val genreWeights = if (artists.isEmpty()) {
             emptyList()
@@ -80,6 +93,14 @@ internal object DesktopBlend {
         }
         return repository.localProfile(genreWeights, artists, songs)
     }
+
+    private fun com.music.bitchord.data.model.Song.toBlendSong() = BlendSong(
+        videoId = videoId,
+        title = title,
+        artist = artist,
+        artworkUrl = thumbnailUrl,
+        durationText = durationText,
+    )
 
     /** A profile with the currently typed name, without re-reading the history. */
     fun rename(profile: BlendProfile, name: String): BlendProfile =
