@@ -1206,7 +1206,7 @@ private fun BitChordApp(
     val player = rememberPlayerState(controller)
     // Follows every manual skip and every automated advance onto the lock screen,
     // coalesced in the painter; draws nothing while the setting is off.
-    com.music.bitchord.playback.LiveMediaCoverWallpaperEffect(player.song)
+    com.music.bitchord.playback.LiveMediaCoverWallpaperEffect(player.song, lyrics, player.position)
     val queueUndo by QueueScreenUndo.notice.collectAsStateWithLifecycle()
     // A music video's picture follows this controller's clock — see [MusicVideoEngine].
     DisposableEffect(controller) {

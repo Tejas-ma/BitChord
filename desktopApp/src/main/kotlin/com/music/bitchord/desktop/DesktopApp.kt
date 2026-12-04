@@ -2126,9 +2126,6 @@ fun BitChordDesktopApp() {
         }
     }
     val playback by playbackEngine.state.collectAsState()
-    // Follows manual skips and automated advances onto the desktop wallpaper,
-    // coalesced in the painter; draws nothing while the setting is off.
-    DesktopLiveWallpaperEffect(playback.song)
 
     // The shared player reads the playhead off this one object, and only where it
     // draws it — see PlaybackPosition — so a tick never recomposes the player.
@@ -2237,6 +2234,11 @@ fun BitChordDesktopApp() {
         )
         lyricsLoading = false
     }
+
+    // Follows manual skips, automated advances and — when live lyrics is on —
+    // the current line onto the desktop wallpaper, coalesced in the painter.
+    // Draws (and restores) nothing while the setting is off.
+    DesktopLiveWallpaperEffect(playback.song, lyrics, playerPosition)
 
     // A manual ask from the song menu's lyrics drawer, for a track whose automatic
     // lookup came up empty and whose real title or artist the listener knows
@@ -7437,12 +7439,37 @@ private fun DesktopSettingsScreen(
                         DesktopStrings["live_media_cover", "Live media cover"],
                         DesktopStrings[
                             "live_media_cover_subtitle",
-                            "When off, your wallpaper stays exactly as you set it. When on, the cover " +
-                                "breathes and the desktop wallpaper follows every track change — " +
-                                "manual or automatic.",
+                            "When off, your normal wallpaper stays exactly as you set it. When on, the " +
+                                "cover follows every track change — manual or automatic.",
                         ],
                         liveMediaCover,
                         DesktopAppearanceSettings::setLiveMediaCoverEnabled,
+                    )
+                    // Both sub-options sit directly under the parent and are inert while it is off.
+                    val animatedLiveCover by
+                        DesktopAppearanceSettings.animatedLiveCoverEnabled.collectAsState()
+                    SettingsToggle(
+                        DesktopStrings["live_media_cover_animated", "Animated live cover"],
+                        DesktopStrings[
+                            "live_media_cover_animated_subtitle",
+                            "Breathes the cover with playback. Not available while live lyrics is on.",
+                        ],
+                        animatedLiveCover,
+                        DesktopAppearanceSettings::setAnimatedLiveCoverEnabled,
+                        enabled = liveMediaCover,
+                    )
+                    val liveCoverLyrics by
+                        DesktopAppearanceSettings.liveCoverLyricsEnabled.collectAsState()
+                    SettingsToggle(
+                        DesktopStrings["live_media_cover_lyrics", "Live lyrics"],
+                        DesktopStrings[
+                            "live_media_cover_lyrics_subtitle",
+                            "Shows the current synced lyric line under the cover. Not available " +
+                                "while the animated cover is on.",
+                        ],
+                        liveCoverLyrics,
+                        DesktopAppearanceSettings::setLiveCoverLyricsEnabled,
+                        enabled = liveMediaCover,
                     )
                     SettingsToggle(
                         DesktopStrings["legacy_mesh_gradient", "Legacy mesh gradient"],
@@ -9268,12 +9295,27 @@ internal fun DesktopBareSlider(
 }
 
 @Composable
-private fun SettingsToggle(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun SettingsToggle(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) = SettingsToggle(title, subtitle, checked, onCheckedChange, enabled = true)
+
+@Composable
+private fun SettingsToggle(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean,
+) {
     if (!settingsRowVisible(title, subtitle)) return
     Row(
         Modifier
             .fillMaxWidth()
-            .desktopRowClickable { onCheckedChange(!checked) }
+            .alpha(if (enabled) 1f else 0.45f)
+            .then(if (enabled) Modifier.desktopRowClickable { onCheckedChange(!checked) } else Modifier)
             .padding(vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -9282,7 +9324,12 @@ private fun SettingsToggle(title: String, subtitle: String, checked: Boolean, on
             Text(subtitle, color = DesktopSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 3)
         }
         Spacer(Modifier.width(18.dp))
-        Switch(checked = checked, onCheckedChange = onCheckedChange, colors = desktopSwitchColors())
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            colors = desktopSwitchColors(),
+        )
     }
 }
 

@@ -19,6 +19,16 @@ internal object DesktopAppearanceSettings {
     private val _hideVolumeBar = flag(KEY_HIDE_VOLUME_BAR, false)
     private val _ambientBackdrop = flag(KEY_AMBIENT_BACKDROP, false)
     private val _liveMediaCoverEnabled = flag(KEY_LIVE_MEDIA_COVER, false)
+    private val _animatedLiveCoverEnabled = flag(KEY_ANIMATED_LIVE_COVER, false)
+    private val _liveCoverLyricsEnabled = flag(KEY_LIVE_COVER_LYRICS, false)
+
+    init {
+        // The two sub-options cannot both be on; a stored pair settles on the
+        // animated cover rather than drawing both.
+        if (_animatedLiveCoverEnabled.value && _liveCoverLyricsEnabled.value) {
+            write(KEY_LIVE_COVER_LYRICS, false, _liveCoverLyricsEnabled)
+        }
+    }
 
     /** Freezes the main player's gradient instead of drifting. */
     val reduceAnimation: StateFlow<Boolean> = _reduceAnimation
@@ -35,6 +45,12 @@ internal object DesktopAppearanceSettings {
     /** Breathes the sleeve and follows track changes with the desktop wallpaper. */
     val liveMediaCoverEnabled: StateFlow<Boolean> = _liveMediaCoverEnabled
 
+    /** Breathes the sleeve; meaningful only while [liveMediaCoverEnabled] is on. */
+    val animatedLiveCoverEnabled: StateFlow<Boolean> = _animatedLiveCoverEnabled
+
+    /** Draws the current lyric line on the live wallpaper; mutually exclusive with the animated cover. */
+    val liveCoverLyricsEnabled: StateFlow<Boolean> = _liveCoverLyricsEnabled
+
     fun setReduceAnimation(value: Boolean) = write(KEY_REDUCE_ANIMATION, value, _reduceAnimation)
 
     fun setReduceDynamicBlur(value: Boolean) = write(KEY_REDUCE_DYNAMIC_BLUR, value, _reduceDynamicBlur)
@@ -46,6 +62,16 @@ internal object DesktopAppearanceSettings {
     fun setLiveMediaCoverEnabled(value: Boolean) =
         write(KEY_LIVE_MEDIA_COVER, value, _liveMediaCoverEnabled)
 
+    fun setAnimatedLiveCoverEnabled(value: Boolean) {
+        write(KEY_ANIMATED_LIVE_COVER, value, _animatedLiveCoverEnabled)
+        if (value) write(KEY_LIVE_COVER_LYRICS, false, _liveCoverLyricsEnabled)
+    }
+
+    fun setLiveCoverLyricsEnabled(value: Boolean) {
+        write(KEY_LIVE_COVER_LYRICS, value, _liveCoverLyricsEnabled)
+        if (value) write(KEY_ANIMATED_LIVE_COVER, false, _animatedLiveCoverEnabled)
+    }
+
     private fun write(key: String, value: Boolean, into: MutableStateFlow<Boolean>) {
         DesktopPersistence().saveBoolean(key, value)
         into.value = value
@@ -56,4 +82,6 @@ internal object DesktopAppearanceSettings {
     internal const val KEY_HIDE_VOLUME_BAR = "hide_volume_bar"
     internal const val KEY_AMBIENT_BACKDROP = "ambient_backdrop"
     internal const val KEY_LIVE_MEDIA_COVER = "live_media_cover_enabled"
+    internal const val KEY_ANIMATED_LIVE_COVER = "animated_live_cover_enabled"
+    internal const val KEY_LIVE_COVER_LYRICS = "live_cover_lyrics_enabled"
 }

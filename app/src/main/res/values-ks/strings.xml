@@ -1483,4 +1483,8 @@
     <string name="backup_account_encryption_subtitle">Backups are sealed in the hidden app folder of the connected account. Restoring on another device needs the same Google account.</string>
     <string name="live_media_cover">Live media cover</string>
     <string name="live_media_cover_subtitle">When off, your wallpaper stays exactly as you set it. When on, the cover breathes and the lock-screen wallpaper follows every track change — manual or automatic.</string>
+    <string name="live_media_cover_animated">Animated live cover</string>
+    <string name="live_media_cover_animated_subtitle">Breathes the cover with playback on the player and wallpaper. Not available while live lyrics is on.</string>
+    <string name="live_media_cover_lyrics">Live lyrics</string>
+    <string name="live_media_cover_lyrics_subtitle">Shows the current synced lyric line under the cover. Not available while the animated cover is on.</string>
 </resources>

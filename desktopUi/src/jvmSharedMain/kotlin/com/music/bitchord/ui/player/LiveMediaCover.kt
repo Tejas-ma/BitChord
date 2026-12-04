@@ -35,8 +35,9 @@ import com.music.bitchord.ui.theme.rememberArtworkPalette
 @Composable
 internal fun Modifier.liveCoverMotion(key: Any?, playing: Boolean): Modifier {
     val live by PlayerSettings.liveMediaCoverEnabled.collectAsStateWithLifecycle()
+    val animated by PlayerSettings.animatedLiveCoverEnabled.collectAsStateWithLifecycle()
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    if (!live || reduceAnimation) return this
+    if (!live || !animated || reduceAnimation) return this
 
     val breath by rememberInfiniteTransition(label = "liveCoverBreath").animateFloat(
         initialValue = 0f,
@@ -90,7 +91,8 @@ internal fun LiveCoverAmbientGlow(
     modifier: Modifier = Modifier,
 ) {
     val live by PlayerSettings.liveMediaCoverEnabled.collectAsStateWithLifecycle()
-    if (!live || imageUrl == null) return
+    val animated by PlayerSettings.animatedLiveCoverEnabled.collectAsStateWithLifecycle()
+    if (!live || !animated || imageUrl == null) return
     val palette = rememberArtworkPalette(imageUrl)
     val breath by rememberInfiniteTransition(label = "liveCoverGlow").animateFloat(
         initialValue = 0.72f,

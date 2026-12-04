@@ -8,10 +8,13 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
@@ -19,6 +22,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import kotlinx.coroutines.CoroutineScope
@@ -26,7 +30,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import kotlin.math.min
 
 /**
@@ -34,9 +42,13 @@ import kotlin.math.min
  *
  * Only ever [WallpaperManager.FLAG_LOCK]: the home screen is the listener's own
  * and this feature has no business changing it. Everything is keyed on the
- * artwork and coalesced through a short delay, so a run of rapid skips makes one
- * call at the end rather than one per track, and a track that lands on the same
- * cover as the last one is a no-op.
+ * artwork (and, with live lyrics on, the current line), so a run of rapid skips
+ * makes one call at the end rather than one per track, and a line that has not
+ * changed is a no-op.
+ *
+ * Before the first cover is written, the lock wallpaper it replaces is saved to
+ * app storage; switching the feature off puts it back, and only
+ * [WallpaperManager.FLAG_LOCK] is touched either way.
  *
  * Every failure is swallowed. A vendor that forbids lock-screen wallpapers, a
  * cover that cannot be fetched, or a workspace that has the wallpaper locked
@@ -48,8 +60,15 @@ object LiveMediaCoverWallpaper {
     /** Long enough to absorb a burst of skips, short enough to feel like the track's own. */
     private const val DEBOUNCE_MS = 850L
 
+    /** A lyric line is due now, so it should not wait behind the skip debounce. */
+    private const val LINE_DEBOUNCE_MS = 90L
+
     /** Cards sit comfortably inside this; a 4K target would only cost memory. */
     private const val MAX_EDGE_PX = 1_600
+
+    private const val BACKUP_DIR = "live-media-cover"
+    private const val BACKUP_FILE = "original-lock-wallpaper"
+    private const val BACKUP_MARKER = "original-lock-wallpaper.state"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var pending: Job? = null
@@ -58,14 +77,27 @@ object LiveMediaCoverWallpaper {
     @Volatile
     private var appliedKey: String? = null
 
-    /** A new track arrived: wait for the skips to stop, then paint this one. */
-    fun request(context: Context, song: Song) {
-        val key = song.thumbnailUrl ?: song.localUri ?: song.videoId
+    /** The downloaded sleeve, kept so a lyric change never fetches or decodes it again. */
+    private var cachedArtwork: String? = null
+    private var cachedSource: Bitmap? = null
+
+    /** Set once the original lock wallpaper has been saved (or found absent). */
+    @Volatile
+    private var backupChecked = false
+
+    /**
+     * A new track, or a new lyric line, arrived. [line] is the text live lyrics
+     * wants under the cover; null omits the line. [urgent] skips the track
+     * debounce so a lyric lands on its timestamp rather than a beat late.
+     */
+    fun request(context: Context, song: Song, line: String?, urgent: Boolean = false) {
+        val artwork = song.thumbnailUrl ?: song.localUri ?: return
+        val key = "$artwork|$line"
         if (key == appliedKey) return
         pending?.cancel()
         pending = scope.launch {
-            delay(DEBOUNCE_MS)
-            apply(context.applicationContext, song.thumbnailUrl ?: song.localUri, key)
+            delay(if (urgent) LINE_DEBOUNCE_MS else DEBOUNCE_MS)
+            apply(context.applicationContext, artwork, key, line)
         }
     }
 
@@ -76,11 +108,24 @@ object LiveMediaCoverWallpaper {
         appliedKey = null
     }
 
-    private suspend fun apply(context: Context, artwork: String?, key: String) {
-        if (artwork.isNullOrBlank()) return
+    /**
+     * Puts the wallpaper back the way it was before BitChord touched it. Called
+     * when "Live media cover" is turned off; does nothing if it never painted.
+     */
+    fun restore(context: Context) {
+        pending?.cancel()
+        pending = null
+        appliedKey = null
+        scope.launch { restoreBackup(context.applicationContext) }
+    }
+
+    private suspend fun apply(context: Context, artwork: String, key: String, line: String?) {
         val manager = runCatching { WallpaperManager.getInstance(context) }.getOrNull() ?: return
         if (!wallpaperAllowed(manager)) return
-        val bitmap = renderLockScreen(context, artwork, manager) ?: return
+        ensureBackup(context, manager)
+        val source = loadArtwork(context, artwork) ?: return
+        val target = lockScreenSize(context) ?: return
+        val bitmap = composeLockScreen(source, target.first, target.second, line) ?: return
         try {
             manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
             appliedKey = key
@@ -101,12 +146,9 @@ object LiveMediaCoverWallpaper {
         return runCatching { manager.isWallpaperSupported }.getOrDefault(true)
     }
 
-    private suspend fun renderLockScreen(
-        context: Context,
-        artwork: String,
-        manager: WallpaperManager,
-    ): Bitmap? {
-        val target = lockScreenSize(context, manager) ?: return null
+    private suspend fun loadArtwork(context: Context, artwork: String): Bitmap? {
+        cachedSource?.let { if (cachedArtwork == artwork) return it }
+        val target = lockScreenSize(context) ?: return null
         val request = ImageRequest.Builder(context)
             .data(artwork)
             .size(maxOf(target.first, target.second))
@@ -120,7 +162,11 @@ object LiveMediaCoverWallpaper {
             ?.image
             ?.toBitmap()
             ?: return null
-        return composeLockScreen(source, target.first, target.second)
+        val previous = cachedSource
+        cachedSource = source
+        cachedArtwork = artwork
+        if (previous != null && previous !== source && !previous.isRecycled) previous.recycle()
+        return source
     }
 
     /**
@@ -128,7 +174,7 @@ object LiveMediaCoverWallpaper {
      * a phone lock screen can actually use. The manager's "desired" size is the
      * crop the wallpaper picker wants, not necessarily the panel's aspect.
      */
-    private fun lockScreenSize(context: Context, manager: WallpaperManager): Pair<Int, Int>? {
+    private fun lockScreenSize(context: Context): Pair<Int, Int>? {
         val metrics = context.resources.displayMetrics
         if (metrics.widthPixels <= 0 || metrics.heightPixels <= 0) return null
         val ratio = metrics.heightPixels.toFloat() / metrics.widthPixels
@@ -139,11 +185,17 @@ object LiveMediaCoverWallpaper {
 
     /**
      * A square cover on a tall panel: a blurred copy of it fills the edges, and
-     * the picture itself sits centred inside a softly rounded frame. Stretching
-     * the square to the panel was the alternative, and it made every face on
-     * every sleeve look wrong.
+     * the picture itself sits centred inside a softly rounded frame. When live
+     * lyrics is on, one line of the same weight and colour as the full-screen
+     * player sits directly below the card. Stretching the square to the panel
+     * was the alternative, and it made every face on every sleeve look wrong.
      */
-    private fun composeLockScreen(source: Bitmap, width: Int, height: Int): Bitmap? = runCatching {
+    private fun composeLockScreen(
+        source: Bitmap,
+        width: Int,
+        height: Int,
+        line: String?,
+    ): Bitmap? = runCatching {
         val target = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(target)
 
@@ -163,7 +215,12 @@ object LiveMediaCoverWallpaper {
 
         val side = (min(width, height) * 0.78f).toInt()
         val left = (width - side) / 2f
-        val top = (height - side) / 2f
+        // With a lyric below it the card rides a little higher, so the pair
+        // reads as one centred block instead of the line falling off the panel.
+        val lineSize = side * LYRIC_SIZE_RATIO
+        val lineGap = side * 0.075f
+        val blockShift = if (line != null) (lineSize + lineGap) / 2f else 0f
+        val top = (height - side) / 2f - blockShift
         val card = RectF(left, top, left + side, top + side)
         val radius = side * 0.055f
 
@@ -184,24 +241,169 @@ object LiveMediaCoverWallpaper {
                 color = 0x33FFFFFF
             },
         )
+
+        if (!line.isNullOrBlank()) {
+            drawLyricLine(canvas, line, width.toFloat() / 2f, card.bottom + lineGap + lineSize, lineSize)
+        }
         target
     }.getOrNull()
+
+    /**
+     * The same presentation as the player's one-line lyric strip: a medium
+     * weight, white, a single line, ellipsised rather than wrapped, with a soft
+     * shadow so it survives a pale sleeve.
+     */
+    private fun drawLyricLine(canvas: Canvas, text: String, centerX: Float, baseline: Float, size: Float) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xF2FFFFFF.toInt()
+            textSize = size.coerceAtLeast(14f)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.LEFT
+            setShadowLayer(size * 0.14f, 0f, size * 0.05f, 0x99000000.toInt())
+        }
+        val maxWidth = canvas.width * 0.86f
+        val fitted = fitLine(paint, text, maxWidth)
+        val textWidth = paint.measureText(fitted)
+        canvas.drawText(fitted, centerX - textWidth / 2f, baseline, paint)
+    }
+
+    /** Truncates with an ellipsis at the edge, as the player's strip does. */
+    private fun fitLine(paint: Paint, text: String, maxWidth: Float): String {
+        if (paint.measureText(text) <= maxWidth) return text
+        val ellipsis = "\u2026"
+        val available = maxWidth - paint.measureText(ellipsis)
+        if (available <= 0f) return ellipsis
+        val count = paint.breakText(text, true, available, null).coerceAtLeast(1)
+        return text.substring(0, count).trimEnd() + ellipsis
+    }
+
+    // ---- Original wallpaper backup -------------------------------------------------
+
+    /**
+     * Saves the lock wallpaper BitChord is about to replace. A lock screen that
+     * follows the home wallpaper (no separate file) is recorded as such, so the
+     * restore clears `FLAG_LOCK` and lets it follow home again rather than
+     * pinning a stale copy of the system wallpaper.
+     */
+    private fun ensureBackup(context: Context, manager: WallpaperManager) {
+        if (backupChecked) return
+        val marker = backupMarker(context)
+        if (marker.exists()) {
+            backupChecked = true
+            return
+        }
+        runCatching {
+            marker.parentFile?.mkdirs()
+            val descriptor = runCatching { manager.getWallpaperFile(WallpaperManager.FLAG_LOCK) }
+                .getOrNull()
+            if (descriptor != null) {
+                ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { source ->
+                    FileOutputStream(backupFile(context)).use { sink -> source.copyTo(sink) }
+                }
+                marker.writeText("lock")
+            } else {
+                marker.writeText("none")
+            }
+        }
+        backupChecked = true
+    }
+
+    private fun restoreBackup(context: Context) {
+        val marker = backupMarker(context)
+        if (!marker.exists()) return
+        val manager = runCatching { WallpaperManager.getInstance(context) }.getOrNull() ?: return
+        val restored = runCatching {
+            when (marker.readText().trim()) {
+                "lock" -> {
+                    val file = backupFile(context)
+                    if (!file.exists()) return@runCatching false
+                    FileInputStream(file).use { stream ->
+                        manager.setStream(stream, null, true, WallpaperManager.FLAG_LOCK)
+                    }
+                    true
+                }
+                else -> {
+                    // No separate lock wallpaper existed: let the lock screen
+                    // follow the home wallpaper again.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        manager.clear(WallpaperManager.FLAG_LOCK)
+                    }
+                    true
+                }
+            }
+        }.getOrDefault(false)
+        if (restored) {
+            marker.delete()
+            backupFile(context).delete()
+            backupChecked = false
+        }
+    }
+
+    private fun backupMarker(context: Context): File =
+        File(File(context.filesDir, BACKUP_DIR), BACKUP_MARKER)
+
+    private fun backupFile(context: Context): File =
+        File(File(context.filesDir, BACKUP_DIR), BACKUP_FILE)
+
+    private const val LYRIC_SIZE_RATIO = 0.045f
 }
 
 /**
- * Watches whatever is playing and hands cover changes to the lock-screen
- * painter. Keyed on the artwork, so a re-render of the same track is ignored,
- * and cancels cleanly when the switch is turned off.
+ * Watches whatever is playing and hands cover (and lyric) changes to the
+ * lock-screen painter. Keyed on the artwork, so a re-render of the same track is
+ * ignored, and cancels cleanly when the switch — or live lyrics — is turned off.
  */
 @Composable
-fun LiveMediaCoverWallpaperEffect(song: Song?) {
+fun LiveMediaCoverWallpaperEffect(
+    song: Song?,
+    lyrics: List<LyricLine>? = null,
+    position: PlaybackPosition? = null,
+) {
     val context = LocalContext.current
     val enabled by AppSettings.liveMediaCoverEnabled.collectAsStateWithLifecycle()
-    LaunchedEffect(enabled, song?.thumbnailUrl, song?.localUri, song?.videoId) {
+    val showLyrics by AppSettings.liveCoverLyricsEnabled.collectAsStateWithLifecycle()
+    LaunchedEffect(
+        enabled,
+        showLyrics,
+        song?.videoId,
+        song?.thumbnailUrl,
+        song?.localUri,
+        lyrics,
+    ) {
         if (!enabled) {
-            LiveMediaCoverWallpaper.reset()
+            LiveMediaCoverWallpaper.restore(context)
             return@LaunchedEffect
         }
-        song?.let { LiveMediaCoverWallpaper.request(context, it) }
+        val current = song ?: return@LaunchedEffect
+        if (!showLyrics) {
+            LiveMediaCoverWallpaper.request(context, current, line = null)
+            return@LaunchedEffect
+        }
+        // One emission per lyric line, not per position tick: the wallpaper is
+        // repainted only when the words under the cover actually change.
+        snapshotFlow { displayedLiveLine(current, lyrics, position?.positionMs ?: 0L) }
+            .distinctUntilChanged()
+            .collect { line -> LiveMediaCoverWallpaper.request(context, current, line, urgent = true) }
     }
+}
+
+/**
+ * The line live lyrics puts under the cover. A track with no synced lyrics
+ * falls back to its own credits rather than an error; a gap inside a track with
+ * lyrics simply omits the line.
+ */
+internal fun displayedLiveLine(
+    song: Song,
+    lyrics: List<LyricLine>?,
+    positionMs: Long,
+): String? {
+    val usable = lyrics.orEmpty()
+        .filter { it.timeMs >= 0L && it.text.isNotBlank() }
+    if (usable.isEmpty()) {
+        return song.artist.takeIf { it.isNotBlank() }
+            ?.let { "${song.title} \u2014 $it" }
+            ?: song.title.takeIf { it.isNotBlank() }
+    }
+    val current = usable.lastOrNull { it.timeMs <= positionMs && !it.isGap }
+    return current?.text?.takeIf { it.isNotBlank() }
 }

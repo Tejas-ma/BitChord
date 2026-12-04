@@ -511,6 +511,20 @@ object AppSettings {
     val liveMediaCoverEnabled = MutableStateFlow(false)
 
     /**
+     * Breathes the sleeve on the player and in the live wallpaper. Only meaningful
+     * while [liveMediaCoverEnabled] is on, and mutually exclusive with
+     * [liveCoverLyricsEnabled].
+     */
+    val animatedLiveCoverEnabled = MutableStateFlow(false)
+
+    /**
+     * Draws the current synced lyric line under the live cover. Only meaningful
+     * while [liveMediaCoverEnabled] is on, and mutually exclusive with
+     * [animatedLiveCoverEnabled].
+     */
+    val liveCoverLyricsEnabled = MutableStateFlow(false)
+
+    /**
      * Whether the welcome pages (party name, then YouTube sign-in) have been
      * through. Absent rather than true for anyone updating from a build that
      * had no onboarding, so they get it once too — they have no party name yet.
@@ -1188,6 +1202,14 @@ object AppSettings {
         showListenTogetherButton.value = prefs.getBoolean(KEY_LISTEN_TOGETHER_BUTTON, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
         liveMediaCoverEnabled.value = prefs.getBoolean(KEY_LIVE_MEDIA_COVER, false)
+        animatedLiveCoverEnabled.value = prefs.getBoolean(KEY_ANIMATED_LIVE_COVER, false)
+        liveCoverLyricsEnabled.value = prefs.getBoolean(KEY_LIVE_COVER_LYRICS, false)
+        // The two sub-options are mutually exclusive. A build that somehow stored
+        // both settles on the animated cover rather than showing both at once.
+        if (animatedLiveCoverEnabled.value && liveCoverLyricsEnabled.value) {
+            liveCoverLyricsEnabled.value = false
+            prefs.edit().putBoolean(KEY_LIVE_COVER_LYRICS, false).apply()
+        }
         onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, false)
         highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
         performanceRefreshRate.value = normalizePerformanceRefreshRate(
@@ -1664,6 +1686,31 @@ object AppSettings {
     fun setLiveMediaCoverEnabled(value: Boolean) {
         liveMediaCoverEnabled.value = value
         prefs.edit().putBoolean(KEY_LIVE_MEDIA_COVER, value).apply()
+    }
+
+    /**
+     * Turning the animated cover on turns live lyrics off: the two share the
+     * same cover/wallpaper and cannot both be drawn.
+     */
+    fun setAnimatedLiveCoverEnabled(value: Boolean) {
+        animatedLiveCoverEnabled.value = value
+        val editor = prefs.edit().putBoolean(KEY_ANIMATED_LIVE_COVER, value)
+        if (value) {
+            liveCoverLyricsEnabled.value = false
+            editor.putBoolean(KEY_LIVE_COVER_LYRICS, false)
+        }
+        editor.apply()
+    }
+
+    /** Turning live lyrics on turns the animated cover off, for the same reason. */
+    fun setLiveCoverLyricsEnabled(value: Boolean) {
+        liveCoverLyricsEnabled.value = value
+        val editor = prefs.edit().putBoolean(KEY_LIVE_COVER_LYRICS, value)
+        if (value) {
+            animatedLiveCoverEnabled.value = false
+            editor.putBoolean(KEY_ANIMATED_LIVE_COVER, false)
+        }
+        editor.apply()
     }
 
     fun setOnboardingComplete() {
@@ -2616,6 +2663,8 @@ object AppSettings {
     private const val KEY_CACHE_LIMIT = "audio_cache_limit_bytes"
     private const val KEY_REDUCE_ANIMATION = "reduce_animation"
     private const val KEY_LIVE_MEDIA_COVER = "live_media_cover_enabled"
+    private const val KEY_ANIMATED_LIVE_COVER = "animated_live_cover_enabled"
+    private const val KEY_LIVE_COVER_LYRICS = "live_cover_lyrics_enabled"
     private const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
     private const val KEY_HIGH_PERFORMANCE_MODE = "high_performance_mode"
     private const val KEY_PERFORMANCE_REFRESH_RATE = "performance_refresh_rate"

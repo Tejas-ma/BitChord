@@ -269,6 +269,8 @@ fun SettingsScreen(
     val listenTogetherButton by AppSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val liveMediaCover by AppSettings.liveMediaCoverEnabled.collectAsStateWithLifecycle()
+    val animatedLiveCover by AppSettings.animatedLiveCoverEnabled.collectAsStateWithLifecycle()
+    val liveCoverLyrics by AppSettings.liveCoverLyricsEnabled.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val disableBlendEffects by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
@@ -1310,6 +1312,42 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setLiveMediaCoverEnabled(!liveMediaCover) },
+                )
+            }
+            // Both sub-options sit directly under the parent and are inert while
+            // it is off: the wallpaper they draw on is the listener's own.
+            val animatedLiveCoverTitle = stringResource(R.string.live_media_cover_animated)
+            row(animatedLiveCoverTitle, "wallpaper", "lock screen", "cover", "motion", "animation", "live") {
+                SettingsRow(
+                    icon = SfIcons.Animation,
+                    title = animatedLiveCoverTitle,
+                    subtitle = stringResource(R.string.live_media_cover_animated_subtitle),
+                    enabled = liveMediaCover,
+                    trailing = {
+                        IosSwitch(
+                            checked = animatedLiveCover,
+                            onCheckedChange = AppSettings::setAnimatedLiveCoverEnabled,
+                            enabled = liveMediaCover,
+                        )
+                    },
+                    onClick = { AppSettings.setAnimatedLiveCoverEnabled(!animatedLiveCover) },
+                )
+            }
+            val liveCoverLyricsTitle = stringResource(R.string.live_media_cover_lyrics)
+            row(liveCoverLyricsTitle, "wallpaper", "lock screen", "lyrics", "line", "live") {
+                SettingsRow(
+                    icon = SfIcons.MusicNote,
+                    title = liveCoverLyricsTitle,
+                    subtitle = stringResource(R.string.live_media_cover_lyrics_subtitle),
+                    enabled = liveMediaCover,
+                    trailing = {
+                        IosSwitch(
+                            checked = liveCoverLyrics,
+                            onCheckedChange = AppSettings::setLiveCoverLyricsEnabled,
+                            enabled = liveMediaCover,
+                        )
+                    },
+                    onClick = { AppSettings.setLiveCoverLyricsEnabled(!liveCoverLyrics) },
                 )
             }
             val showTotalDurationTitle = stringResource(R.string.show_total_duration)

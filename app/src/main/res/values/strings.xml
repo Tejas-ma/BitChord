@@ -528,7 +528,11 @@
     <string name="full_screen_detail_cover">Full-screen album/playlist cover</string>
     <string name="full_screen_detail_cover_subtitle">Runs album and playlist covers to the edges of the page instead of a framed sleeve</string>
     <string name="live_media_cover">Live media cover</string>
-    <string name="live_media_cover_subtitle">When off, your wallpaper stays exactly as you set it. When on, the cover breathes and the lock-screen wallpaper follows every track change — manual or automatic.</string>
+    <string name="live_media_cover_subtitle">When off, your normal wallpaper stays exactly as you set it. When on, the cover follows every track change — manual or automatic. On Android this only touches the lock screen.</string>
+    <string name="live_media_cover_animated">Animated live cover</string>
+    <string name="live_media_cover_animated_subtitle">Breathes the cover with playback on the player and wallpaper. Not available while live lyrics is on.</string>
+    <string name="live_media_cover_lyrics">Live lyrics</string>
+    <string name="live_media_cover_lyrics_subtitle">Shows the current synced lyric line under the cover. Not available while the animated cover is on.</string>
     <string name="show_total_duration">Show total duration</string>
     <string name="show_total_duration_subtitle">Shows the song\'s full length instead of the time remaining</string>
     <string name="animated_cover_art_subtitle">Plays the looping video some releases ship instead of a still sleeve</string>

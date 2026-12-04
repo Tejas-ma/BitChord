@@ -4,8 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
+import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.playback.PlaybackPosition
 import com.sun.jna.Library
+import com.sun.jna.Memory
 import com.sun.jna.Native
 import com.sun.jna.WString
 import kotlinx.coroutines.CoroutineScope
@@ -13,9 +17,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.awt.Color
-import java.awt.Graphics2D
+import java.awt.Font
 import java.awt.GraphicsEnvironment
 import java.awt.RenderingHints
 import java.awt.geom.RoundRectangle2D
@@ -32,19 +37,27 @@ import kotlin.math.min
  * Follows the playing track with the desktop wallpaper while "Live media cover"
  * is on.
  *
- * The cover is composed into a screen-shaped picture once per artwork and
- * written to the app's cache, then handed to whichever system owns the desktop:
- * `SystemParametersInfoW` on Windows, `System Events` on macOS and `gsettings`
- * (with `feh` as a fallback) on Linux. Every step runs off the UI thread, every
- * failure is swallowed, and nothing here is reachable unless the listener turned
- * the setting on — an app that cannot set the wallpaper on a given desktop must
- * still play music.
+ * The cover is composed into a screen-shaped picture once per artwork (and per
+ * lyric line, when live lyrics is on) and written to the app's cache, then handed
+ * to whichever system owns the desktop: `SystemParametersInfoW` on Windows,
+ * `System Events` on macOS and `gsettings` (with `feh` as a fallback) on Linux.
+ * Every step runs off the UI thread, every failure is swallowed, and nothing here
+ * is reachable unless the listener turned the setting on — an app that cannot set
+ * the wallpaper on a given desktop must still play music.
+ *
+ * The wallpaper that was there before the first cover was painted is written
+ * down once and put back when the feature is switched off; a desktop that
+ * refuses to report or restore it simply keeps whatever it has.
  */
 internal object DesktopLiveWallpaper {
 
     private const val DEBOUNCE_MS = 850L
+    private const val LINE_DEBOUNCE_MS = 90L
     private const val MAX_EDGE_PX = 2_560
     private const val FILE_NAME = "live-media-cover.jpg"
+
+    private const val KEY_ORIGINAL = "live_cover_original_wallpaper"
+    private const val KEY_ORIGINAL_SAVED = "live_cover_original_wallpaper_saved"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var pending: Job? = null
@@ -52,13 +65,17 @@ internal object DesktopLiveWallpaper {
     @Volatile
     private var appliedKey: String? = null
 
-    fun request(song: Song) {
-        val key = song.thumbnailUrl ?: song.localUri ?: song.videoId
+    private var cachedArtwork: String? = null
+    private var cachedImage: BufferedImage? = null
+
+    fun request(song: Song, line: String?, urgent: Boolean = false) {
+        val artwork = song.thumbnailUrl ?: song.localUri ?: return
+        val key = "$artwork|$line"
         if (key == appliedKey) return
         pending?.cancel()
         pending = scope.launch {
-            delay(DEBOUNCE_MS)
-            apply(song.thumbnailUrl ?: song.localUri, key)
+            delay(if (urgent) LINE_DEBOUNCE_MS else DEBOUNCE_MS)
+            apply(artwork, key, line)
         }
     }
 
@@ -68,32 +85,48 @@ internal object DesktopLiveWallpaper {
         appliedKey = null
     }
 
-    private fun apply(artwork: String?, key: String) {
-        if (artwork.isNullOrBlank()) return
+    /** Puts the original wallpaper back; does nothing if this feature never painted. */
+    fun restore() {
+        pending?.cancel()
+        pending = null
+        appliedKey = null
+        scope.launch { restoreOriginal() }
+    }
+
+    private fun apply(artwork: String, key: String, line: String?) {
+        ensureOriginalSaved()
         val image = load(artwork) ?: return
-        val file = save(compose(image)) ?: return
+        val file = save(compose(image, line)) ?: return
         if (!setSystemWallpaper(file)) return
         appliedKey = key
     }
 
-    private fun load(artwork: String): BufferedImage? = runCatching {
-        val stream = when {
-            artwork.startsWith("http://", ignoreCase = true) ||
-                artwork.startsWith("https://", ignoreCase = true) -> URI.create(artwork).toURL().openStream()
+    private fun load(artwork: String): BufferedImage? {
+        cachedImage?.let { if (cachedArtwork == artwork) return it }
+        val image = runCatching {
+            val stream = when {
+                artwork.startsWith("http://", ignoreCase = true) ||
+                    artwork.startsWith("https://", ignoreCase = true) -> URI.create(artwork).toURL().openStream()
 
-            artwork.startsWith("file:", ignoreCase = true) -> Files.newInputStream(Path.of(URI.create(artwork)))
+                artwork.startsWith("file:", ignoreCase = true) -> Files.newInputStream(Path.of(URI.create(artwork)))
 
-            else -> Files.newInputStream(Path.of(artwork))
-        }
-        stream.use { ImageIO.read(it) }
-    }.getOrNull()
+                else -> Files.newInputStream(Path.of(artwork))
+            }
+            stream.use { ImageIO.read(it) }
+        }.getOrNull() ?: return null
+        cachedImage = image
+        cachedArtwork = artwork
+        return image
+    }
 
     /**
      * A square sleeve on a widescreen panel: its blurred self fills the frame
-     * and the picture sits centred, rounded, at a comfortable size. Stretching
-     * the square to the screen is the alternative, and it ruins the artwork.
+     * and the picture sits centred, rounded, at a comfortable size. With live
+     * lyrics on, the current line sits directly below it in the player's own
+     * one-line presentation. Stretching the square to the screen is the
+     * alternative, and it ruins the artwork.
      */
-    private fun compose(source: BufferedImage): BufferedImage {
+    private fun compose(source: BufferedImage, line: String?): BufferedImage {
         val screen = runCatching {
             if (GraphicsEnvironment.isHeadless()) null else java.awt.Toolkit.getDefaultToolkit().screenSize
         }.getOrNull()
@@ -110,6 +143,7 @@ internal object DesktopLiveWallpaper {
         try {
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
 
             // Downscale then upscale is a soft, cheap blur for a backdrop.
             val tiny = BufferedImage(32, 32, BufferedImage.TYPE_INT_RGB)
@@ -123,7 +157,10 @@ internal object DesktopLiveWallpaper {
 
             val side = (min(width, height) * 0.78f).toInt()
             val left = (width - side) / 2
-            val top = (height - side) / 2
+            val fontSize = (side * 0.045f).toInt().coerceAtLeast(14)
+            val lineGap = (side * 0.075f).toInt()
+            val blockShift = if (!line.isNullOrBlank()) (fontSize + lineGap) / 2 else 0
+            val top = (height - side) / 2 - blockShift
             val radius = (side * 0.055f).toInt().coerceAtLeast(4)
             val shape = RoundRectangle2D.Float(
                 left.toFloat(), top.toFloat(), side.toFloat(), side.toFloat(),
@@ -136,10 +173,45 @@ internal object DesktopLiveWallpaper {
 
             g.color = Color(255, 255, 255, 51)
             g.draw(shape)
+
+            if (!line.isNullOrBlank()) {
+                drawLyricLine(g, line, width, width / 2, top + side + lineGap + fontSize, fontSize)
+            }
         } finally {
             g.dispose()
         }
         return target
+    }
+
+    /** The player's one-line strip: bold, white, ellipsised, with a soft shadow. */
+    private fun drawLyricLine(
+        g: java.awt.Graphics2D,
+        text: String,
+        panelWidth: Int,
+        centerX: Int,
+        baseline: Int,
+        size: Int,
+    ) {
+        g.font = Font(Font.SANS_SERIF, Font.BOLD, size)
+        val metrics = g.fontMetrics
+        val maxWidth = (panelWidth * 0.86f).toInt()
+        val fitted = fitLine(g, metrics, text, maxWidth)
+        val textWidth = metrics.stringWidth(fitted)
+        // A shadow keeps the line legible over a pale sleeve.
+        g.color = Color(0, 0, 0, 150)
+        g.drawString(fitted, centerX - textWidth / 2 + 1, baseline + 2)
+        g.color = Color(255, 255, 255, 242)
+        g.drawString(fitted, centerX - textWidth / 2, baseline)
+    }
+
+    private fun fitLine(g: java.awt.Graphics2D, metrics: java.awt.FontMetrics, text: String, maxWidth: Int): String {
+        if (metrics.stringWidth(text) <= maxWidth) return text
+        val ellipsis = "\u2026"
+        val available = maxWidth - metrics.stringWidth(ellipsis)
+        if (available <= 0) return ellipsis
+        var count = text.length
+        while (count > 1 && metrics.stringWidth(text.substring(0, count)) > available) count--
+        return text.substring(0, count).trimEnd() + ellipsis
     }
 
     private fun save(image: BufferedImage): File? = runCatching {
@@ -150,14 +222,80 @@ internal object DesktopLiveWallpaper {
     }.getOrNull()
 
     private fun setSystemWallpaper(file: File): Boolean = runCatching {
-        val path = file.absolutePath
-        when {
-            DesktopPlatform.isWindows -> setWindows(path)
-            DesktopPlatform.isMac -> setMac(path)
-            DesktopPlatform.isLinux -> setLinux(path)
-            else -> false
-        }
+        setWallpaper(file.absolutePath)
     }.getOrDefault(false)
+
+    private fun setWallpaper(path: String): Boolean = when {
+        DesktopPlatform.isWindows -> setWindows(path)
+        DesktopPlatform.isMac -> setMac(path)
+        DesktopPlatform.isLinux -> setLinux(path)
+        else -> false
+    }
+
+    // ---- Original wallpaper backup -------------------------------------------------
+
+    private fun persistence() = DesktopPersistence()
+
+    private fun ensureOriginalSaved() {
+        val store = persistence()
+        if (store.boolean(KEY_ORIGINAL_SAVED, false)) return
+        val original = runCatching { readCurrentWallpaper() }.getOrNull().orEmpty()
+        store.saveString(KEY_ORIGINAL, original)
+        store.saveBoolean(KEY_ORIGINAL_SAVED, true)
+    }
+
+    private fun restoreOriginal() {
+        val store = persistence()
+        if (!store.boolean(KEY_ORIGINAL_SAVED, false)) return
+        val original = store.string(KEY_ORIGINAL).trim()
+        if (original.isNotBlank()) {
+            runCatching { setWallpaper(normalizePath(original)) }
+        }
+        // A desktop that refuses to restore keeps no stale plan: the next enable
+        // captures whatever is on screen then.
+        store.saveBoolean(KEY_ORIGINAL_SAVED, false)
+        store.saveString(KEY_ORIGINAL, "")
+    }
+
+    private fun normalizePath(value: String): String =
+        if (value.startsWith("file:", ignoreCase = true)) {
+            runCatching { Path.of(URI.create(value)).toString() }.getOrDefault(value)
+        } else {
+            value
+        }
+
+    private fun readCurrentWallpaper(): String? = when {
+        DesktopPlatform.isWindows -> readWindows()
+        DesktopPlatform.isMac -> commandOutput(
+            listOf(
+                "osascript", "-e",
+                "tell application \"System Events\" to get picture of every desktop",
+            ),
+        )?.substringBefore(',')?.trim()?.takeIf { it.isNotBlank() }
+
+        DesktopPlatform.isLinux -> readLinux()
+        else -> null
+    }
+
+    private fun readWindows(): String? = runCatching {
+        val user32 = Native.load("user32", User32Get::class.java)
+        val buffer = Memory(32_768L)
+        // SPI_GETDESKWALLPAPER, with SPIF_UPDATEINIFILE left off for a read.
+        if (!user32.SystemParametersInfoW(0x0073, 32_768, buffer, 0)) return null
+        buffer.getWideString(0).takeIf { it.isNotBlank() }
+    }.getOrNull()
+
+    private fun readLinux(): String? = commandOutput(
+        listOf("gsettings", "get", "org.gnome.desktop.background", "picture-uri"),
+    )?.trim()?.trim('\'')?.takeIf { it.isNotBlank() && it != "''" }
+
+    private fun commandOutput(args: List<String>): String? = runCatching {
+        val process = ProcessBuilder(args)
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .start()
+        val text = process.inputStream.bufferedReader().use { it.readText() }
+        if (process.waitFor(15, TimeUnit.SECONDS) && process.exitValue() == 0) text else null
+    }.getOrNull()
 
     private fun setWindows(path: String): Boolean {
         val user32 = Native.load("user32", User32::class.java)
@@ -171,7 +309,7 @@ internal object DesktopLiveWallpaper {
     }
 
     private fun setLinux(path: String): Boolean {
-        val uri = "file://$path"
+        val uri = if (path.startsWith("file:", ignoreCase = true)) path else "file://$path"
         val gnome = command(listOf("gsettings", "set", "org.gnome.desktop.background", "picture-uri", uri))
         // Older GNOME has no dark variant; a failure there must not undo the light one.
         if (gnome) {
@@ -181,8 +319,12 @@ internal object DesktopLiveWallpaper {
         // KDE, XFCE and bare window managers: feh covers the plainest case, and
         // qdbus the KDE one; either failing leaves the wallpaper as it was.
         return command(listOf("feh", "--bg-fill", path)) ||
-            command(listOf("qdbus", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript",
-                "var allDesktops = desktops(); for (var i = 0; i < allDesktops.length; i++) { allDesktops[i].wallpaperPlugin = \"org.kde.image\"; allDesktops[i].currentConfigGroup = [\"Wallpaper\", \"org.kde.image\", \"General\"]; allDesktops[i].writeConfig(\"Image\", \"$path\"); }"))
+            command(
+                listOf(
+                    "qdbus", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript",
+                    "var allDesktops = desktops(); for (var i = 0; i < allDesktops.length; i++) { allDesktops[i].wallpaperPlugin = \"org.kde.image\"; allDesktops[i].currentConfigGroup = [\"Wallpaper\", \"org.kde.image\", \"General\"]; allDesktops[i].writeConfig(\"Image\", \"$path\"); }",
+                ),
+            )
     }
 
     private fun command(args: List<String>): Boolean = runCatching {
@@ -196,21 +338,62 @@ internal object DesktopLiveWallpaper {
     private interface User32 : Library {
         fun SystemParametersInfoW(uAction: Int, uParam: Int, lpvParam: WString?, fuWinIni: Int): Boolean
     }
+
+    private interface User32Get : Library {
+        fun SystemParametersInfoW(uAction: Int, uParam: Int, lpvParam: Memory?, fuWinIni: Int): Boolean
+    }
 }
 
 /**
- * Watches the playing track and hands cover changes to [DesktopLiveWallpaper].
- * Keyed on the artwork, so the same sleeve is never written twice, and cancels
- * when the setting is off.
+ * Watches the playing track and hands cover and lyric changes to
+ * [DesktopLiveWallpaper]. Keyed on the artwork (and lyric line), so the same
+ * sleeve is never written twice, and cancels when the setting is off.
  */
 @Composable
-internal fun DesktopLiveWallpaperEffect(song: Song?) {
+internal fun DesktopLiveWallpaperEffect(
+    song: Song?,
+    lyrics: DesktopLyrics? = null,
+    position: PlaybackPosition? = null,
+) {
     val enabled by DesktopAppearanceSettings.liveMediaCoverEnabled.collectAsState()
-    LaunchedEffect(enabled, song?.thumbnailUrl, song?.localUri, song?.videoId) {
+    val showLyrics by DesktopAppearanceSettings.liveCoverLyricsEnabled.collectAsState()
+    LaunchedEffect(
+        enabled,
+        showLyrics,
+        song?.videoId,
+        song?.thumbnailUrl,
+        song?.localUri,
+        lyrics,
+    ) {
         if (!enabled) {
-            DesktopLiveWallpaper.reset()
+            DesktopLiveWallpaper.restore()
             return@LaunchedEffect
         }
-        song?.let { DesktopLiveWallpaper.request(it) }
+        val current = song ?: return@LaunchedEffect
+        if (!showLyrics) {
+            DesktopLiveWallpaper.request(current, line = null)
+            return@LaunchedEffect
+        }
+        snapshotFlow { displayedLiveLine(current, lyrics?.lines, position?.positionMs ?: 0L) }
+            .distinctUntilChanged()
+            .collect { line -> DesktopLiveWallpaper.request(current, line, urgent = true) }
     }
+}
+
+/**
+ * The line live lyrics puts under the cover. With no synced lyrics the track's
+ * own credits are shown quietly; a gap inside a track with lyrics omits it.
+ */
+internal fun displayedLiveLine(
+    song: Song,
+    lyrics: List<LyricLine>?,
+    positionMs: Long,
+): String? {
+    val usable = lyrics.orEmpty().filter { it.timeMs >= 0L && it.text.isNotBlank() }
+    if (usable.isEmpty()) {
+        return song.artist.takeIf { it.isNotBlank() }
+            ?.let { "${song.title} \u2014 $it" }
+            ?: song.title.takeIf { it.isNotBlank() }
+    }
+    return usable.lastOrNull { it.timeMs <= positionMs && !it.isGap }?.text?.takeIf { it.isNotBlank() }
 }

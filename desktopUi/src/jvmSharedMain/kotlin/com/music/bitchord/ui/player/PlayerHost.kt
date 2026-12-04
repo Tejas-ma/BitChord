@@ -258,6 +258,10 @@ interface PlayerSettingsSource {
     val reduceAnimation: StateFlow<Boolean>
     /** Whether the sleeve breathes, the backdrop glows and the wallpaper follows the track. */
     val liveMediaCoverEnabled: StateFlow<Boolean>
+    /** Whether the sleeve moves; only meaningful while [liveMediaCoverEnabled] is on. */
+    val animatedLiveCoverEnabled: StateFlow<Boolean>
+    /** Whether the wallpaper carries the current lyric line; mutually exclusive with the animated cover. */
+    val liveCoverLyricsEnabled: StateFlow<Boolean>
     val reduceDynamicBlur: StateFlow<Boolean>
     /** Turns [LocalPlayerChrome] off: glyphs and text over the artwork in plain white. */
     val disableBlendEffects: StateFlow<Boolean>
