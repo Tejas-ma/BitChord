@@ -16,16 +16,23 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import com.music.bitchord.ui.components.ShelfRow
@@ -56,12 +63,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Storage
 import com.music.bitchord.ui.icons.BitChordIcons
 import coil3.compose.AsyncImage
@@ -164,6 +173,14 @@ fun HomeScreen(
     onMoodsShowAll: () -> Unit = {},
     /** Whether the Top Picks and mood artwork may animate — see [LocalArtworkMotion]. */
     artworkMotion: Boolean = true,
+    /**
+     * The wide desktop layout: a centred column, a two-row Jump Back In grid
+     * and shelves that fill their rows as grids rather than scrolling sideways.
+     * False on the phone, where every shelf is one horizontal row.
+     */
+    wide: Boolean = false,
+    /** The widest the feed grows on a desktop window, so prose-length lines stay readable. */
+    contentMaxWidth: Dp = 1240.dp,
 ) {
     // v1.9.1 dropped the Recents list/grid toggle from AppUiHost; the desktop
     // keeps it for the life of the window.
@@ -175,9 +192,14 @@ fun HomeScreen(
         state = pullState,
         modifier = modifier,
     ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = if (wide) {
+                Modifier.widthIn(max = contentMaxWidth).fillMaxWidth().fillMaxHeight()
+            } else {
+                Modifier.fillMaxSize()
+            },
             // The heading sits higher than the other tabs' first row: pull the
             // whole feed up by [HOME_TITLE_LIFT] with it.
             contentPadding = if (title != null) {
@@ -250,6 +272,7 @@ fun HomeScreen(
                         isPlaying = isPlaying,
                         firstIsHero = leadHero && !recentlyPlayedLoading,
                         recentsViewType = recentsViewType,
+                        wide = wide,
                         onRecentsViewTypeToggle = {
                             recentsViewType =
                                 if (recentsViewType == LibraryViewType.LIST) LibraryViewType.GRID else LibraryViewType.LIST
@@ -258,6 +281,7 @@ fun HomeScreen(
                     if (loadingMore) feedMoreSkeleton()
                 }
             }
+        }
         }
     }
 
@@ -293,6 +317,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
     isPlaying: Boolean,
     firstIsHero: Boolean = true,
     recentsViewType: LibraryViewType,
+    wide: Boolean = false,
     onRecentsViewTypeToggle: () -> Unit,
 ) {
     shelves.forEachIndexed { index, shelf ->
@@ -306,6 +331,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
                     currentSong = currentSong,
                     isPlaying = isPlaying,
                     viewType = recentsViewType,
+                    wide = wide,
                     onViewTypeToggle = onRecentsViewTypeToggle,
                 )
             } else if (index == 0 && firstIsHero) {
@@ -323,6 +349,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
                     onItemLongPress = onItemLongPress,
                     currentSong = currentSong,
                     isPlaying = isPlaying,
+                    wide = wide,
                 )
             }
         }
@@ -338,6 +365,7 @@ private fun RecentShelf(
     currentSong: Song?,
     isPlaying: Boolean,
     viewType: LibraryViewType,
+    wide: Boolean = false,
     onViewTypeToggle: () -> Unit,
 ) {
     Column(Modifier.padding(bottom = 26.dp)) {
@@ -345,10 +373,23 @@ private fun RecentShelf(
             title = shelf.title,
             subtitle = shelf.subtitle,
             viewType = viewType,
+            showToggle = !wide,
             onViewTypeToggle = onViewTypeToggle,
         )
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
-        if (viewType == LibraryViewType.LIST) {
+        if (wide) {
+            BoxWithConstraints {
+                val columns = ((maxWidth - PAGE_GUTTER * 2) / 300.dp).toInt().coerceIn(2, 4)
+                RecentWideGrid(
+                    items = shelf.items,
+                    columns = columns,
+                    onItemClick = onItemClick,
+                    onItemLongPress = onItemLongPress,
+                    isCurrent = { isCurrentItem(it) },
+                    isPlaying = isPlaying,
+                )
+            }
+        } else if (viewType == LibraryViewType.LIST) {
             BoxWithConstraints {
                 val columnWidth = trackColumnWidth(maxWidth)
                 ShelfRow(
@@ -398,6 +439,7 @@ private fun RecentSectionHeader(
     title: String,
     subtitle: String,
     viewType: LibraryViewType,
+    showToggle: Boolean = true,
     onViewTypeToggle: () -> Unit,
 ) {
     Row(
@@ -424,6 +466,7 @@ private fun RecentSectionHeader(
                 )
             }
         }
+        if (showToggle) {
         Spacer(Modifier.width(8.dp))
         Box(
             modifier = Modifier
@@ -447,6 +490,122 @@ private fun RecentSectionHeader(
                 ),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(19.dp),
+            )
+        }
+        }
+    }
+}
+
+/**
+ * Jump Back In on a wide window: two rows of quick-resume rows, sized to the
+ * window, with a play affordance that appears under the pointer.
+ */
+@Composable
+private fun RecentWideGrid(
+    items: List<ShelfItem>,
+    columns: Int,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+    isCurrent: (ShelfItem) -> Boolean,
+    isPlaying: Boolean,
+) {
+    val shown = items.take(columns * 2)
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        shown.chunked(columns).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                row.forEach { item ->
+                    Box(Modifier.weight(1f)) {
+                        JumpBackRow(
+                            item = item,
+                            onClick = { onItemClick(item) },
+                            onLongPress = onItemLongPress?.let { { it(item) } },
+                            isCurrent = isCurrent(item),
+                            isPlaying = isCurrent(item) && isPlaying,
+                        )
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun JumpBackRow(
+    item: ShelfItem,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)?,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(
+                if (hovered) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                else Color.Transparent,
+            )
+            .hoverable(interaction)
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .contextClick(onLongPress)
+            .padding(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(52.dp)) {
+            AsyncImage(
+                model = item.thumbnailUrl.artworkAt(ROW_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .thumbnailBorder(RoundedCornerShape(7.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            )
+            if (isCurrent && isPlaying) {
+                SearchPlayingBars(Modifier.align(Alignment.Center))
+            } else if (hovered) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.42f))
+                        .clip(RoundedCornerShape(7.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = "Play",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (isCurrent) PlayingAccent else MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = item.subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -886,7 +1045,7 @@ private fun HeroCard(
  * playlist menu, and is null only where a card points at something with no
  * track list behind it to act on.
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun Shelf(
     shelf: HomeShelf,
@@ -895,23 +1054,52 @@ internal fun Shelf(
     leadingCard: (@Composable () -> Unit)? = null,
     currentSong: Song? = null,
     isPlaying: Boolean = false,
+    wide: Boolean = false,
 ) {
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(shelf.title, shelf.subtitle)
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
-        ShelfRow(
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            leadingCard?.let { card -> item(key = "leading") { card() } }
-            items(shelf.items) { item ->
-                ShelfCard(
-                    item = item,
-                    onClick = { onItemClick(item) },
-                    onLongPress = onItemLongPress?.let { { it(item) } },
-                    isCurrent = isCurrentItem(item),
-                    isPlaying = isCurrentItem(item) && isPlaying,
-                )
+        if (wide) {
+            BoxWithConstraints {
+                val gap = 16.dp
+                val available = maxWidth - PAGE_GUTTER * 2
+                val columns = ((available + gap) / (SHELF_CARD_WIDTH + gap))
+                    .toInt()
+                    .coerceAtLeast(2)
+                val cardWidth = (available - gap * (columns - 1)) / columns
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    leadingCard?.let { card -> Box(Modifier.width(cardWidth)) { card() } }
+                    shelf.items.forEach { item ->
+                        ShelfCard(
+                            item = item,
+                            onClick = { onItemClick(item) },
+                            onLongPress = onItemLongPress?.let { { it(item) } },
+                            isCurrent = isCurrentItem(item),
+                            isPlaying = isCurrentItem(item) && isPlaying,
+                            modifier = Modifier.width(cardWidth),
+                        )
+                    }
+                }
+            }
+        } else {
+            ShelfRow(
+                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                leadingCard?.let { card -> item(key = "leading") { card() } }
+                items(shelf.items) { item ->
+                    ShelfCard(
+                        item = item,
+                        onClick = { onItemClick(item) },
+                        onLongPress = onItemLongPress?.let { { it(item) } },
+                        isCurrent = isCurrentItem(item),
+                        isPlaying = isCurrentItem(item) && isPlaying,
+                    )
+                }
             }
         }
     }

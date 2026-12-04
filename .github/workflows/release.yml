@@ -48,10 +48,18 @@ jobs:
         run: ./gradlew :desktopApp:test -Pbitchord.skipAndroid=true --console=plain
 
   windows:
-    name: Windows · exe, msi, portable zip
+    name: Windows · ${{ matrix.arch }} exe, msi, portable zip
     needs: test
-    runs-on: windows-2025
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            arch: x64
+          - runner: windows-11-arm
+            arch: arm64
     # `secrets` cannot be referenced from an `if:` (job or step level), so the
     # "is SignPath configured?" check is resolved into a flag here, where `env`
     # does accept `secrets`. Only the flag is exposed, not the token.
@@ -119,7 +127,7 @@ jobs:
           Remove-Item Env:ANDROID_HOME -ErrorAction SilentlyContinue
           Remove-Item Env:ANDROID_SDK_ROOT -ErrorAction SilentlyContinue
           .\gradlew.bat :desktopApp:packageExe :desktopApp:packageMsi :desktopApp:windowsPortable `
-            "-Pbitchord.skipAndroid=true" "-Pbitchord.version=${{ steps.version.outputs.value }}" --console=plain
+            "-Pbitchord.skipAndroid=true" "-Pbitchord.arch=${{ matrix.arch }}" "-Pbitchord.version=${{ steps.version.outputs.value }}" --console=plain
 
       # The names BUILDING-WINDOWS.md documents for the release assets. jpackage
       # emits BitChord-<version>.exe / .msi, and the MSI carries the four-part
@@ -132,13 +140,13 @@ jobs:
           mkdir -p out
           for f in desktopApp/build/compose/binaries/main/exe/*.exe; do
             [ -e "$f" ] || continue
-            cp "$f" "out/BitChord-$v-windows-x64-setup.exe"
+            cp "$f" "out/BitChord-$v-windows-${{ matrix.arch }}-setup.exe"
           done
           for f in desktopApp/build/compose/binaries/main/msi/*.msi; do
             [ -e "$f" ] || continue
-            cp "$f" "out/BitChord-$v-windows-x64.msi"
+            cp "$f" "out/BitChord-$v-windows-${{ matrix.arch }}.msi"
           done
-          cp desktopApp/build/distributions/*portable.zip "out/BitChord-$v-windows-x64-portable.zip" 2>/dev/null || true
+          cp desktopApp/build/distributions/*portable.zip "out/BitChord-$v-windows-${{ matrix.arch }}-portable.zip" 2>/dev/null || true
           ls -l out
 
       # One direct artifact per installer (`archive: false`): the release
@@ -149,8 +157,8 @@ jobs:
         id: upload-setup
         uses: actions/upload-artifact@v7
         with:
-          name: BitChord-${{ steps.version.outputs.value }}-windows-x64-setup
-          path: out/BitChord-${{ steps.version.outputs.value }}-windows-x64-setup.exe
+          name: BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-setup
+          path: out/BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-setup.exe
           if-no-files-found: error
           archive: false
           compression-level: 0
@@ -159,8 +167,8 @@ jobs:
         id: upload-msi
         uses: actions/upload-artifact@v7
         with:
-          name: BitChord-${{ steps.version.outputs.value }}-windows-x64-msi
-          path: out/BitChord-${{ steps.version.outputs.value }}-windows-x64.msi
+          name: BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-msi
+          path: out/BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}.msi
           if-no-files-found: error
           archive: false
           compression-level: 0
@@ -169,8 +177,8 @@ jobs:
         id: upload-portable
         uses: actions/upload-artifact@v7
         with:
-          name: BitChord-${{ steps.version.outputs.value }}-windows-x64-portable
-          path: out/BitChord-${{ steps.version.outputs.value }}-windows-x64-portable.zip
+          name: BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-portable
+          path: out/BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-portable.zip
           if-no-files-found: error
           archive: false
           compression-level: 0
@@ -200,7 +208,7 @@ jobs:
         if: ${{ steps.signpath.outcome == 'success' }}
         shell: pwsh
         run: |
-          $name = "BitChord-${{ steps.version.outputs.value }}-windows-x64-setup.exe"
+          $name = "BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-setup.exe"
           $signed = Get-ChildItem 'signed' -Recurse -Filter $name -File -ErrorAction SilentlyContinue |
             Select-Object -First 1
           if (-not $signed) { throw "SignPath returned no $name" }
@@ -211,8 +219,8 @@ jobs:
         if: ${{ steps.signpath.outcome == 'success' }}
         uses: actions/upload-artifact@v7
         with:
-          name: BitChord-${{ steps.version.outputs.value }}-windows-x64-setup
-          path: out/BitChord-${{ steps.version.outputs.value }}-windows-x64-setup.exe
+          name: BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-setup
+          path: out/BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-setup.exe
           if-no-files-found: error
           archive: false
           overwrite: true

@@ -4,6 +4,7 @@ import android.app.SearchManager
 import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
+import com.music.bitchord.playback.voice.VoiceSearchRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +26,16 @@ sealed interface LinkRequest {
      * show you.
      */
     data class Search(val query: String, val play: Boolean) : LinkRequest
+
+    /**
+     * "Play <something> on BitChord", with the assistant's structured reading
+     * of the sentence — focus, title, artist, album or playlist.
+     *
+     * Kept apart from [Search] because a named album or playlist has to be
+     * opened as a collection, not searched for as words. See
+     * [com.music.bitchord.playback.VoicePlayback].
+     */
+    data class Voice(val request: VoiceSearchRequest) : LinkRequest
 
     /** "Play music", with nothing said about what. */
     data object Resume : LinkRequest
@@ -83,10 +94,16 @@ object MusicLink {
             // The assistant's "play <something>". An empty query is the whole
             // point of the Resume case: "play music" names nothing, and the
             // useful answer is to carry on with what was already on.
-            MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH -> {
-                val query = intent.getStringExtra(SearchManager.QUERY).orEmpty().trim()
-                if (query.isEmpty()) LinkRequest.Resume else LinkRequest.Search(query, play = true)
-            }
+            MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH -> searchRequest(
+                action = intent.action,
+                query = intent.getStringExtra(SearchManager.QUERY),
+                // The assistant sends both the utterance and the extras it
+                // derived from it. The extras are what say whether "After
+                // Hours" is a song, an album or a playlist.
+                extras = intent.extras
+                    ?.let { bundle -> bundle.keySet().associateWith { bundle.getString(it) } }
+                    .orEmpty(),
+            )
             else -> null
         } ?: return false
         intent.putExtra(EXTRA_CONSUMED, true)
@@ -104,6 +121,24 @@ object MusicLink {
      */
     fun handled() {
         _pending.value = null
+    }
+
+    /**
+     * The `MEDIA_PLAY_FROM_SEARCH` half of [consume], in terms plain Java can
+     * hold: an action string, the spoken query and a string map of extras.
+     *
+     * Split out so the request shape can be tested on the JVM without an
+     * Android `Intent` — the behaviour that matters is which structured fields
+     * win over the raw utterance, and that "play music" names nothing.
+     */
+    internal fun searchRequest(
+        action: String?,
+        query: String?,
+        extras: Map<String, String?>,
+    ): LinkRequest? {
+        if (action != MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) return null
+        val voice = VoiceSearchRequest.from(extras, query?.trim().orEmpty())
+        return if (voice.isEmpty) LinkRequest.Resume else LinkRequest.Voice(voice)
     }
 
     /**

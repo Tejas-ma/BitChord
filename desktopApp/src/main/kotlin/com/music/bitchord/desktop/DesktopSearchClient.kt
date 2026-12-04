@@ -7,6 +7,7 @@ import com.music.bitchord.data.model.BrowseItem
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.HomeFeed
 import com.music.bitchord.data.model.HomeShelf
+import com.music.bitchord.data.model.KeyedMix
 import com.music.bitchord.data.model.LibraryPage
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.MoodGenreSection
@@ -46,6 +47,9 @@ object DesktopSearchClient {
     val HOME_SUPPLEMENT_BROWSE_IDS: List<String> get() = YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS
 
     suspend fun moodAndGenres(): Result<List<MoodGenreSection>> = YtMusicRepository.moodAndGenres()
+
+    /** The Radio page's cards: the named mixes, My Mixes and the mood mixes. */
+    suspend fun mixedForYouKeyed(): Result<List<KeyedMix>> = YtMusicRepository.mixedForYouKeyed()
 
     suspend fun moodGenreShelves(browseId: String, params: String?): Result<List<HomeShelf>> =
         YtMusicRepository.moodGenreShelves(browseId, params)

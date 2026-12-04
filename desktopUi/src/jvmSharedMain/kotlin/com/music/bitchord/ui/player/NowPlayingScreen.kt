@@ -2310,6 +2310,12 @@ fun NowPlayingScreen(
                         modifier = Modifier.graphicsLayer { alpha = 1f - fullArtworkBackdropAlpha },
                     )
                 }
+                // The live cover's own light, behind the sleeve and under the panels.
+                LiveCoverAmbientGlow(
+                    imageUrl = remoteArt,
+                    playing = isPlaying,
+                    modifier = Modifier.fillMaxSize(),
+                )
                 fullArtworkBlurContent(
                     Modifier.graphicsLayer { alpha = fullArtworkBackdropAlpha },
                 )
@@ -3207,6 +3213,7 @@ fun NowPlayingScreen(
                                 // [PlayerArtwork.loaded] still flips the moment it does.
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .liveCoverMotion(art.url, isPlaying)
                                     .drawWithContent { if (art.loaded || !canvasRendered) drawContent() },
                             )
 

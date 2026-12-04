@@ -342,6 +342,7 @@ internal fun LandscapeArtwork(
             AutoMixPlayerCover(
                 art = art,
                 frames = autoMixFrames.baseUnderCanvas(canvasPair),
+                playing = isPlaying,
                 // Not drawn under a clip that got there first — see the
                 // portrait sleeve's note on TextureView stacking order.
                 modifier = Modifier

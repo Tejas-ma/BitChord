@@ -58,12 +58,28 @@ val nativePackageVersion: String = run {
 // FFmpeg decodes audio; see DesktopAudioDecoder.
 val javacppVersion = "1.5.12"
 val ffmpegVersion = "7.1.1-$javacppVersion"
+/** The javacpp/Skiko classifier for this build's Windows architecture. */
+val windowsClassifier = if (isArm64) "windows-arm64" else "windows-x86_64"
+
 val nativeClassifier = when (targetOs) {
-    "windows" -> "windows-x86_64"
+    "windows" -> windowsClassifier
     "linux" -> if (isArm64) "linux-arm64" else "linux-x86_64"
     "macos" -> if (isArm64) "macosx-arm64" else "macosx-x86_64"
     else -> error("BitChord desktop supports Linux, Windows, and macOS only")
 }
+
+/**
+ * Whether Maven Central actually publishes this build's javacpp/FFmpeg natives.
+ *
+ * Windows arm64 is the one combination that does not exist: javacpp 1.5.12 ships only
+ * `windows-x86_64`, and FFmpeg publishes a `windows-x86_64` classifier in every release up to
+ * 8.1.2 with no arm64 Windows build at all. Asking for the classifier fails dependency
+ * resolution before any code compiles, so that target keeps the pure-Java bindings — enough for
+ * `:desktopApp` to compile and run everything that does not decode — while x64, Linux and macOS
+ * resolve their natives exactly as before.
+ */
+val nativeClassifierAvailable = !(targetOs == "windows" && isArm64)
+
 private fun localProperty(name: String): String = rootProject.file("local.properties")
     .takeIf { it.isFile }
     ?.readLines()
@@ -144,9 +160,14 @@ dependencies {
 
     // Decoding, resampling and demuxing for the audio engine.
     implementation("org.bytedeco:javacpp:$javacppVersion")
-    implementation("org.bytedeco:javacpp:$javacppVersion:$nativeClassifier")
     implementation("org.bytedeco:ffmpeg:$ffmpegVersion")
-    implementation("org.bytedeco:ffmpeg:$ffmpegVersion:$nativeClassifier")
+    // The bindings above are platform-neutral; these two jars carry the natives. They are added
+    // only where upstream publishes them, so a Windows arm64 build resolves instead of failing on
+    // an artifact that does not exist (see nativeClassifierAvailable).
+    if (nativeClassifierAvailable) {
+        implementation("org.bytedeco:javacpp:$javacppVersion:$nativeClassifier")
+        implementation("org.bytedeco:ffmpeg:$ffmpegVersion:$nativeClassifier")
+    }
 
     // The same backdrop blur the Android build uses for its floating bars.
     // On Windows, 1.7.2 keeps this Compose Desktop 1.10.3 app on the matching UI/text/animation
@@ -203,6 +224,15 @@ dependencies {
 
 tasks.withType<Test> {
     systemProperty("java.awt.headless", "true")
+    if (!nativeClassifierAvailable) {
+        // These two suites call into FFmpeg's Loader directly, so without the natives upstream
+        // does not publish for this target they can only fail. Every other platform still runs
+        // them; the rest of the suite is unaffected and keeps its coverage here.
+        filter {
+            excludeTestsMatching("*.DesktopAudioDecoderTest")
+            excludeTestsMatching("*.DesktopCodecParityTest")
+        }
+    }
 }
 
 kotlin {
@@ -665,10 +695,10 @@ val windowsPortableAssemble by tasks.registering {
             if (jars.any { it.name.contains("skiko-awt-runtime-linux") }) {
                 add("a Linux Skiko renderer is in a Windows archive")
             }
-            if (!holds("org/bytedeco/ffmpeg/windows-x86_64/avformat.dll") &&
-                jars.none { it.name.contains("ffmpeg") && it.name.contains("windows-x86_64") }
+            if (!holds("org/bytedeco/ffmpeg/$windowsClassifier/avformat.dll") &&
+                jars.none { it.name.contains("ffmpeg") && it.name.contains(windowsClassifier) }
             ) {
-                add("the Windows FFmpeg natives are missing")
+                add("the Windows $windowsClassifier FFmpeg natives are missing")
             }
         }
         check(problems.isEmpty()) { "windowsPortable: " + problems.joinToString("; ") }
@@ -721,6 +751,14 @@ val packageAppImage by tasks.registering(Exec::class) {
     val tool = providers.gradleProperty("bitchord.appimageTool")
         .orElse(providers.environmentVariable("APPIMAGE_TOOL"))
         .getOrElse("appimagetool")
+    // A pre-downloaded runtime, so appimagetool never fetches one itself. CI downloads it next to
+    // appimagetool and exports APPIMAGE_RUNTIME_FILE; a local build can pass
+    // -Pbitchord.appimageRuntime=/path/to/runtime-<arch> instead, and an unset value leaves the
+    // task behaving exactly as before.
+    val runtime = providers.gradleProperty("bitchord.appimageRuntime")
+        .orElse(providers.environmentVariable("APPIMAGE_RUNTIME_FILE"))
+        .getOrElse("")
+    if (runtime.isNotBlank()) inputs.property("appimageRuntime", runtime)
     // A changed script has to rebuild the bundle; without this the task is
     // considered up to date and the previous .AppImage is silently kept.
     inputs.file(project.file("packaging/appimage.sh"))
@@ -740,6 +778,8 @@ val packageAppImage by tasks.registering(Exec::class) {
     )
     // Read by appimage.sh: appimagetool refuses to label an arm64 tree x86_64.
     environment("APPIMAGE_ARCH", appImageArch)
+    // appimage.sh adds --runtime-file when this names a real file.
+    if (runtime.isNotBlank()) environment("APPIMAGE_RUNTIME_FILE", runtime)
 }
 
 /**

@@ -23,6 +23,13 @@ sealed interface AppRoute {
     data object WearOs : AppRoute
     data object Equalizer : AppRoute
     data object Replay : AppRoute
+
+    /** Library → Blend: the pairing hub, its code and the saved Blends. */
+    data object Blend : AppRoute
+
+    /** One saved Blend, by id. */
+    data class BlendDetail(val id: String) : AppRoute
+
     data object History : AppRoute
     data object Discord : AppRoute
     data object Spotify : AppRoute
@@ -46,6 +53,13 @@ sealed interface AppRoute {
 
     /** Find Your Mood's Show all: every mood and activity, as a grid. */
     data object Moods : AppRoute
+
+    /**
+     * The full Explore grid, pushed from Search's `Moods & genres for you`
+     * header. Explore has no tab of its own any more, so this is what gives its
+     * page the same back button every other pushed page has.
+     */
+    data object Explore : AppRoute
 
     /** One category of Settings, opened from its row on the main Settings page. */
     data class SettingsSection(val category: SettingsCategory) : AppRoute

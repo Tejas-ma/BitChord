@@ -45,6 +45,9 @@ class LocalizationTest {
         assertTrue("locales_config.xml must include 'vi'", configuredLocales.contains("vi"))
 
         for (lang in SUPPORTED_LANGUAGES) {
+            // Morse and Binary are display modes, not locales, so they have no
+            // entry in the Android locale list.
+            if (lang.tag == "morse" || lang.tag == "binary") continue
             assertTrue(
                 "locales_config.xml must include '${lang.tag}'",
                 configuredLocales.contains(lang.tag),

@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.platform.LocalDensity
@@ -62,13 +63,23 @@ fun QrCode(
     foreground: Color = Color.Black,
     background: Color = Color.White,
     quietZone: Dp = 12.dp,
+    /**
+     * Square, pixel-aligned modules instead of rounded dots.
+     *
+     * Rounded dots look better in a party invite and scan fine on a phone held
+     * a hand's width away. A pairing code is read from a tablet stand or across
+     * a table, so it opts into the boring, maximally scannable rendering: full
+     * square modules snapped to whole pixels, drawn with no filtering, which is
+     * what a camera's own binariser wants to find.
+     */
+    crisp: Boolean = false,
 ) {
     val density = LocalDensity.current
     val sidePx = with(density) { (size - quietZone * 2).roundToPx() }
 
-    val image by produceState<ImageBitmap?>(null, content, sidePx, foreground) {
+    val image by produceState<ImageBitmap?>(null, content, sidePx, foreground, crisp) {
         value = withContext(Dispatchers.Default) {
-            renderQr(content, sidePx, foreground, density)
+            renderQr(content, sidePx, foreground, density, crisp)
         }
     }
 
@@ -86,6 +97,10 @@ fun QrCode(
                 Image(
                     bitmap = it,
                     contentDescription = null,
+                    // Nearest-neighbour when the module grid is not the same
+                    // size as the box: bilinear scaling blurs a module edge
+                    // into its neighbour and costs a camera its quiet edges.
+                    filterQuality = if (crisp) FilterQuality.None else FilterQuality.Low,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -105,6 +120,7 @@ private fun renderQr(
     sidePx: Int,
     foreground: Color,
     density: Density,
+    crisp: Boolean = false,
 ): ImageBitmap? {
     if (sidePx <= 0 || content.isBlank()) return null
     val matrix = runCatching {
@@ -125,6 +141,35 @@ private fun renderQr(
 
     val modules = matrix.width
     if (modules <= 0) return null
+
+    if (crisp) {
+        // Whole pixels per module, and the bitmap exactly that size. Every
+        // module edge then falls on a pixel boundary and nothing is resampled
+        // unless the view scales it, where the caller asks for nearest-
+        // neighbour. Losing a few pixels of the requested size is invisible;
+        // half-pixel module edges are what stop a code scanning at range.
+        val modulePx = (sidePx / modules).coerceAtLeast(1)
+        val pixels = modulePx * modules
+        val image = ImageBitmap(pixels, pixels)
+        CanvasDrawScope().draw(
+            density,
+            LayoutDirection.Ltr,
+            Canvas(image),
+            Size(pixels.toFloat(), pixels.toFloat()),
+        ) {
+            for (y in 0 until modules) {
+                for (x in 0 until modules) {
+                    if (!matrix.get(x, y)) continue
+                    drawRect(
+                        color = foreground,
+                        topLeft = Offset((x * modulePx).toFloat(), (y * modulePx).toFloat()),
+                        size = Size(modulePx.toFloat(), modulePx.toFloat()),
+                    )
+                }
+            }
+        }
+        return image
+    }
 
     val image = ImageBitmap(sidePx, sidePx)
     val side = sidePx.toFloat()

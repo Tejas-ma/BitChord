@@ -120,6 +120,53 @@ fun ExploreScreen(
     }
 }
 
+/**
+ * The Explore categories as a non-scrolling block, for Search's empty state.
+ *
+ * Search owns the only scroll container on that page, so this cannot be another
+ * `LazyColumn` — it measures every card in one column and Search scrolls the
+ * result. The cards are the same [MoodGenreSleeve]s Explore itself draws, split
+ * into the server's own `Moods & moments` and `Genres` groups rather than
+ * flattened into one anonymous grid.
+ */
+@Composable
+fun ExploreBrowseContent(
+    state: UiState<List<MoodGenreSection>>,
+    onCategoryClick: (MoodGenre) -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val columns = moodColumns(maxWidth)
+        when (state) {
+            UiState.Loading -> ExploreSkeletonRows(columns)
+            is UiState.Error -> Box(Modifier.padding(horizontal = PAGE_GUTTER)) {
+                MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
+            }
+            is UiState.Success -> Column {
+                state.data.forEach { section ->
+                    if (section.items.isNotEmpty()) {
+                        Text(
+                            section.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(
+                                start = PAGE_GUTTER,
+                                end = PAGE_GUTTER,
+                                top = 10.dp,
+                                bottom = 10.dp,
+                            ),
+                        )
+                        section.items.chunked(columns).forEach { row ->
+                            MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun MoodGenreRow(
     row: List<MoodGenre>,

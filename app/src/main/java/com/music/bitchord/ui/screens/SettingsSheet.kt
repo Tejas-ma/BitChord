@@ -268,6 +268,7 @@ fun SettingsScreen(
     val bestPart by AppSettings.showBestPart.collectAsStateWithLifecycle()
     val listenTogetherButton by AppSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val liveMediaCover by AppSettings.liveMediaCoverEnabled.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val disableBlendEffects by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
@@ -1294,6 +1295,23 @@ fun SettingsScreen(
                     onClick = { AppSettings.setFullBleedDetailArtwork(!fullBleedDetailArtwork) },
                 )
             }
+            // Off, the phone's wallpaper stays exactly as the listener set it,
+            // so this is the one appearance switch that reaches outside the app.
+            val liveMediaCoverTitle = stringResource(R.string.live_media_cover)
+            row(liveMediaCoverTitle, "wallpaper", "lock screen", "cover", "animation", "live") {
+                SettingsRow(
+                    icon = SfIcons.Animation,
+                    title = liveMediaCoverTitle,
+                    subtitle = stringResource(R.string.live_media_cover_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = liveMediaCover,
+                            onCheckedChange = AppSettings::setLiveMediaCoverEnabled,
+                        )
+                    },
+                    onClick = { AppSettings.setLiveMediaCoverEnabled(!liveMediaCover) },
+                )
+            }
             val showTotalDurationTitle = stringResource(R.string.show_total_duration)
             row(showTotalDurationTitle, "seek bar", "remaining time", "duration", "song length") {
                 SettingsRow(
@@ -2090,7 +2108,7 @@ fun SettingsScreen(
                         textDecoration = TextDecoration.Underline,
                     ),
                 )
-                withLink(LinkAnnotation.Url("https://github.com/kushagrasinghx/BitChord", linkStyles)) {
+                withLink(LinkAnnotation.Url("https://github.com/Tejas-ma/BitChord", linkStyles)) {
                     append("GitHub")
                 }
                 append("  ")

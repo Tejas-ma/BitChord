@@ -20,7 +20,8 @@ class LocaleStringsTest(private val tag: String) {
     companion object {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
-        fun locales(): List<String> = SUPPORTED_LANGUAGES.map { it.tag }.filter { it != "en" }
+        fun locales(): List<String> = SUPPORTED_LANGUAGES.map { it.tag }
+            .filter { it != "en" && it != "morse" && it != "binary" }
 
         internal val resDir: File by lazy {
             val projectRoot = File(".").canonicalFile
@@ -62,7 +63,15 @@ class LocaleStringsTest(private val tag: String) {
         internal fun tagToQualifier(tag: String): String = when (tag) {
             "zh-CN" -> "zh"
             "zh-TW" -> "zh-rTW"
-            else -> tag
+            else -> if ('-' in tag) {
+                val language = tag.substringBefore('-')
+                val region = tag.substringAfter('-')
+                // A numeric region (es-419) has no legacy `-r` form, so it is a
+                // BCP-47 qualifier; a two-letter one uses `values-en-rGB`.
+                if (region.all(Char::isDigit)) "b+$language+$region" else "$language-r$region"
+            } else {
+                tag
+            }
         }
     }
 

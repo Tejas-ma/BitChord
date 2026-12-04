@@ -247,6 +247,63 @@
     <string name="indonesian">Indonesian</string>
     <string name="hindi">Hindi</string>
 
+    <!-- Batch 2 language names. An autonym is the same word in every locale,
+         so these are never translated and no catalogue carries a copy. -->
+    <string name="filipino" translatable="false">Filipino</string>
+    <string name="afrikaans" translatable="false">Afrikaans</string>
+    <string name="amharic" translatable="false">አማርኛ</string>
+    <string name="arabic" translatable="false">العربية</string>
+    <string name="azerbaijani" translatable="false">Azərbaycanca</string>
+    <string name="belarusian" translatable="false">Беларуская</string>
+    <string name="bulgarian" translatable="false">Български</string>
+    <string name="bosnian" translatable="false">Bosanski</string>
+    <string name="catalan" translatable="false">Català</string>
+    <string name="czech" translatable="false">Čeština</string>
+    <string name="danish" translatable="false">Dansk</string>
+    <string name="greek" translatable="false">Ελληνικά</string>
+    <string name="english_uk" translatable="false">English (UK)</string>
+    <string name="english_india" translatable="false">English (India)</string>
+    <string name="spanish_latam" translatable="false">Español (Latinoamérica)</string>
+    <string name="spanish_us" translatable="false">Español (Estados Unidos)</string>
+    <string name="estonian" translatable="false">Eesti</string>
+    <string name="basque" translatable="false">Euskara</string>
+    <string name="persian" translatable="false">فارسی</string>
+    <string name="finnish" translatable="false">Suomi</string>
+    <string name="french_canada" translatable="false">Français (Canada)</string>
+    <string name="galician" translatable="false">Galego</string>
+    <string name="croatian" translatable="false">Hrvatski</string>
+    <string name="hungarian" translatable="false">Magyar</string>
+    <string name="armenian" translatable="false">Հայերեն</string>
+    <string name="icelandic" translatable="false">Íslenska</string>
+    <string name="georgian" translatable="false">ქართული</string>
+    <string name="kazakh" translatable="false">Қазақша</string>
+    <string name="khmer" translatable="false">ខ្មែរ</string>
+    <string name="kyrgyz" translatable="false">Кыргызча</string>
+    <string name="lao" translatable="false">ລາວ</string>
+    <string name="lithuanian" translatable="false">Lietuvių</string>
+    <string name="latvian" translatable="false">Latviešu</string>
+    <string name="macedonian" translatable="false">Македонски</string>
+    <string name="mongolian" translatable="false">Монгол</string>
+    <string name="malay" translatable="false">Bahasa Melayu</string>
+    <string name="burmese" translatable="false">မြန်မာ</string>
+    <string name="norwegian" translatable="false">Norsk bokmål</string>
+    <string name="dutch" translatable="false">Nederlands</string>
+    <string name="portuguese_brazil" translatable="false">Português (Brasil)</string>
+    <string name="portuguese_portugal" translatable="false">Português (Portugal)</string>
+    <string name="romanian" translatable="false">Română</string>
+    <string name="sinhala" translatable="false">සිංහල</string>
+    <string name="slovak" translatable="false">Slovenčina</string>
+    <string name="slovenian" translatable="false">Slovenščina</string>
+    <string name="albanian" translatable="false">Shqip</string>
+    <string name="serbian" translatable="false">Српски</string>
+    <string name="swahili" translatable="false">Kiswahili</string>
+    <string name="ukrainian" translatable="false">Українська</string>
+    <string name="uzbek" translatable="false">Oʻzbekcha</string>
+    <string name="zulu" translatable="false">isiZulu</string>
+    <!-- Optional display modes, listed under the languages in the picker. -->
+    <string name="morse" translatable="false">Morse</string>
+    <string name="binary" translatable="false">Binary</string>
+
         <!-- Batch 1 Indian regional languages. An autonym is the same word in
          every locale - it is the name of the language written in that
          language - so these are not translated and no catalogue has to carry
@@ -470,6 +527,8 @@
     <string name="full_screen_cover_art_subtitle">Runs the cover to the edges of the player instead of a square sleeve</string>
     <string name="full_screen_detail_cover">Full-screen album/playlist cover</string>
     <string name="full_screen_detail_cover_subtitle">Runs album and playlist covers to the edges of the page instead of a framed sleeve</string>
+    <string name="live_media_cover">Live media cover</string>
+    <string name="live_media_cover_subtitle">When off, your wallpaper stays exactly as you set it. When on, the cover breathes and the lock-screen wallpaper follows every track change — manual or automatic.</string>
     <string name="show_total_duration">Show total duration</string>
     <string name="show_total_duration_subtitle">Shows the song\'s full length instead of the time remaining</string>
     <string name="animated_cover_art_subtitle">Plays the looping video some releases ship instead of a still sleeve</string>
@@ -1423,6 +1482,8 @@
     <string name="song_no_match">No match found.</string>
     <string name="song_silent">That was too quiet to recognise.</string>
     <string name="song_mic_unavailable">The microphone could not be opened.</string>
+    <string name="set_custom_title_logo">Set custom title logo</string>
+    <string name="remove_custom_title_logo">Remove custom title logo</string>
     <string name="set_custom_cover">Set custom cover</string>
     <string name="remove_custom_cover">Remove custom cover</string>
     <string name="queue_removed_song">Removed %1$s</string>

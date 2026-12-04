@@ -1,5 +1,8 @@
 package com.music.bitchord.desktop
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.CompositionLocalProvider
 import com.music.bitchord.ui.player.PlayerPlatform
 import com.music.bitchord.data.DebugLog
@@ -14,6 +17,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -186,14 +193,45 @@ private fun desktopMain() = application {
                 close = { if (DesktopWindowVisibility.onCloseRequest()) exitApplication() },
             )
         }
-        CompositionLocalProvider(
-            LocalDesktopWindowActions provides actions,
-            LocalDesktopWindowScope provides this,
+        // Read the chosen language so a switch recomposes the whole window: [DesktopStrings]
+        // is not Compose state, so this collect is what redraws every label.
+        val language by DesktopStrings.language.collectAsState()
+        val displayMode by DesktopStrings.displayMode.collectAsState()
+        LaunchedEffect(language, displayMode) {}
+        // The direction is deliberately not mirrored for Arabic, Hebrew, Persian and the rest.
+        // Their catalogues are shown, but the sidebar, rows, track numbers and durations keep
+        // their left-to-right order as in every other language; RTL text still shapes correctly.
+        // A frameless window is clipped to its own rounded corners rather than left square, so
+        // artwork and hero headers bleed to the edge and still end in the window's radius. The OS
+        // frame is left alone on a platform that still draws one (Linux), where the clip would sit
+        // inside the system frame and do nothing but crop the page.
+        val rounded = DesktopPlatform.drawsOwnWindowFrame
+        val windowScope = this
+        Box(
+            Modifier
+                .fillMaxSize()
+                .then(if (rounded) Modifier.clip(RoundedCornerShape(WINDOW_CORNER_RADIUS)) else Modifier),
         ) {
-            BitChordDesktopApp()
+            CompositionLocalProvider(
+                LocalDesktopWindowActions provides actions,
+                LocalDesktopWindowScope provides windowScope,
+                LocalLayoutDirection provides LayoutDirection.Ltr,
+            ) {
+                BitChordDesktopApp()
+            }
         }
+    }
+
+    // The detachable mini player: a second, always-on-top window of its own, so it stays visible
+    // when the main window is minimized behind another app.
+    val miniWidgetVisible by DesktopMiniWidget.visible.collectAsState()
+    if (miniWidgetVisible) {
+        DesktopMiniWidgetWindow()
     }
 }
 
 private const val MIN_WINDOW_WIDTH_DP = 900.0
 private const val MIN_WINDOW_HEIGHT_DP = 600.0
+
+/** The radius the frameless window is clipped to, matching the floating bars' corners. */
+private val WINDOW_CORNER_RADIUS = 16.dp

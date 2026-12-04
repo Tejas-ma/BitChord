@@ -119,10 +119,22 @@ jobs:
       # packaging step passes below. It is then started once, so a download that
       # is not executable on this runner is reported here by name instead of
       # surfacing later as "line 56: ./appimagetool: No such file or directory".
+      # libva is a runtime dependency of the FFmpeg natives: `libjniavutil.so` links against
+      # `libva-drm.so.2`, and without it :desktopApp:test dies with UnsatisfiedLinkError before a
+      # single assertion runs (the decoder, codec-parity and Automix suites all load it).
+      #
+      # The AppImage runtime is fetched here as well, not by appimagetool: its own download of
+      # `runtime-<arch>` from the same releases endpoint returned HTTP 618 and failed
+      # :desktopApp:packageAppImage after the app image was already built. Fetching it up front,
+      # with retries, and handing appimagetool `--runtime-file` keeps the packaging step offline.
       - name: Install the packaging tools
+        id: tools
+        shell: bash
         env:
           APPIMAGE_TOOL_URL: https://github.com/AppImage/appimagetool/releases/download/continuous
           APPIMAGE_TOOL_FILE: ${{ matrix.appimagetool }}
+          RUNTIME_URL: https://github.com/AppImage/type2-runtime/releases/download/continuous
+          RUNTIME_FILE: runtime-${{ matrix.appimage_arch }}
           # Read by the AppImage runtime: extract and run rather than mount, which
           # is what works on a runner without FUSE.
           APPIMAGE_EXTRACT_AND_RUN: '1'
@@ -130,16 +142,42 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            fakeroot dpkg-dev binutils file rpm libfuse2t64 || \
+            fakeroot dpkg-dev binutils file rpm libfuse2t64 libva2 libva-drm2 || \
           sudo apt-get install -y --no-install-recommends \
-            fakeroot dpkg-dev binutils file rpm libfuse2
-          curl -fsSL -o "$GITHUB_WORKSPACE/appimagetool" \
-            "$APPIMAGE_TOOL_URL/$APPIMAGE_TOOL_FILE"
+            fakeroot dpkg-dev binutils file rpm libfuse2 libva2 libva-drm2
+
+          # Retry/backoff: the releases CDN is flaky under a matrix building both architectures at
+          # once, which is what produced a bare 618 earlier. A half-written or HTML error page is
+          # rejected by size and magic rather than being passed to appimagetool.
+          fetch() {
+            local url=$1 out=$2 what=$3 attempt
+            for attempt in 1 2 3 4 5; do
+              if curl -fsSL --retry 0 --connect-timeout 20 --max-time 300 -o "$out" "$url"; then
+                if [ -s "$out" ] && head -c 4 "$out" | grep -q $'\x7fELF'; then
+                  echo "$what: $(wc -c < "$out") bytes from $url"
+                  return 0
+                fi
+                echo "::warning::$what downloaded but is not an ELF binary; retrying"
+              else
+                echo "::warning::$what download failed (attempt $attempt/5): $url"
+              fi
+              rm -f "$out"
+              sleep $((attempt * 5))
+            done
+            echo "::error::could not download $what after 5 attempts: $url"
+            return 1
+          }
+
+          fetch "$APPIMAGE_TOOL_URL/$APPIMAGE_TOOL_FILE" "$GITHUB_WORKSPACE/appimagetool" "appimagetool"
           chmod +x "$GITHUB_WORKSPACE/appimagetool"
           "$GITHUB_WORKSPACE/appimagetool" --version || {
             echo "::error::appimagetool did not start on this runner"
             exit 1
           }
+
+          fetch "$RUNTIME_URL/$RUNTIME_FILE" "$GITHUB_WORKSPACE/$RUNTIME_FILE" "AppImage runtime $RUNTIME_FILE"
+          chmod +x "$GITHUB_WORKSPACE/$RUNTIME_FILE"
+          echo "runtime=$GITHUB_WORKSPACE/$RUNTIME_FILE" >> "$GITHUB_OUTPUT"
 
       - name: Build the native libraries
         run: |
@@ -166,8 +204,10 @@ jobs:
             echo "::endgroup::"
           done < <(find shared desktopUi desktopApp -path '*/build/test-results/*/*.xml' -print 2>/dev/null | sort)
 
+      # Always, so a failure in one matrix job still publishes its report and never leaves the
+      # other architecture's run without evidence.
       - name: Upload the test reports
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v6
         with:
           name: linux-${{ matrix.arch }}-test-reports
@@ -186,6 +226,8 @@ jobs:
           # Absolute, so it does not depend on the working directory Gradle's Exec
           # task happens to use. appimage.sh resolves a relative one too.
           APPIMAGE_TOOL: ${{ github.workspace }}/appimagetool
+          # Handed to appimagetool as --runtime-file, so it never downloads a runtime itself.
+          APPIMAGE_RUNTIME_FILE: ${{ steps.tools.outputs.runtime }}
         run: |
           ./gradlew :desktopApp:packageAppImage :desktopApp:packageDeb \
             :desktopApp:packageLinuxRunInstaller \

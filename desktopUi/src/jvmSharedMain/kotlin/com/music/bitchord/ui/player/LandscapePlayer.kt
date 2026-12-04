@@ -118,7 +118,7 @@ private const val LANDSCAPE_PANE_FADE_OUT_MS = 140
 internal enum class PlayerPane { Main, Lyrics, Queue }
 
 /** The landscape sleeve's corner radius, at rest. */
-internal val LANDSCAPE_ART_CORNER = 10.dp
+internal val LANDSCAPE_ART_CORNER = 16.dp
 
 /** The landscape sleeve's shape at rest, for a caller with no docking to do. */
 private val LandscapeArtShape = RoundedCornerShape(LANDSCAPE_ART_CORNER)
@@ -456,6 +456,7 @@ internal fun LandscapeArtwork(
                 // portrait sleeve's note on TextureView stacking order.
                 modifier = Modifier
                     .fillMaxSize()
+                    .liveCoverMotion(artRequest.data, isPlaying)
                     .drawWithContent { if (artLoaded || !canvasRendered) drawContent() },
             )
             canvas?.let { clip ->

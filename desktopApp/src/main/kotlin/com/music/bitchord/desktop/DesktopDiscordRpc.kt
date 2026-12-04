@@ -1,6 +1,7 @@
 package com.music.bitchord.desktop
 
 import com.music.bitchord.data.discord.DiscordApplication
+import com.music.bitchord.data.discord.DiscordArtwork
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.my.kizzy.rpc.KizzyRPC
@@ -223,10 +224,11 @@ internal object DesktopDiscordRpc {
                     details = title,
                     state = song.artist,
                     detailsUrl = watchUrl(song),
-                    // No usable artwork sends none, and Discord draws the
-                    // BitChord application's icon instead.
-                    largeImage = song.artworkAt(ART_PX)
-                        ?.takeIf { it.startsWith("http") }
+                    // Public covers only: local files with embedded or folder
+                    // art are sent if a cover host has a public copy registered
+                    // for them, and otherwise no asset is sent, so Discord
+                    // draws the BitChord application's icon instead.
+                    largeImage = DiscordArtwork.forSong(song.artworkAt(ART_PX), song.localUri)
                         ?.let(RpcImage::ExternalImage),
                     smallImage = null,
                     largeText = quality,
@@ -289,7 +291,10 @@ internal object DesktopDiscordRpc {
             put("end", endMs)
         }
         putJsonObject("assets") {
-            song.artworkAt(ART_PX)?.takeIf { it.startsWith("http") }?.let { put("large_image", it) }
+            // The socket has no CDN mirroring either, so the same rule as the
+            // gateway: a public cover, or none at all for Discord to draw the
+            // application icon over.
+            DiscordArtwork.forSong(song.artworkAt(ART_PX), song.localUri)?.let { put("large_image", it) }
             quality?.let { put("large_text", it) }
         }
         val labels = buttonLabels(song)
@@ -361,7 +366,7 @@ internal object DesktopDiscordRpc {
 
     /** How long a scan that found no local Discord holds off the next one. */
     private const val PROBE_BACKOFF_MS = 10_000L
-    private const val PROJECT_URL = "https://github.com/kushagrasinghx/BitChord"
+    private const val PROJECT_URL = "https://github.com/Tejas-ma/BitChord"
     private const val ART_PX = 480
     private const val CLIENT_VERSION = "0.0.83"
     private const val CLIENT_BUILD = "352675"

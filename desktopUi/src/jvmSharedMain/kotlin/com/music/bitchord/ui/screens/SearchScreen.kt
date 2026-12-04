@@ -128,6 +128,11 @@ fun SearchScreen(
     onHistoryClear: () -> Unit,
     /** Long-press handler for typeahead rows — opens the song actions sheet. */
     onTypeaheadLongPress: ((Song) -> Unit)? = null,
+    /**
+     * What Search shows before anything is typed — the Explore mood and genre
+     * shelves, since Explore is no longer a destination of its own.
+     */
+    browse: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues,
     /**
@@ -341,6 +346,22 @@ fun SearchScreen(
                             },
                             currentSong = currentSong,
                             isPlaying = isPlaying,
+                        )
+                    }
+                }
+                results == null && query.isEmpty() && browse != null -> {
+                    item(key = "search:browse") { browse() }
+                    // Recent searches stay under the shelves rather than
+                    // replacing them: an empty Search is a place to browse,
+                    // and the shortcuts are the smaller half of it.
+                    if (history.isNotEmpty()) {
+                        recentSearches(
+                            history = history,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                            onClick = onHistoryClick,
+                            onRemove = onHistoryRemove,
+                            onClear = onHistoryClear,
                         )
                     }
                 }

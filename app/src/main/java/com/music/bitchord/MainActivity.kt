@@ -121,6 +121,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -136,6 +137,7 @@ import com.music.bitchord.auth.WebSessionMode
 import com.music.bitchord.auth.YtMusicLoginScreen
 import com.music.bitchord.data.AppUpdateChecker
 import com.music.bitchord.data.LocalMediaRepository
+import com.music.bitchord.data.blend.AndroidBlend
 import com.music.bitchord.data.listentogether.JamInviteLink
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.listentogether.partyQueueIndexOf
@@ -144,7 +146,10 @@ import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.innertube.InnertubeParser
 import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.HomeShelf
+import com.music.bitchord.data.model.LibraryPage
 import com.music.bitchord.data.model.LikeStatus
+import com.music.bitchord.data.model.MoodGenre
+import com.music.bitchord.data.model.MoodGenreSection
 import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
@@ -175,6 +180,8 @@ import com.music.bitchord.ui.components.VolumeHud
 import com.music.bitchord.ui.navigation.AppDestination
 import com.music.bitchord.ui.navigation.AppRoute
 import com.music.bitchord.ui.screens.EqualizerPresetPage
+import com.music.bitchord.ui.screens.SearchArtist
+import com.music.bitchord.ui.screens.SearchShelf
 import com.music.bitchord.ui.screens.SettingsChoicePage
 import com.music.bitchord.ui.components.SpotifyImportAlert
 import com.music.bitchord.ui.screens.WearOsScreen
@@ -204,6 +211,7 @@ import com.music.bitchord.ui.screens.SpotifyCanvasAuthScreen
 import com.music.bitchord.ui.screens.SpotifyLibraryScreen
 import com.music.bitchord.data.PlaylistCover
 import com.music.bitchord.data.PlaylistCoverStore
+import com.music.bitchord.data.TitleLogoStore
 import com.music.bitchord.data.spotify.LocalPlaylist
 import java.io.File
 import com.music.bitchord.data.spotify.LocalPlaylistStore
@@ -213,6 +221,7 @@ import com.music.bitchord.playback.LinkRequest
 import com.music.bitchord.playback.MusicLink
 import com.music.bitchord.playback.OriginalVersion
 import com.music.bitchord.playback.PlayerDeepLink
+import com.music.bitchord.playback.VoicePlayback
 import com.music.bitchord.playback.QueueBuilder
 import com.music.bitchord.playback.QueueCoordinator
 import com.music.bitchord.playback.QueueCoordinator.asQueueEntry
@@ -379,6 +388,9 @@ import com.music.bitchord.ui.screens.HomeScreen
 import com.music.bitchord.ui.screens.MixesScreen
 import com.music.bitchord.ui.screens.LibraryGridPage
 import com.music.bitchord.ui.screens.LibraryScreen
+import com.music.bitchord.ui.screens.BlendDetailScreen
+import com.music.bitchord.ui.screens.BlendHubScreen
+import com.music.bitchord.ui.screens.BlendLibraryEntry
 import com.music.bitchord.ui.screens.MoodGenrePlaylistsScreen
 import com.music.bitchord.ui.screens.SearchScreen
 import com.music.bitchord.data.settings.SongSort
@@ -485,6 +497,12 @@ class MainActivity : AppCompatActivity() {
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
                     LocalAppBackdrop provides appBackdrop,
+                    // Arabic, Hebrew, Persian and the other right-to-left catalogues are
+                    // translated, but the app's structure stays left-to-right: rows, track
+                    // numbers, durations and navigation keep the same order as in every other
+                    // language. Text that is itself RTL still shapes and aligns correctly on its
+                    // own, so only the mirroring is omitted.
+                    LocalLayoutDirection provides LayoutDirection.Ltr,
                 ) {
                 // The window's width, measured rather than asked for.
                 //
@@ -595,9 +613,11 @@ private fun BitChordApp(
     // and the page is a sibling of the bar rather than a child.
     val navBarScroll = rememberFloatingTabBarScrollConnection()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    // Explore loads the first time it's shown, not at launch beside Home.
+    // Explore loads the first time it's shown, not at launch beside Home. It
+    // shares its categories with Search's empty page now, so opening Search is
+    // the other moment they are first needed.
     LaunchedEffect(selectedTab) {
-        if (selectedTab == TAB_EXPLORE) viewModel.onExploreShown()
+        if (selectedTab == TAB_EXPLORE || selectedTab == TAB_SEARCH) viewModel.onExploreShown()
     }
     /**
      * Whether the player's sheet is up. The player is always a full-screen
@@ -1113,6 +1133,9 @@ private fun BitChordApp(
     // in the app's own store, and sit on the same shelf as the downloaded ones.
     val localPlaylists by LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
     val playlistCovers by PlaylistCoverStore.covers.collectAsStateWithLifecycle()
+    // Custom PNG title logos, read here so the album/playlist menu can flip its
+    // Set/Remove rows the moment one is written.
+    val titleLogos by TitleLogoStore.logos.collectAsStateWithLifecycle()
     val localPlaylistItems = localPlaylists.map { playlist ->
         ShelfItem(
             title = playlist.title,
@@ -1181,6 +1204,9 @@ private fun BitChordApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerState(controller)
+    // Follows every manual skip and every automated advance onto the lock screen,
+    // coalesced in the painter; draws nothing while the setting is off.
+    com.music.bitchord.playback.LiveMediaCoverWallpaperEffect(player.song)
     val queueUndo by QueueScreenUndo.notice.collectAsStateWithLifecycle()
     // A music video's picture follows this controller's clock — see [MusicVideoEngine].
     DisposableEffect(controller) {
@@ -1439,7 +1465,6 @@ private fun BitChordApp(
     // a fold. Keyed on the labels so a locale change still rebuilds it.
     val homeLabel = stringResource(R.string.home)
     val playLabel = stringResource(R.string.play)
-    val exploreLabel = stringResource(R.string.explore)
     val libraryLabel = stringResource(R.string.library)
     val radioLabel = stringResource(R.string.radio)
     val searchLabel = stringResource(R.string.search)
@@ -1448,15 +1473,26 @@ private fun BitChordApp(
     val queueLabel = stringResource(R.string.queue)
     val sharedLinkLabel = stringResource(R.string.shared_link)
     val openedFileLabel = stringResource(R.string.opened_file)
-    val tabs = remember(homeLabel, exploreLabel, radioLabel, libraryLabel, searchLabel) {
+    // The pill's tabs, in its own order. Explore is not one of them any more:
+    // its moods live in Search's empty page and its full page is pushed from
+    // there, so the bar is four destinations rather than five. [TAB_EXPLORE]
+    // stays a destination — playback can still aim the app at it — but a tab
+    // index is no longer the same number as a destination index, so the two
+    // mappings below are what the bars are handed.
+    val navTabs = remember(homeLabel, radioLabel, libraryLabel, searchLabel) {
         listOf(
             BottomTab(homeLabel, BitChordIcons.Home),
-            BottomTab(exploreLabel, BitChordIcons.TabExplore),
             BottomTab(radioLabel, BitChordIcons.TabRadio),
             BottomTab(libraryLabel, BitChordIcons.TabLibrary),
             BottomTab(searchLabel, BitChordIcons.TabSearch),
         )
     }
+    val navTabDestinations = remember {
+        listOf(TAB_HOME, TAB_RADIO, TAB_LIBRARY, TAB_SEARCH)
+    }
+    // Zero while Explore is on screen, which is where a tab that is no longer
+    // in the pill leaves the bar: Home is selected and nothing claims the tap.
+    val navSelectedIndex = navTabDestinations.indexOf(selectedTab).coerceAtLeast(0)
 
     val scope = rememberCoroutineScope()
     // The playlist whose overflow launched the photo picker, held across the
@@ -1485,6 +1521,25 @@ private fun BitChordApp(
         val key = pendingPlaylistCoverKey
         pendingPlaylistCoverKey = null
         if (uri != null && key != null) applyPlaylistCover(key, uri.toString())
+    }
+    // Title logos have their own pending key and launchers: a logo and a cover
+    // can be picked for the same release, and one picker's result must not
+    // write into the other's file. PNG only, because the store keeps the bytes
+    // as they are so transparent pixels survive.
+    var pendingTitleLogoKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val applyTitleLogo: (String, String) -> Unit = { key, source ->
+        scope.launch {
+            if (applyCustomTitleLogo(key, source) != null) {
+                Toast.makeText(context, context.getString(R.string.failed), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val titleLogoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        val key = pendingTitleLogoKey
+        pendingTitleLogoKey = null
+        if (uri != null && key != null) applyTitleLogo(key, uri.toString())
     }
 
     // Copies tracks to the WebDAV server, leaving the local files alone.
@@ -2174,6 +2229,31 @@ private fun BitChordApp(
                     navigator.clear()
                     selectedTab = TAB_SEARCH
                     viewModel.searchFor(request.query)
+                }
+            }
+            // "Play <something>" from the assistant, with the structured focus
+            // the platform supplied. An album or playlist becomes its own
+            // ordered queue; a song or free-form request becomes the catalogue
+            // results. A locked collection resolves to null on purpose, and the
+            // search page is shown instead of asking for a PIN from a pocket.
+            is LinkRequest.Voice -> {
+                val resolved = VoicePlayback.resolve(request.request)
+                if (resolved != null) {
+                    playFrom(
+                        resolved.songs,
+                        0,
+                        QueueSource(
+                            resolved.label,
+                            PlaybackSourceType.SEARCH,
+                            resolved.songs.firstOrNull()?.videoId,
+                        ),
+                    )
+                    showNowPlaying = true
+                } else {
+                    dismissPlayer()
+                    navigator.clear()
+                    selectedTab = TAB_SEARCH
+                    viewModel.searchFor(request.request.searchQuery)
                 }
             }
             // "Play music", nothing named. The playback service restores its
@@ -3229,6 +3309,59 @@ private fun BitChordApp(
                                 onClick = playMood,
                                 contentPadding = listPadding,
                             )
+                        } else if (pageRoute == AppRoute.Explore) {
+                            // The same page the old Explore tab drew, pushed over
+                            // whichever tab opened it — so back returns to Search
+                            // and the bar keeps its four tabs.
+                            ExploreRoutePage(
+                                state = exploreState,
+                                listState = exploreListState,
+                                refreshing = MainViewModel.Feed.EXPLORE in refreshing,
+                                pullState = explorePull,
+                                contentPadding = listPadding,
+                                onCategoryClick = { category ->
+                                    navigator.pop()
+                                    viewModel.openMoodGenre(category)
+                                    selectedTab = TAB_EXPLORE
+                                },
+                                onRetry = viewModel::loadExplore,
+                                onRefresh = { viewModel.refresh(MainViewModel.Feed.EXPLORE) },
+                            )
+                        } else if (pageRoute == AppRoute.Blend) {
+                            BlendHubScreen(
+                                onBack = { navigator.pop() },
+                                onOpenBlend = { blendId ->
+                                    navigator.push(AppRoute.BlendDetail(blendId))
+                                },
+                                contentPadding = listPadding,
+                            )
+                        } else if (pageRoute is AppRoute.BlendDetail) {
+                            BlendDetailScreen(
+                                id = pageRoute.id,
+                                onBack = { navigator.pop() },
+                                onSendCodeBack = { navigator.push(AppRoute.Blend) },
+                                onPlay = { tracks, shuffle ->
+                                    val songs = tracks.map { track ->
+                                        Song(
+                                            videoId = track.videoId,
+                                            title = track.title,
+                                            artist = track.artist,
+                                            thumbnailUrl = track.artworkUrl,
+                                            durationText = track.durationText,
+                                        )
+                                    }
+                                    val ordered = if (shuffle) songs.shuffled() else songs
+                                    if (ordered.isNotEmpty()) {
+                                        val name = AndroidBlend.repository.find(pageRoute.id)?.name() ?: "Blend"
+                                        playFrom(
+                                            ordered,
+                                            0,
+                                            QueueSource(name, PlaybackSourceType.BROWSE, "blend:${pageRoute.id}"),
+                                        )
+                                    }
+                                },
+                                contentPadding = listPadding,
+                            )
                         } else if (pageRoute == AppRoute.Replay) {
                             ReplayScreen(
                                 state = replay,
@@ -3755,15 +3888,15 @@ private fun BitChordApp(
                                     onRetry = { viewModel.openMoodGenre(category) },
                                     contentPadding = listPadding,
                                 )
-                            } ?: ExploreScreen(
+                            } ?: ExploreRoutePage(
                                 state = exploreState,
                                 listState = exploreListState,
-                                onCategoryClick = viewModel::openMoodGenre,
-                                onRetry = viewModel::loadExplore,
                                 refreshing = MainViewModel.Feed.EXPLORE in refreshing,
-                                onRefresh = { viewModel.refresh(MainViewModel.Feed.EXPLORE) },
                                 pullState = explorePull,
                                 contentPadding = listPadding,
+                                onCategoryClick = viewModel::openMoodGenre,
+                                onRetry = viewModel::loadExplore,
+                                onRefresh = { viewModel.refresh(MainViewModel.Feed.EXPLORE) },
                             )
                             TAB_SEARCH -> SearchScreen(
                                 query = query,
@@ -3890,6 +4023,37 @@ private fun BitChordApp(
                                 onHistoryRemove = viewModel::removeSearch,
                                 onHistoryClear = viewModel::clearSearchHistory,
                                 onTypeaheadLongPress = openSongMenu,
+                                // The empty page's own shelves, from the same
+                                // library and Replay the Library and Home read —
+                                // no second source, no extra request. Built in a
+                                // remember lambda so its bodies live in their own
+                                // synthetic method rather than this one.
+                                searchShelf = remember(libraryState, replay.summary, exploreState) {
+                                    SearchShelf(
+                                        artists = searchArtistShelf(libraryState, replay.summary),
+                                        moods = searchMoodPreview(exploreState),
+                                        onArtistClick = { artist ->
+                                            viewModel.openDetail(
+                                                browseId = artist.browseId,
+                                                title = artist.title,
+                                                subtitle = artist.subtitle,
+                                                thumbnailUrl = artist.artworkUrl,
+                                                type = BrowseType.ARTIST,
+                                            )
+                                        },
+                                        onMoodClick = { mood ->
+                                            // The category's page is Explore's own,
+                                            // so the app goes where the old tab
+                                            // would have taken it.
+                                            viewModel.openMoodGenre(mood)
+                                            selectedTab = TAB_EXPLORE
+                                        },
+                                        onShowAll = {
+                                            viewModel.onExploreShown()
+                                            navigator.push(AppRoute.Explore)
+                                        },
+                                    )
+                                },
                                 contentPadding = listPadding,
                                 // Snug under the bar rather than a page's breathing
                                 // gap below it: the field is in the bar (see the bar's
@@ -4007,6 +4171,11 @@ private fun BitChordApp(
                                 onNewPlaylist = { creatingPlaylist = true },
                                 onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
                                 onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
+                                blend = {
+                                    BlendLibraryEntry(
+                                        onClick = { navigator.push(AppRoute.Blend) },
+                                    )
+                                },
                                 replay = {
                                     LibraryReplayEntry(
                                         cards = replayCards,
@@ -4123,7 +4292,7 @@ private fun BitChordApp(
                         detailTitle = detail?.title,
                         shelfTitle = detailActiveShelf?.title?.takeIf { detail != null },
                         moodTitle = selectedMoodGenre?.title.orEmpty().takeIf { selectedMoodGenre != null },
-                        homeTitle = tabs[selectedTab].label.let { label ->
+                        homeTitle = navTabs.getOrNull(navSelectedIndex)?.label.orEmpty().let { label ->
                             if (label == "Play") stringResource(R.string.listen_now) else label
                         },
                     ),
@@ -4516,68 +4685,33 @@ private fun BitChordApp(
                     }
                 }
 
-                val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
-                if (glassActive) Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .widthIn(max = FLOATING_BAR_MAX_WIDTH)
-                        .fillMaxWidth()
-                        .onSizeChanged { floatingBarsHeight.intValue = it.height },
-                ) {
-                    QueueActionNoticeHost(queueNotice)
-                    // Liquid glass replaces the two stacked bars with the single
-                    // component they are stacked to imitate: the now playing
-                    // controls dock into the tab bar rather than riding above it,
-                    // and the pair folds together on scroll. See [GlassNavBar].
-                    GlassNavBar(
-                        tabs = tabs,
-                        selectedIndex = selectedTab,
-                        onTabSelected = onTabSelected,
-                        scrollConnection = navBarScroll,
-                        song = player.song,
-                        isPlaying = player.isPlaying,
-                        isLoading = playPauseBusy,
-                        animationsActive = !showNowPlaying,
-                        onPlayPause = {
-                            togglePlayPause()
-                        },
-                        onNext = { controller?.seekToNextMediaItem() },
-                        onPrevious = { controller?.seekToPrevious() },
-                        onExpand = if (reducePlayerMotion) {
-                            { showNowPlaying = true }
-                        } else {
-                            playerSheetMotion::open
-                        },
-                        controlsLocked = controlsLocked,
-                        onBlockedControl = showHostOnlyNotice,
-                        dock = activeDock,
-                        pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                        modifier = Modifier.fillMaxWidth(),
-                        onActiveTabTap = onActiveTabTap,
-                        autoMixArtwork = miniArtwork,
-                    )
-                } else Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        // Capped and centred rather than run to the page's edges
-                        // — see [FLOATING_BAR_MAX_WIDTH]. It sits on the Column
-                        // rather than on each bar so the two are held to the same
-                        // width and keep the shared left and right edge they have
-                        // on a phone. Before fillMaxWidth, so the fill has
-                        // already been bounded by the time it is applied.
-                        .widthIn(max = FLOATING_BAR_MAX_WIDTH)
-                        .fillMaxWidth()
-                        .onSizeChanged { floatingBarsHeight.intValue = it.height },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    QueueActionNoticeHost(queueNotice)
-                    player.song?.let { song ->
-                        MiniPlayer(
-                            song = song,
+                // Kept as a composable lambda rather than inline statements:
+                // BitChordApp is at the JVM's 64 KB method limit, and a
+                // lambda's body compiles into a method of its own. What is
+                // drawn here is exactly what used to be written here.
+                val bottomBars: @Composable () -> Unit = {
+                    val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
+                    if (glassActive) Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .widthIn(max = FLOATING_BAR_MAX_WIDTH)
+                            .fillMaxWidth()
+                            .onSizeChanged { floatingBarsHeight.intValue = it.height },
+                    ) {
+                        QueueActionNoticeHost(queueNotice)
+                        // Liquid glass replaces the two stacked bars with the single
+                        // component they are stacked to imitate: the now playing
+                        // controls dock into the tab bar rather than riding above it,
+                        // and the pair folds together on scroll. See [GlassNavBar].
+                        GlassNavBar(
+                            tabs = navTabs,
+                            selectedIndex = navSelectedIndex,
+                            onTabSelected = { index -> onTabSelected(navTabDestinations[index]) },
+                            scrollConnection = navBarScroll,
+                            song = player.song,
                             isPlaying = player.isPlaying,
                             isLoading = playPauseBusy,
                             animationsActive = !showNowPlaying,
-                            hazeState = hazeState,
                             onPlayPause = {
                                 togglePlayPause()
                             },
@@ -4593,18 +4727,60 @@ private fun BitChordApp(
                             dock = activeDock,
                             pull = playerSheetMotion.takeIf { !reducePlayerMotion },
                             modifier = Modifier.fillMaxWidth(),
+                            onActiveTabTap = onActiveTabTap,
                             autoMixArtwork = miniArtwork,
                         )
-                        Spacer(Modifier.height(8.dp))
+                    } else Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            // Capped and centred rather than run to the page's edges
+                            // — see [FLOATING_BAR_MAX_WIDTH]. It sits on the Column
+                            // rather than on each bar so the two are held to the same
+                            // width and keep the shared left and right edge they have
+                            // on a phone. Before fillMaxWidth, so the fill has
+                            // already been bounded by the time it is applied.
+                            .widthIn(max = FLOATING_BAR_MAX_WIDTH)
+                            .fillMaxWidth()
+                            .onSizeChanged { floatingBarsHeight.intValue = it.height },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        QueueActionNoticeHost(queueNotice)
+                        player.song?.let { song ->
+                            MiniPlayer(
+                                song = song,
+                                isPlaying = player.isPlaying,
+                                isLoading = playPauseBusy,
+                                animationsActive = !showNowPlaying,
+                                hazeState = hazeState,
+                                onPlayPause = {
+                                    togglePlayPause()
+                                },
+                                onNext = { controller?.seekToNextMediaItem() },
+                                onPrevious = { controller?.seekToPrevious() },
+                                onExpand = if (reducePlayerMotion) {
+                                    { showNowPlaying = true }
+                                } else {
+                                    playerSheetMotion::open
+                                },
+                                controlsLocked = controlsLocked,
+                                onBlockedControl = showHostOnlyNotice,
+                                dock = activeDock,
+                                pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                                modifier = Modifier.fillMaxWidth(),
+                                autoMixArtwork = miniArtwork,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        FloatingBottomBar(
+                            tabs = navTabs,
+                            selectedIndex = navSelectedIndex,
+                            hazeState = hazeState,
+                            onTabSelected = { index -> onTabSelected(navTabDestinations[index]) },
+                            onActiveTabTap = onActiveTabTap,
+                        )
                     }
-                    FloatingBottomBar(
-                        tabs = tabs,
-                        selectedIndex = selectedTab,
-                        hazeState = hazeState,
-                        onTabSelected = onTabSelected,
-                        onActiveTabTap = onActiveTabTap,
-                    )
                 }
+                bottomBars()
             }
 
         }
@@ -5561,6 +5737,14 @@ private fun BitChordApp(
             }
             val hasCustomCover = localPlaylistForCover?.customCoverPath
                 ?.let { File(it).isFile } == true || storedCover != null
+            // A title logo is a second, independent overlay: keyed by the same
+            // collection id the release page looks it up with.
+            val titleLogoKey = remember(target.browseId, target.type) {
+                titleLogoKeyForTarget(target)
+            }
+            val storedTitleLogo = remember(titleLogoKey, titleLogos) {
+                titleLogoKey?.let(TitleLogoStore::logoFor)
+            }
             // A playlist imported onto this device (signed out, or YouTube
             // refused it) is the user's to rename and delete as well.
             val importEditable = remember(target.browseId, localPlaylists) {
@@ -5724,6 +5908,24 @@ private fun BitChordApp(
                         browseActions = null
                         scope.launch {
                             if (removeCustomCover(key) != null) {
+                                Toast.makeText(context, context.getString(R.string.failed), Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                },
+                hasCustomTitleLogo = storedTitleLogo != null,
+                onSetCustomTitleLogo = titleLogoKey?.let { key ->
+                    {
+                        browseActions = null
+                        pendingTitleLogoKey = key
+                        titleLogoPicker.launch("image/png")
+                    }
+                },
+                onRemoveCustomTitleLogo = titleLogoKey?.takeIf { storedTitleLogo != null }?.let { key ->
+                    {
+                        browseActions = null
+                        scope.launch {
+                            if (removeCustomTitleLogo(key) != null) {
                                 Toast.makeText(context, context.getString(R.string.failed), Toast.LENGTH_SHORT).show()
                             }
                         }
@@ -6951,6 +7153,108 @@ private fun coverKeyForTarget(
     }
 }
 
+/**
+ * Explore, as the pushed route Search's moods header opens.
+ *
+ * Its own composable rather than an inline call: `BitChordApp` is at the JVM's
+ * 64 KB method limit, and a page with this many arguments is exactly the kind
+ * of block the rest of this file already keeps out of it.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun ExploreRoutePage(
+    state: UiState<List<MoodGenreSection>>,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    refreshing: Boolean,
+    pullState: androidx.compose.material3.pulltorefresh.PullToRefreshState,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues,
+    onCategoryClick: (MoodGenre) -> Unit,
+    onRetry: () -> Unit,
+    onRefresh: () -> Unit,
+) {
+    ExploreScreen(
+        state = state,
+        listState = listState,
+        onCategoryClick = onCategoryClick,
+        onRetry = onRetry,
+        refreshing = refreshing,
+        onRefresh = onRefresh,
+        pullState = pullState,
+        contentPadding = contentPadding,
+    )
+}
+
+/**
+ * The faces on Search's empty page.
+ *
+ * The account's saved artists and subscriptions lead, because those are the
+ * ones the listener chose; Replay's most-played follow, so a signed-out device
+ * with listening on it still has a row. Deduplicated by browse id and capped —
+ * this is a strip to recognise people from, not the Artists shelf.
+ *
+ * A top-level function rather than a lambda inside `BitChordApp`: that
+ * composable is at the JVM's 64 KB method limit, and this is work it does not
+ * need inlined.
+ */
+private fun searchArtistShelf(
+    library: UiState<LibraryPage>,
+    summary: com.music.bitchord.data.stats.ReplaySummary?,
+): List<SearchArtist> {
+    val fromLibrary = (library as? UiState.Success)?.data?.shelves.orEmpty()
+        .filter { it.title == "Artists" || it.title == "Subscriptions" }
+        .flatMap { it.items }
+        .mapNotNull { item ->
+            val id = item.browseId ?: return@mapNotNull null
+            SearchArtist(
+                title = item.title,
+                browseId = id,
+                artworkUrl = item.thumbnailUrl,
+                subtitle = item.subtitle,
+            )
+        }
+    val fromHistory = summary?.artists.orEmpty().mapNotNull { artist ->
+        val id = artist.browseId ?: return@mapNotNull null
+        SearchArtist(
+            title = artist.title,
+            browseId = id,
+            artworkUrl = artist.artworkUrl,
+        )
+    }
+    return (fromLibrary + fromHistory).distinctBy { it.browseId }.take(12)
+}
+
+/** The first few categories of Explore, for Search's empty page's grid. */
+private fun searchMoodPreview(state: UiState<List<MoodGenreSection>>): List<MoodGenre> =
+    (state as? UiState.Success)?.data.orEmpty()
+        .flatMap { it.items }
+        .filter { it.thumbnailUrl != null }
+        .distinctBy { it.browseId to it.params }
+        .take(6)
+
+/**
+ * The registry key a browse target's title logo lives under, or null when the
+ * menu offers no title-logo action for it.
+ *
+ * Unlike a cover, a title logo is not namespaced: every album, playlist and
+ * local album already has a unique browse id, and the release page looks the
+ * logo up by exactly that id. [TitleLogoStore.keyFor] performs the same
+ * playlist normalisation the page does.
+ *
+ * Every album and every playlist qualifies, not only the account's own: a
+ * wordmark is this device's overlay, it changes nothing on YouTube, and it was
+ * the offline/local pages that had no way to get one — a downloaded release's
+ * page id is a `local:playlist:` id with no [UserPlaylist] or offline record
+ * behind it, so the old ownership tests refused the row for exactly those
+ * pages. Artists still have no title logo: their name is the page.
+ */
+private fun titleLogoKeyForTarget(target: BrowseTarget): String? {
+    val id = target.browseId ?: return null
+    return when (target.type) {
+        BrowseType.ALBUM, BrowseType.PLAYLIST -> id
+        else -> null
+    }
+}
+
 /** The stored cover for [key], read through the collected map so a write is seen. */
 private fun storedCoverFor(key: String?, covers: Map<String, PlaylistCover>): PlaylistCover? {
     if (key == null) return null
@@ -6981,6 +7285,14 @@ private suspend fun applyCustomCover(key: String, source: String): Throwable? =
             PlaylistCoverStore.setCover(key, source).exceptionOrNull()
         }
     }
+
+/** Writes a picked PNG as [key]'s title logo, returning the failure to show or null. */
+private suspend fun applyCustomTitleLogo(key: String, source: String): Throwable? =
+    com.music.bitchord.data.TitleLogoStore.setLogo(key, source).exceptionOrNull()
+
+/** Removes [key]'s title logo, returning the failure or null. */
+private suspend fun removeCustomTitleLogo(key: String): Throwable? =
+    com.music.bitchord.data.TitleLogoStore.removeLogo(key).exceptionOrNull()
 
 /** Removes [key]'s cover from wherever it was stored, returning the failure or null. */
 private suspend fun removeCustomCover(key: String): Throwable? =
@@ -7019,6 +7331,7 @@ private fun topBarTitleFor(
     is AppRoute.LibraryShowAll -> route.shelf.title
     is AppRoute.ArtistShelf -> route.shelf.title
     AppRoute.Moods -> stringResource(R.string.find_your_mood)
+    AppRoute.Explore -> stringResource(R.string.explore)
     AppRoute.AccountScrobbling -> stringResource(R.string.account_scrobbling)
     AppRoute.Sources -> stringResource(R.string.sources)
     AppRoute.ListenTogether -> stringResource(R.string.listen_together)
@@ -7031,5 +7344,6 @@ private fun topBarTitleFor(
     is AppRoute.SettingsChoice -> stringResource(route.choice.title)
     AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
     AppRoute.Replay -> stringResource(R.string.replay)
+    AppRoute.Blend, is AppRoute.BlendDetail -> "Blend"
     null -> shelfTitle ?: detailTitle ?: moodTitle ?: homeTitle
 }

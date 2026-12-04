@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -45,6 +47,7 @@ import androidx.compose.material.icons.rounded.NorthWest
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -69,6 +72,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.BrowseItem
 import com.music.bitchord.data.model.BrowseType
+import com.music.bitchord.data.model.MoodGenre
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.artworkAt
@@ -185,7 +189,19 @@ fun SearchScreen(
     onUnifiedLongPress: ((Song) -> Unit)? = null,
     /** True while at least one catalogue is still answering. */
     unifiedLoading: Boolean = false,
+    /**
+     * What the empty page shows above recent searches: this listener's artists
+     * and the first Explore categories. One value rather than five parameters
+     * because the phone's call site is a composable at the JVM's method limit,
+     * and the whole shelf is built in a `remember` lambda of its own.
+     */
+    searchShelf: SearchShelf? = null,
 ) {
+    val yourArtists = searchShelf?.artists.orEmpty()
+    val onArtistClick: (SearchArtist) -> Unit = searchShelf?.onArtistClick ?: {}
+    val moods = searchShelf?.moods.orEmpty()
+    val onMoodClick: (MoodGenre) -> Unit = searchShelf?.onMoodClick ?: {}
+    val onMoodsShowAll = searchShelf?.onShowAll
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -362,19 +378,75 @@ fun SearchScreen(
                         )
                     }
                 }
-                results == null -> if (history.isEmpty()) {
-                    item { MessageState(stringResource(Res.string.search_empty)) }
-                } else {
-                    recentSearches(
-                        history = history,
-                        currentSong = currentSong,
-                        isPlaying = isPlaying,
-                        onClick = onHistoryClick,
-                        onSongLongPress = onSongLongPress,
-                        onRemove = onHistoryRemove,
-                        onClear = onHistoryClear,
-                        onSongSwipe = onSongSwipe,
-                    )
+                results == null -> {
+                    // The empty page is the listener's own taste, not a blank
+                    // prompt: the artists they already listen to, and the moods
+                    // Explore has for them. Both are artwork only — a card here
+                    // is a picture to recognise, and a caption would turn six
+                    // covers into a wall of small type.
+                    if (yourArtists.isNotEmpty()) {
+                        item(key = "search:your-artists:header") {
+                            Text(
+                                text = "Your artists",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(
+                                    start = PAGE_GUTTER,
+                                    end = PAGE_GUTTER,
+                                    top = 8.dp,
+                                    bottom = 8.dp,
+                                ),
+                            )
+                        }
+                        item(key = "search:your-artists:row") {
+                            SearchArtistRow(artists = yourArtists, onClick = onArtistClick)
+                        }
+                    }
+                    val moodRows = moods.chunked(2)
+                    if (moodRows.isNotEmpty() || onMoodsShowAll != null) {
+                        item(key = "search:moods:header") {
+                            SearchMoodsHeader(
+                                onShowAll = onMoodsShowAll,
+                                modifier = Modifier.padding(top = 10.dp, bottom = 8.dp),
+                            )
+                        }
+                        items(
+                            items = moodRows,
+                            key = { row ->
+                                row.joinToString("|") { "${it.browseId}:${it.params}" }
+                            },
+                        ) { row ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                row.forEach { mood ->
+                                    SearchMoodCard(
+                                        item = mood,
+                                        onClick = { onMoodClick(mood) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                    if (history.isNotEmpty()) {
+                        recentSearches(
+                            history = history,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                            onClick = onHistoryClick,
+                            onSongLongPress = onSongLongPress,
+                            onRemove = onHistoryRemove,
+                            onClear = onHistoryClear,
+                            onSongSwipe = onSongSwipe,
+                        )
+                    } else if (yourArtists.isEmpty() && moods.isEmpty()) {
+                        item { MessageState(stringResource(Res.string.search_empty)) }
+                    }
                 }
                 results is UiState.Loading -> songListSkeleton(circular = filter == SearchFilter.ARTISTS)
                 results is UiState.Error -> item { MessageState(results.message) }
@@ -469,6 +541,127 @@ fun SearchScreen(
         }
     }
 }
+
+/**
+ * One face on Search's "Your artists" row.
+ *
+ * The browse id is the whole item: the cover is the label, and tapping it opens
+ * the artist page exactly as the same cover would from the library or a shelf.
+ */
+data class SearchArtist(
+    val title: String,
+    val browseId: String,
+    val artworkUrl: String? = null,
+    val subtitle: String = "",
+)
+
+/**
+ * Everything Search's empty page needs beyond the field and history.
+ *
+ * Artists and moods are artwork-only rows, and their taps are the app's own
+ * navigation, so the page can be handed one finished value — which is also what
+ * keeps the phone's call site from growing five arguments at a composable that
+ * is already at the JVM's 64 KB method limit.
+ */
+data class SearchShelf(
+    val artists: List<SearchArtist> = emptyList(),
+    val moods: List<MoodGenre> = emptyList(),
+    val onArtistClick: (SearchArtist) -> Unit = {},
+    val onMoodClick: (MoodGenre) -> Unit = {},
+    /** Opens the full Explore page; null hides the moods header and grid. */
+    val onShowAll: (() -> Unit)? = null,
+)
+
+/** A row of circular artist portraits, edges scrolling past the page gutter. */
+@Composable
+private fun SearchArtistRow(
+    artists: List<SearchArtist>,
+    onClick: (SearchArtist) -> Unit,
+) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        items(items = artists, key = { it.browseId.ifBlank { it.title } }) { artist ->
+            AsyncImage(
+                model = artist.artworkUrl,
+                contentDescription = artist.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(ARTIST_BUBBLE)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { onClick(artist) },
+            )
+        }
+    }
+}
+
+/** `Moods & genres for you >` — the whole row is the way into Explore. */
+@Composable
+private fun SearchMoodsHeader(
+    onShowAll: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (onShowAll != null) Modifier.clickable(onClick = onShowAll) else Modifier)
+            .padding(horizontal = PAGE_GUTTER),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "Moods & genres for you",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        if (onShowAll != null) {
+            Icon(
+                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * A mood's own cover and nothing else.
+ *
+ * Explore's card carries the title across the artwork; here the picture is the
+ * label, so the card draws only the cover (over its stripe colour while it
+ * loads) and leaves the words to the screen that lists every category.
+ */
+@Composable
+private fun SearchMoodCard(
+    item: MoodGenre,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val fallback = item.stripeColor
+        ?.let { Color(it.toInt()) }
+        ?: MaterialTheme.colorScheme.surfaceVariant
+    Box(
+        modifier = modifier
+            .aspectRatio(1.5f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(fallback)
+            .clickable(onClick = onClick),
+    ) {
+        item.thumbnailUrl?.let { artwork ->
+            AsyncImage(
+                model = artwork,
+                contentDescription = item.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+/** Diameter of an artist bubble on the empty Search page. */
+private val ARTIST_BUBBLE = 88.dp
 
 private data class SearchSection(val title: String?, val rows: List<SearchResult>)
 

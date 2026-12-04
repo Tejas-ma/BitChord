@@ -4,7 +4,6 @@ import android.content.Context
 import com.music.bitchord.R
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
-import com.music.bitchord.data.model.youTubeThumbnailFallback
 import com.my.kizzy.rpc.KizzyRPC
 import com.my.kizzy.rpc.RpcImage
 import java.util.Locale
@@ -117,14 +116,14 @@ class DiscordRPC(
             // thumbnail our lists use is 160px and reads soft blown up to the
             // 96dp sleeve in a presence card.
             //
-            // A track with no artwork — or with artwork Discord can't reach,
-            // which is anything that isn't an http URL — sends none, and Discord
-            // draws the BitChord application's own icon in its place.
-            // Discord fetches it with no fallback, so a YouTube cover goes at
-            // the size every video has rather than one an old upload 404s on.
-            largeImage = song.artworkAt(ART_PX)
-                ?.let { youTubeThumbnailFallback(it) ?: it }
-                ?.takeIf { it.startsWith("http") }
+            // Covers resolved by [DiscordArtwork]: a public URL is used as-is
+            // (old uploads downgraded to the rendition every video has), a local
+            // embedded/folder/custom cover is sent only if a cover host
+            // registered a public copy for it, and otherwise no asset is sent
+            // so Discord draws BitChord's own icon rather than a broken sleeve.
+            // Custom local playlist covers and downloaded files take the same
+            // path as any other track.
+            largeImage = DiscordArtwork.forSong(song.artworkAt(ART_PX), song.localUri)
                 ?.let(RpcImage::ExternalImage),
             smallImage = null,
             // The card's optional third information line. Kept absent for
@@ -153,7 +152,7 @@ class DiscordRPC(
         context.getString(R.string.app_name).removeSuffix(" Dev")
 
     companion object {
-        const val PROJECT_URL = "https://github.com/kushagrasinghx/BitChord"
+        const val PROJECT_URL = "https://github.com/Tejas-ma/BitChord"
 
         const val DEFAULT_BUTTON_1 = "Listen on YouTube Music"
         const val DEFAULT_BUTTON_2 = "Visit BitChord"

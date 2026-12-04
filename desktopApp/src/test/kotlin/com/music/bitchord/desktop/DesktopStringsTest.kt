@@ -12,7 +12,7 @@ class DesktopStringsTest {
     @Test
     fun `every language offered has a catalogue behind it`() {
         DesktopStrings.available
-            .filter { it.tag.isNotBlank() }
+            .filter { it.tag.isNotBlank() && it.tag != "morse" && it.tag != "binary" }
             .forEach { language ->
                 val stream = DesktopStrings::class.java.getResourceAsStream("/strings/${language.tag}.xml")
                 assertTrue(stream != null, "no catalogue for ${language.tag}")
@@ -25,7 +25,7 @@ class DesktopStringsTest {
         val english = keysIn("/strings/desktop-en.xml")
         assertTrue(english.size > 50, "the desktop catalogue looks empty")
         DesktopStrings.available
-            .filter { it.tag.isNotBlank() && it.tag != "en" }
+            .filter { it.tag.isNotBlank() && it.tag != "en" && it.tag != "morse" && it.tag != "binary" }
             .forEach { language ->
                 val theirs = keysIn("/strings/desktop-${language.tag}.xml")
                 val missing = english - theirs

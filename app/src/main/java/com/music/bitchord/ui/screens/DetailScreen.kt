@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -133,6 +134,7 @@ import com.music.bitchord.data.LocalGroups
 import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.PlaylistCover
 import com.music.bitchord.data.PlaylistCoverStore
+import com.music.bitchord.data.TitleLogoStore
 import com.music.bitchord.data.matchesSearch
 import com.music.bitchord.data.sortedForLibrary
 import com.music.bitchord.data.useTrackTags
@@ -204,7 +206,7 @@ private const val ARTIST_PHOTO_RATIO = 0.95f
 private const val SLEEVE_FRACTION = 0.76f
 
 /** ...and of its height, so a landscape window still shows the title under it. */
-private const val SLEEVE_MAX_HEIGHT = 0.5f
+private const val SLEEVE_MAX_HEIGHT = 0.56f
 
 private val SLEEVE_SHAPE = RoundedCornerShape(12.dp)
 private val SLEEVE_SHADOW = 18.dp
@@ -581,7 +583,16 @@ fun DetailScreen(
                 // the narrow one it was written for.
                 val artHeight = (maxWidth / ARTIST_PHOTO_RATIO).coerceAtMost(maxHeight * 0.6f)
                 val sleeveSize = (maxWidth * SLEEVE_FRACTION).coerceAtMost(maxHeight * SLEEVE_MAX_HEIGHT)
-                val fullBleedSleeve = fullBleedArtwork && maxWidth <= maxHeight * FULL_BLEED_MAX_HEIGHT
+                // A tablet or a landscape window is wide but not tall: the square
+                // bleed would stand taller than the window, so it used to fall back
+                // to a sleeve capped at half the height — a small picture in the
+                // middle of a large page. There it becomes a hero band instead,
+                // the page's full width and a fixed share of its height, with the
+                // art cropped rather than shrunk.
+                val wideHero = maxWidth > maxHeight
+                val fullBleedSleeve = fullBleedArtwork &&
+                    (maxWidth <= maxHeight * FULL_BLEED_MAX_HEIGHT || wideHero)
+                val fullBleedHeight = if (wideHero) maxHeight * 0.58f else null
                 // A folder's grid view: the same column count the Library's
                 // "Show all" grids reach at this width.
                 val gridColumns = libraryGrid(maxWidth - PAGE_GUTTER * 2).columns
@@ -620,6 +631,7 @@ fun DetailScreen(
                         palette = palette,
                         sleeveSize = sleeveSize,
                         fullBleed = fullBleedSleeve,
+                        fullBleedHeight = fullBleedHeight,
                         canvas = visibleCanvas,
                         songs = songs,
                         onPlay = { onPlay(songs) },
@@ -955,6 +967,13 @@ private fun ReleaseHeader(
      * one. Everything under it is unchanged.
      */
     fullBleed: Boolean,
+    /**
+     * The bleed's height when it is a wide hero band rather than a square, or
+     * null for the square a phone's page draws. A wide window has no room for a
+     * square the page's width, and cropping one to a band is how a tablet's
+     * header keeps the artwork instead of shrinking it to a tile.
+     */
+    fullBleedHeight: Dp? = null,
     canvas: CanvasArtwork?,
     songs: List<Song>,
     onPlay: () -> Unit,
@@ -979,6 +998,28 @@ private fun ReleaseHeader(
     var customCoverFailed by remember(customFile?.absolutePath, coverVersion) { mutableStateOf(false) }
     val useCustomCover = customFile != null && !customCoverFailed
     val context = LocalPlatformContext.current
+    // A custom PNG title logo for this album, playlist or local album. Read
+    // through the store's collected map so setting or removing one redraws the
+    // header without reopening the page. Drawn in both header layouts: over the
+    // full-bleed art and in the framed sleeve layout, bounded so it never
+    // pushes the credit or Play/Shuffle off the page.
+    val titleLogos by TitleLogoStore.logos.collectAsStateWithLifecycle()
+    val titleLogo = remember(page.browseId, titleLogos) {
+        TitleLogoStore.logoFor(page.browseId)?.takeIf { File(it.path).isFile }
+    }
+    val titleLogoModel: Any? = remember(titleLogo?.path, titleLogo?.hash) {
+        titleLogo?.let { logo ->
+            // Keyed on the hash for the same reason a cover is: the path is
+            // unchanged when a logo is replaced, and Coil would otherwise keep
+            // drawing the previous bitmap from memory.
+            val key = "title-logo:${logo.path}:${logo.hash}"
+            ImageRequest.Builder(context)
+                .data(File(logo.path))
+                .memoryCacheKey(key)
+                .diskCacheKey(key)
+                .build()
+        }
+    }
     val coverModel: Any? = remember(customFile, coverVersion, useCustomCover, page.thumbnailUrl) {
         if (useCustomCover && customFile != null) {
             val key = "playlist-cover:${customFile.absolutePath}:$coverVersion"
@@ -1020,7 +1061,7 @@ private fun ReleaseHeader(
                         val height = (placeable.height - FULL_BLEED_TITLE_OVERLAP.roundToPx()).coerceAtLeast(0)
                         layout(placeable.width, height) { placeable.place(0, 0) }
                     }
-                    .aspectRatio(1f),
+                    .let { if (fullBleedHeight != null) it.height(fullBleedHeight) else it.aspectRatio(1f) },
             ) {
                 var canvasCover by remember(canvas) { mutableStateOf(0f) }
                 AsyncImage(
@@ -1118,15 +1159,47 @@ private fun ReleaseHeader(
         }
 
         Spacer(Modifier.height(20.dp))
-        Text(
-            text = page.title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = palette.onBackground,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = HEADER_GUTTER),
-        )
+        if (titleLogoModel != null) {
+            // `ContentScale.Fit` inside a bounded box: a wide wordmark gets the
+            // page's width, a tall one stops at the height cap rather than
+            // running into the credit line below. The description carries the
+            // title so screen readers still announce the release.
+            // A wordmark is meant to be the loudest thing on the header, so it
+            // gets a larger cap than a text title needs: a wide logo fills the
+            // page's width, a tall one stops short of the credit below, and the
+            // full-bleed header has room for more than the framed one.
+            val logoMaxHeight = when {
+                bleed -> 124.dp
+                fullBleedHeight != null -> 116.dp
+                else -> 96.dp
+            }
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = HEADER_GUTTER)
+                    .fillMaxWidth(if (bleed) 0.8f else 0.88f)
+                    .heightIn(max = logoMaxHeight),
+                contentAlignment = Alignment.Center,
+            ) {
+                AsyncImage(
+                    model = titleLogoModel,
+                    contentDescription = page.title,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = logoMaxHeight),
+                )
+            }
+        } else {
+            Text(
+                text = page.title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = palette.onBackground,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = HEADER_GUTTER),
+            )
+        }
         if (credit.isNotBlank()) {
             Spacer(Modifier.height(2.dp))
             Text(

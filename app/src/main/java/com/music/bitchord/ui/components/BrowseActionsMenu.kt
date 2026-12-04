@@ -139,6 +139,16 @@ fun BrowseActionsMenu(
     /** Null unless [hasCustomCover] and the playlist is editable. */
     onRemoveCustomCover: (() -> Unit)? = null,
     /**
+     * Whether this album or playlist already draws a custom PNG title logo.
+     * Independent of [hasCustomCover]: a release can have one, both, or
+     * neither.
+     */
+    hasCustomTitleLogo: Boolean = false,
+    /** Set custom PNG title logo; null where the collection cannot be edited here. */
+    onSetCustomTitleLogo: (() -> Unit)? = null,
+    /** Null unless [hasCustomTitleLogo]. */
+    onRemoveCustomTitleLogo: (() -> Unit)? = null,
+    /**
      * Whether this playlist or album is currently locked behind the device PIN.
      * Only meaningful when [onToggleLock] is supplied, which the caller does
      * for a playlist or an album — the two things a lock can protect.
@@ -292,6 +302,14 @@ fun BrowseActionsMenu(
             if (hasCustomCover) {
                 onRemoveCustomCover?.let {
                     ActionRow(SfIcons.Trash, stringResource(R.string.remove_custom_cover), onClick = it)
+                }
+            }
+            onSetCustomTitleLogo?.let {
+                ActionRow(SfIcons.Pencil, stringResource(R.string.set_custom_title_logo), onClick = it)
+            }
+            if (hasCustomTitleLogo) {
+                onRemoveCustomTitleLogo?.let {
+                    ActionRow(SfIcons.Trash, stringResource(R.string.remove_custom_title_logo), onClick = it)
                 }
             }
             if (onRename != null) {

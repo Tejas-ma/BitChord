@@ -96,6 +96,12 @@ fun LibraryScreen(
      * their placeholders while the history is read, or nothing at all.
      */
     replay: @Composable () -> Unit,
+    /**
+     * Library → Blend: the way in to paired playlists. A slot rather than a
+     * link, because the phone and the desktop draw it differently and neither
+     * should have to know how the other navigates.
+     */
+    blend: (@Composable () -> Unit)? = null,
     onSignIn: () -> Unit,
     onRetry: () -> Unit,
     refreshing: Boolean,
@@ -141,6 +147,7 @@ fun LibraryScreen(
                 }
             }
             item(key = "replay") { replay() }
+            blend?.let { entry -> item(key = "blend") { entry() } }
             if (links.isNotEmpty()) {
                 item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
             }

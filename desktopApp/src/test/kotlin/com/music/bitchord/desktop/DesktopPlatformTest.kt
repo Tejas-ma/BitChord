@@ -127,6 +127,10 @@ class DesktopPlatformTest {
     @Test
     fun `Windows and unknown platforms`() {
         assertEquals(listOf("-windows-x64-setup.exe"), DesktopUpdateChecker.installerSuffixes("windows", "x64"))
+        assertEquals(
+            listOf("-windows-arm64-setup.exe", "-windows-aarch64-setup.exe"),
+            DesktopUpdateChecker.installerSuffixes("windows", "arm64"),
+        )
         assertTrue(DesktopUpdateChecker.installerSuffixes("plan9", "x64").isEmpty())
     }
 }

@@ -70,9 +70,17 @@ env:
 
 jobs:
   windows:
-    name: Windows · installer, portable zip
-    runs-on: windows-2025
+    name: Windows · ${{ matrix.arch }} installer, portable zip
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            arch: x64
+          - runner: windows-11-arm
+            arch: arm64
 
     # `secrets` is not an accepted name in any `if:` expression (not at job
     # level and not at step level), so asking whether the SignPath token exists
@@ -157,7 +165,7 @@ jobs:
           Remove-Item Env:ANDROID_SDK_ROOT -ErrorAction SilentlyContinue
           $log = Join-Path $env:RUNNER_TEMP 'native-build.log'
           .\gradlew.bat :desktopApp:windowsNatives `
-            "-Pbitchord.skipAndroid=true" `
+            "-Pbitchord.skipAndroid=true" "-Pbitchord.arch=${{ matrix.arch }}" `
             --no-daemon --stacktrace 2>&1 | Tee-Object -FilePath $log
           if ($LASTEXITCODE -ne 0) {
             # Reading a step's log needs an account that can see the repository;
@@ -182,7 +190,7 @@ jobs:
           Remove-Item Env:ANDROID_HOME -ErrorAction SilentlyContinue
           Remove-Item Env:ANDROID_SDK_ROOT -ErrorAction SilentlyContinue
           .\gradlew.bat :shared:jvmTest :desktopUi:jvmTest :desktopApp:test `
-            "-Pbitchord.skipAndroid=true" "-Pbitchord.version=${{ steps.version.outputs.value }}" `
+            "-Pbitchord.skipAndroid=true" "-Pbitchord.arch=${{ matrix.arch }}" "-Pbitchord.version=${{ steps.version.outputs.value }}" `
             --no-daemon --stacktrace
 
       # A step log needs an account that can see the repository; the JUnit
@@ -191,11 +199,13 @@ jobs:
       # guessed, so the reports of the three test tasks are uploaded whether or
       # not the run is readable. Nothing to upload is ignored: a native build
       # failure earlier in the job never reaches the tests at all.
+      # Always and per-architecture: a failure on arm64 must neither cancel x64 nor make the two
+      # jobs contend for one artifact name.
       - name: Upload the test reports
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: windows-test-reports
+          name: windows-${{ matrix.arch }}-test-reports
           path: |
             shared/build/reports/tests/
             shared/build/test-results/
@@ -219,7 +229,7 @@ jobs:
           Remove-Item Env:ANDROID_HOME -ErrorAction SilentlyContinue
           Remove-Item Env:ANDROID_SDK_ROOT -ErrorAction SilentlyContinue
           .\gradlew.bat :desktopApp:createDistributable `
-            "-Pbitchord.skipAndroid=true" "-Pbitchord.version=${{ steps.version.outputs.value }}" `
+            "-Pbitchord.skipAndroid=true" "-Pbitchord.arch=${{ matrix.arch }}" "-Pbitchord.version=${{ steps.version.outputs.value }}" `
             --no-daemon --stacktrace
 
       # The point of the whole exercise: a packaged app that is missing the
@@ -303,10 +313,10 @@ jobs:
 
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           $outputDir = (Resolve-Path dist).Path
-          & $env:ISCC "/DAppVersion=$env:VERSION" "/O$outputDir" $script
+          & $env:ISCC "/DAppVersion=$env:VERSION" "/DAppArch=${{ matrix.arch }}" "/O$outputDir" $script
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
 
-          $setup = Join-Path $outputDir "BitChord-$env:VERSION-windows-x64-setup.exe"
+          $setup = Join-Path $outputDir "BitChord-$env:VERSION-windows-${{ matrix.arch }}-setup.exe"
           $item = Get-Item $setup -ErrorAction SilentlyContinue
           if (-not $item -or $item.Length -le 0) { throw "Inno Setup produced a missing or empty setup: $setup" }
           Write-Host "Inno Setup wizard: $($item.FullName) ($($item.Length) bytes)"
@@ -325,7 +335,7 @@ jobs:
 
           # 7z is not guaranteed on PATH. Prefer it (it preserves the tree exactly), then the
           # standard install location, then the built-in Compress-Archive.
-          $portable = "dist/BitChord-$env:VERSION-windows-x64-portable.zip"
+          $portable = "dist/BitChord-$env:VERSION-windows-${{ matrix.arch }}-portable.zip"
           $sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue).Source
           if (-not $sevenZip) {
             $candidate = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
@@ -352,7 +362,7 @@ jobs:
           # Uploading an empty file is worse than failing here, where the name says which one.
           $artifacts = @(
             $portable,
-            "dist/BitChord-$env:VERSION-windows-x64-setup.exe"
+            "dist/BitChord-$env:VERSION-windows-${{ matrix.arch }}-setup.exe"
           )
           foreach ($artifact in $artifacts) {
             $item = Get-Item $artifact -ErrorAction SilentlyContinue
@@ -368,8 +378,8 @@ jobs:
         id: upload-setup
         uses: actions/upload-artifact@v7
         with:
-          name: BitChord-${{ steps.version.outputs.value }}-windows-x64-setup
-          path: dist/BitChord-${{ steps.version.outputs.value }}-windows-x64-setup.exe
+          name: BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-setup
+          path: dist/BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-setup.exe
           if-no-files-found: error
           archive: false
           compression-level: 0
@@ -378,8 +388,8 @@ jobs:
         id: upload-portable
         uses: actions/upload-artifact@v7
         with:
-          name: BitChord-${{ steps.version.outputs.value }}-windows-x64-portable
-          path: dist/BitChord-${{ steps.version.outputs.value }}-windows-x64-portable.zip
+          name: BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-portable
+          path: dist/BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-portable.zip
           if-no-files-found: error
           archive: false
           compression-level: 0
@@ -412,7 +422,7 @@ jobs:
         if: ${{ steps.signpath.outcome == 'success' }}
         shell: pwsh
         run: |
-          $name = "BitChord-${{ steps.version.outputs.value }}-windows-x64-setup.exe"
+          $name = "BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-setup.exe"
           $signed = Get-ChildItem 'signed' -Recurse -Filter $name -File -ErrorAction SilentlyContinue |
             Select-Object -First 1
           if (-not $signed) { throw "SignPath returned no $name" }
@@ -423,8 +433,8 @@ jobs:
         if: ${{ steps.signpath.outcome == 'success' }}
         uses: actions/upload-artifact@v7
         with:
-          name: BitChord-${{ steps.version.outputs.value }}-windows-x64-setup
-          path: dist/BitChord-${{ steps.version.outputs.value }}-windows-x64-setup.exe
+          name: BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-setup
+          path: dist/BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-setup.exe
           if-no-files-found: error
           archive: false
           overwrite: true

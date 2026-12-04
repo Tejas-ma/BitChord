@@ -281,6 +281,8 @@ internal object DesktopPlayerSettings : PlayerSettingsSource {
     override val prioritizeSpotifyCanvas = MutableStateFlow(false)
     // No desktop control for this one; the player's mix pulse keeps the phone's default.
     override val reduceAnimation = MutableStateFlow(false)
+    // Written by Settings → Appearance; the sleeve and the wallpaper effect both read it.
+    override val liveMediaCoverEnabled: StateFlow<Boolean> = DesktopAppearanceSettings.liveMediaCoverEnabled
     // "Reduce blur" is the window's own setting: the Settings sheet writes
     // [DesktopAppearanceSettings], and the player's drawers and frost read it here.
     override val reduceDynamicBlur: StateFlow<Boolean> = DesktopAppearanceSettings.reduceDynamicBlur
