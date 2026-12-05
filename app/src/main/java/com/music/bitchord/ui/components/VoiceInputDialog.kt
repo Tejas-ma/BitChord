@@ -221,6 +221,8 @@ fun VoiceInputDialog(
 
                     RecognitionResult.Unsupported -> problem = context.getString(R.string.song_mic_unavailable)
 
+                    RecognitionResult.NoMicrophone -> problem = context.getString(R.string.song_mic_unavailable)
+
                     is RecognitionResult.Failed -> problem = result.reason
                 }
             }

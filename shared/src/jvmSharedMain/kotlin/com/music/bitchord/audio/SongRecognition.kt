@@ -66,8 +66,26 @@ sealed interface RecognitionResult {
 
     data object Unsupported : RecognitionResult
 
+    /**
+     * No capture device exists at all — a desktop with no microphone, or a PC
+     * whose audio stack exposes no `TargetDataLine`. Kept apart from
+     * [Unsupported] (no recogniser backend) and [Failed] (a line that exists but
+     * would not open, which a retry or another device can fix) so the sheet can
+     * say "No microphone detected" rather than a generic failure.
+     */
+    data object NoMicrophone : RecognitionResult
+
     data class Failed(val reason: String) : RecognitionResult
 }
+
+/**
+ * What a listen answers when the platform has no capture line at all.
+ *
+ * Pulled out of [SongRecognition.listen] so the mic-less answer the desktop
+ * sheet shows is covered by a test on a machine that does have a microphone.
+ */
+internal fun recognitionUnavailable(available: Boolean): RecognitionResult =
+    if (available) RecognitionResult.Silent else RecognitionResult.NoMicrophone
 
 /**
  * Shazam's discovery endpoint, with no key and no account.
@@ -248,7 +266,7 @@ class SongRecognition(
         /** Called as each stage of the fallback cascade starts. */
         onStage: (RecognitionStage) -> Unit = {},
     ): RecognitionResult {
-        if (!recorder.isAvailable) return RecognitionResult.Unsupported
+        if (!recorder.isAvailable) return recognitionUnavailable(available = false)
         val scoring = CoroutineScope(Dispatchers.Default + SupervisorJob())
         val announced = AtomicBoolean(false)
         val announce = { if (announced.compareAndSet(false, true)) onCaptureComplete() }

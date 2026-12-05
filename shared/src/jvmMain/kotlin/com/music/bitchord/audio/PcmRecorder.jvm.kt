@@ -3,8 +3,8 @@ package com.music.bitchord.audio
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import javax.sound.sampled.AudioFormat
-import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.DataLine
+import javax.sound.sampled.Mixer
 import javax.sound.sampled.TargetDataLine
 import kotlin.math.roundToInt
 
@@ -17,21 +17,27 @@ import kotlin.math.roundToInt
  * [PcmRecording] carries that actual rate, so the recognisers resample from it
  * rather than mislabelling it.
  *
- * Candidates are probed rather than assumed: each rate is asked for with
- * [AudioSystem.isLineSupported] before a line is opened, mono first and stereo
- * after it, which is what lets a mixer that has no mono 48 kHz line still
- * record.
+ * Candidates are probed rather than assumed: every capture-capable mixer is
+ * enumerated (PulseAudio/PipeWire/default first on Linux), and each one is asked
+ * for 48, 44.1 and 16 kHz in mono and stereo before an open error is reported.
  *
  * A machine with no capture device (or no permission to use one) answers
  * [isAvailable] false rather than throwing.
  */
 actual class PcmRecorder actual constructor() {
 
+    /**
+     * Whether any mixer exposes a capture line in a format this recorder probes.
+     *
+     * Enumerated rather than asked of the system default: a PC with no
+     * microphone has no capture-capable mixer at all, which is the state the
+     * Identify-song sheet reports as "No microphone detected" instead of an
+     * open error.
+     */
     actual val isAvailable: Boolean
-        get() = CANDIDATES.any { (rate, channels) ->
-            runCatching { AudioSystem.isLineSupported(lineInfo(rate, channels)) }
-                .getOrDefault(false)
-        }
+        get() = runCatching {
+            DesktopMicrophones.availability() == MicAvailability.AVAILABLE
+        }.getOrDefault(false)
 
     /**
      * The line in flight, if any, so [stop] can close it from another thread.
@@ -59,13 +65,16 @@ actual class PcmRecorder actual constructor() {
     ): PcmRecording? =
         withContext(Dispatchers.IO) {
             if (durationMs <= 0) return@withContext null
-            // A device that has no usable line at one rate may still have one
-            // at the next, so a failure falls through to the next candidate
-            // instead of ending the capture.
-            for ((rate, channels) in CANDIDATES) {
-                val line = openLine(rate, channels) ?: continue
-                val recording = readLine(line, durationMs, onAmplitude, checkpointMs, onCheckpoint)
-                if (recording != null) return@withContext recording
+            // Every capture-capable mixer, in platform priority order, then every
+            // supported PCM format on it. A raw ALSA node that is busy simply
+            // falls through to PulseAudio/PipeWire on the next turn of the loop.
+            val mixers = runCatching { DesktopMicrophones.orderedMixers() }.getOrDefault(emptyList())
+            for (mixer in mixers) {
+                for ((rate, channels) in MicDiscoveryRules.FORMAT_CANDIDATES) {
+                    val line = openLine(mixer, rate, channels) ?: continue
+                    val recording = readLine(line, durationMs, onAmplitude, checkpointMs, onCheckpoint)
+                    if (recording != null) return@withContext recording
+                }
             }
             null
         }
@@ -164,12 +173,12 @@ actual class PcmRecorder actual constructor() {
      * The line's returned format may still differ from the requested one;
      * [readLine] reads it back and tags the samples with it.
      */
-    private fun openLine(rate: Int, channels: Int): TargetDataLine? {
+    private fun openLine(mixer: Mixer, rate: Int, channels: Int): TargetDataLine? {
         val format = formatAt(rate, channels)
         val info = DataLine.Info(TargetDataLine::class.java, format)
-        if (!runCatching { AudioSystem.isLineSupported(info) }.getOrDefault(false)) return null
+        if (!runCatching { mixer.isLineSupported(info) }.getOrDefault(false)) return null
         val line = try {
-            AudioSystem.getLine(info) as? TargetDataLine
+            mixer.getLine(info) as? TargetDataLine
         } catch (unavailable: Exception) {
             null
         } ?: return null
@@ -177,6 +186,8 @@ actual class PcmRecorder actual constructor() {
             line.open(format)
             line
         } catch (unavailable: Exception) {
+            // Busy, permission-denied and format-refused mixers all land here;
+            // the next mixer/format is still worth trying.
             runCatching { line.close() }
             null
         }
@@ -196,27 +207,7 @@ actual class PcmRecorder actual constructor() {
         runCatching { line.close() }
     }
 
-    private fun lineInfo(rate: Int, channels: Int): DataLine.Info =
-        DataLine.Info(TargetDataLine::class.java, formatAt(rate, channels))
-
     private fun formatAt(rate: Int, channels: Int): AudioFormat =
         AudioFormat(rate.toFloat(), 16, channels, true, false)
 
-    private companion object {
-        /**
-         * Probed in order of usefulness. 16 kHz needs no resampling; 48 and
-         * 44.1 kHz are the rates a desktop mixer most often exposes when 16 is
-         * refused. Mono is preferred because the recognisers mix down anyway,
-         * with the stereo line of the same rate as its fallback.
-         */
-        val CANDIDATES = listOf(
-            SAMPLE_RATE to 1,
-            48_000 to 1,
-            44_100 to 1,
-            32_000 to 1,
-            16_000 to 2,
-            48_000 to 2,
-            44_100 to 2,
-        )
-    }
 }

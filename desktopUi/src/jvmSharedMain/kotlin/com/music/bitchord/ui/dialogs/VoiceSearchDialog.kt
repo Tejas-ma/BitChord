@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,6 +31,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -38,12 +42,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.music.bitchord.audio.DesktopMicrophones
 import com.music.bitchord.audio.LiveLevelMeter
+import com.music.bitchord.audio.MicrophoneDevice
 import com.music.bitchord.audio.RecognitionResult
 import com.music.bitchord.audio.RecognitionStage
 import com.music.bitchord.audio.RecognizedSong
 import com.music.bitchord.audio.SongRecognition
 import com.music.bitchord.audio.speechToText
+import com.music.bitchord.ui.player.PlayerSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 
 /** Which of the microphone's two jobs a dialog was opened for. */
 enum class VoiceAction { VOICE_SEARCH, IDENTIFY_SONG }
@@ -111,6 +121,11 @@ fun VoiceSearchDialog(
     var problem by remember { mutableStateOf<String?>(null) }
     var captureProgress by remember { mutableFloatStateOf(0f) }
     val levels = remember { mutableStateListOf<Float>() }
+    // The input picker: only worth showing when the machine actually has more
+    // than one capture mixer, which is common on Linux (PipeWire plus the raw
+    // ALSA nodes it owns) and on a desktop with an interface and a webcam.
+    var devices by remember { mutableStateOf<List<MicrophoneDevice>>(emptyList()) }
+    var selectedDevice by remember { mutableStateOf(DesktopMicrophones.selectedId) }
 
     val recognition = remember { SongRecognition() }
     val speech = remember { speechToText() }
@@ -182,6 +197,12 @@ fun VoiceSearchDialog(
                             ?: "Nothing recognised that. Try again while the track plays, or hum or sing a line of it."
                     }
 
+                    RecognitionResult.NoMicrophone -> {
+                        stage = VoiceStage.PROBLEM
+                        problem = "No microphone detected. Connect one, or enable an input in " +
+                            "your system's sound settings, then choose Try again."
+                    }
+
                     RecognitionResult.Silent -> {
                         stage = VoiceStage.PROBLEM
                         problem = "That was silence — turn the music up, or hold the microphone closer."
@@ -194,10 +215,22 @@ fun VoiceSearchDialog(
 
                     is RecognitionResult.Failed -> {
                         stage = VoiceStage.PROBLEM
-                        problem = result.reason
+                        problem = result.reason.ifBlank {
+                            "The microphone could not be opened. It may be in use by another " +
+                                "app, blocked by a permission prompt, or not support the " +
+                                "formats BitChord records. Try again, or pick another input."
+                        }
                     }
                 }
             }
+        }
+    }
+
+    // Enumerated off the UI thread: asking every mixer what it supports can walk
+    // the whole audio stack, and on a fresh PipeWire session it is not instant.
+    LaunchedEffect(Unit) {
+        devices = withContext(Dispatchers.IO) {
+            runCatching { DesktopMicrophones.devices() }.getOrDefault(emptyList())
         }
     }
 
@@ -247,6 +280,19 @@ fun VoiceSearchDialog(
                         .height(64.dp)
                         .padding(top = 4.dp),
                 )
+                if (action == VoiceAction.IDENTIFY_SONG && devices.size > 1) {
+                    MicrophonePicker(
+                        devices = devices,
+                        selectedId = selectedDevice,
+                        onSelect = { id ->
+                            selectedDevice = id
+                            DesktopMicrophones.selectedId = id
+                            // Re-opens with the chosen mixer; the previous line is
+                            // closed by the old attempt's dispose before this runs.
+                            attempt++
+                        },
+                    )
+                }
                 Spacer(Modifier.height(14.dp))
                 when (stage) {
                     VoiceStage.LISTENING -> {
@@ -426,12 +472,63 @@ fun VoiceSearchDialog(
 }
 
 /**
- * The last few amplitude readings, drawn as a centred bar waveform.
+ * The microphone's input picker, shown only when the machine has more than one.
  *
- * It is fed by the microphone itself — speech-to-text's RMS and the capture's
- * amplitude — so a quiet room is a flat line and a playing track is not, which
- * is the difference between "it is listening" and "it is listening and hearing
- * something".
+ * On Linux this is the difference between PipeWire's working line and a raw
+ * `hw:` node that refuses capture; on Windows and macOS it lets somebody pick
+ * the interface they are actually listening through.
+ */
+@Composable
+private fun MicrophonePicker(
+    devices: List<MicrophoneDevice>,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val label = devices.firstOrNull { it.id == selectedId }?.name
+        ?: "Automatic"
+    Box {
+        TextButton(onClick = { open = true }) {
+            Text(
+                "Input: $label",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White.copy(alpha = 0.62f),
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Automatic") },
+                onClick = {
+                    open = false
+                    onSelect(DesktopMicrophones.AUTOMATIC)
+                },
+            )
+            devices.forEach { device ->
+                DropdownMenuItem(
+                    text = { Text(device.name, maxLines = 1) },
+                    onClick = {
+                        open = false
+                        onSelect(device.id)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A live, mirrored bar waveform fed by the capture's own amplitude readings.
+ *
+ * Each bar eases toward its latest reading rather than jumping to it — a fast
+ * attack and a slower release, which is how a hardware level meter behaves — so
+ * a voice or a track reads as movement instead of a flicker. When the sheet is
+ * not listening (matching, an error, no microphone) the bars fall back to a thin
+ * centre line, and "Reduce animation" removes the easing loop altogether and
+ * draws the flat line directly.
+ *
+ * The readings themselves are already normalised to 0..1 by [LiveLevelMeter]
+ * and the capture's [com.music.bitchord.audio.amplitudeOf], so this only has to
+ * smooth and draw them.
  */
 @Composable
 private fun Waveform(
@@ -439,20 +536,63 @@ private fun Waveform(
     active: Boolean,
     modifier: Modifier,
 ) {
+    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val shown = remember {
+        mutableStateListOf<Float>().apply { repeat(WAVE_BARS) { add(0f) } }
+    }
+    LaunchedEffect(active, reduceAnimation) {
+        if (reduceAnimation) {
+            // No easing loop: a still frame at the current average, or a flat line
+            // when there is nothing to show.
+            val average = if (active) {
+                levels.takeLast(WAVE_BARS).average().takeIf { !it.isNaN() }?.toFloat() ?: 0f
+            } else {
+                0f
+            }
+            for (index in shown.indices) shown[index] = average.coerceIn(0f, 1f)
+            return@LaunchedEffect
+        }
+        while (isActive) {
+            withFrameNanos { }
+            val source = levels.toList()
+            val start = (source.size - WAVE_BARS).coerceAtLeast(0)
+            for (index in shown.indices) {
+                val target = if (active) {
+                    source.getOrNull(start + index)?.coerceIn(0f, 1f) ?: 0f
+                } else {
+                    0f
+                }
+                val current = shown[index]
+                val share = if (target > current) 0.30f else 0.09f
+                shown[index] = current + (target - current) * share
+            }
+        }
+    }
+
     Canvas(modifier) {
         val count = WAVE_BARS
         val step = size.width / count
-        val barWidth = (step * 0.55f).coerceAtLeast(1f)
-        for (index in 0 until count) {
-            val level = levels.getOrNull(levels.size - count + index) ?: 0f
-            // A little height even at silence, so the line reads as a waveform
-            // waiting rather than as an empty box.
-            val share = (level.coerceIn(0f, 1f) * 0.9f + 0.06f)
-            val barHeight = size.height * share
+        val barWidth = (step * 0.52f).coerceAtLeast(1f)
+        val mid = size.height / 2f
+        val tallest = shown.maxOrNull() ?: 0f
+        if (!active || tallest < 0.01f) {
+            // Calm, not empty: a hairline reads as "waiting" where a blank box
+            // reads as broken.
             drawRoundRect(
-                color = Accent.copy(alpha = if (active) 0.9f else 0.4f),
-                topLeft = Offset(index * step + (step - barWidth) / 2f, (size.height - barHeight) / 2f),
-                size = Size(barWidth, barHeight),
+                color = Accent.copy(alpha = 0.22f),
+                topLeft = Offset(0f, mid - barWidth / 2f),
+                size = Size(size.width, barWidth),
+                cornerRadius = CornerRadius(barWidth / 2f),
+            )
+            return@Canvas
+        }
+        for (index in 0 until count) {
+            val level = shown[index].coerceIn(0f, 1f)
+            val half = (size.height / 2f) * (level * 0.94f + 0.03f)
+            drawRoundRect(
+                color = Accent.copy(alpha = 0.9f),
+                topLeft = Offset(index * step + (step - barWidth) / 2f, mid - half),
+                size = Size(barWidth, half * 2f),
                 cornerRadius = CornerRadius(barWidth / 2f),
             )
         }
