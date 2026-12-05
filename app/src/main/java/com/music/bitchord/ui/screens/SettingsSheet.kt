@@ -186,6 +186,7 @@ import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.stats.Backup
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.ui.player.fullBleedArtworkAvailable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import java.util.Locale
@@ -271,6 +272,14 @@ fun SettingsScreen(
     val liveMediaCover by AppSettings.liveMediaCoverEnabled.collectAsStateWithLifecycle()
     val animatedLiveCover by AppSettings.animatedLiveCoverEnabled.collectAsStateWithLifecycle()
     val liveCoverLyrics by AppSettings.liveCoverLyricsEnabled.collectAsStateWithLifecycle()
+    var liveWallpaperActive by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            liveWallpaperActive =
+                com.music.bitchord.playback.LiveWallpaperLauncher.isActive(context)
+            delay(1_000L)
+        }
+    }
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val disableBlendEffects by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
@@ -1317,6 +1326,17 @@ fun SettingsScreen(
             // Both sub-options sit directly under the parent and are inert while
             // it is off: the wallpaper they draw on is the listener's own.
             val animatedLiveCoverTitle = stringResource(R.string.live_media_cover_animated)
+            // Turning either sub-option on is the moment the moving wallpaper
+            // becomes the point: offer the system's picker once, unless
+            // BitChord's engine is already what is applied. Dismissing it costs
+            // nothing — the row below stays until the engine is selected, and
+            // later toggles and track changes never reopen it.
+            val setAnimatedLiveCover: (Boolean) -> Unit = { value ->
+                AppSettings.setAnimatedLiveCoverEnabled(value)
+                if (value && liveMediaCover) {
+                    com.music.bitchord.playback.LiveWallpaperLauncher.activateIfNeeded(context)
+                }
+            }
             row(animatedLiveCoverTitle, "wallpaper", "lock screen", "cover", "motion", "animation", "live") {
                 SettingsRow(
                     icon = SfIcons.Animation,
@@ -1326,14 +1346,20 @@ fun SettingsScreen(
                     trailing = {
                         IosSwitch(
                             checked = animatedLiveCover,
-                            onCheckedChange = AppSettings::setAnimatedLiveCoverEnabled,
+                            onCheckedChange = setAnimatedLiveCover,
                             enabled = liveMediaCover,
                         )
                     },
-                    onClick = { AppSettings.setAnimatedLiveCoverEnabled(!animatedLiveCover) },
+                    onClick = { setAnimatedLiveCover(!animatedLiveCover) },
                 )
             }
             val liveCoverLyricsTitle = stringResource(R.string.live_media_cover_lyrics)
+            val setLiveCoverLyrics: (Boolean) -> Unit = { value ->
+                AppSettings.setLiveCoverLyricsEnabled(value)
+                if (value && liveMediaCover) {
+                    com.music.bitchord.playback.LiveWallpaperLauncher.activateIfNeeded(context)
+                }
+            }
             row(liveCoverLyricsTitle, "wallpaper", "lock screen", "lyrics", "line", "live") {
                 SettingsRow(
                     icon = SfIcons.MusicNote,
@@ -1343,12 +1369,35 @@ fun SettingsScreen(
                     trailing = {
                         IosSwitch(
                             checked = liveCoverLyrics,
-                            onCheckedChange = AppSettings::setLiveCoverLyricsEnabled,
+                            onCheckedChange = setLiveCoverLyrics,
                             enabled = liveMediaCover,
                         )
                     },
-                    onClick = { AppSettings.setLiveCoverLyricsEnabled(!liveCoverLyrics) },
+                    onClick = { setLiveCoverLyrics(!liveCoverLyrics) },
                 )
+            }
+            // A status row while either moving mode is on: it says whether the
+            // engine is already applied, and opens the picker again if the
+            // listener dismissed it. The picker's own prompt is where Lock
+            // screen is chosen; the app must not decide that for them.
+            if (liveMediaCover && (animatedLiveCover || liveCoverLyrics)) {
+                val liveWallpaperTitle = stringResource(R.string.live_media_cover_wallpaper)
+                row(liveWallpaperTitle, "wallpaper", "picker", "live", "lock screen", "home screen") {
+                    SettingsRow(
+                        icon = SfIcons.Fullscreen,
+                        title = liveWallpaperTitle,
+                        subtitle = stringResource(
+                            if (liveWallpaperActive) {
+                                R.string.live_media_cover_wallpaper_active_subtitle
+                            } else {
+                                R.string.live_media_cover_wallpaper_subtitle
+                            },
+                        ),
+                        onClick = {
+                            com.music.bitchord.playback.LiveWallpaperLauncher.openPicker(context)
+                        },
+                    )
+                }
             }
             val showTotalDurationTitle = stringResource(R.string.show_total_duration)
             row(showTotalDurationTitle, "seek bar", "remaining time", "duration", "song length") {

@@ -4,8 +4,10 @@ import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -14,6 +16,9 @@ import android.os.ParcelFileDescriptor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -81,6 +86,17 @@ object LiveMediaCoverWallpaper {
     private var cachedArtwork: String? = null
     private var cachedSource: Bitmap? = null
 
+    /**
+     * The last composed panel, kept so the next track can blend from it rather
+     * than cutting. Never written while a live wallpaper engine owns the
+     * screen — this is the static path's own memory.
+     */
+    @Volatile
+    private var lastComposite: Bitmap? = null
+
+    @Volatile
+    private var lastArtwork: String? = null
+
     /** Set once the original lock wallpaper has been saved (or found absent). */
     @Volatile
     private var backupChecked = false
@@ -91,6 +107,9 @@ object LiveMediaCoverWallpaper {
      * debounce so a lyric lands on its timestamp rather than a beat late.
      */
     fun request(context: Context, song: Song, line: String?, urgent: Boolean = false) {
+        // The live engine is the wallpaper now: it is already following the
+        // track and needs no lock-screen bitmap written behind it.
+        if (BitChordLiveWallpaperService.isActive) return
         val artwork = song.thumbnailUrl ?: song.localUri ?: return
         val key = "$artwork|$line"
         if (key == appliedKey) return
@@ -116,26 +135,90 @@ object LiveMediaCoverWallpaper {
         pending?.cancel()
         pending = null
         appliedKey = null
-        scope.launch { restoreBackup(context.applicationContext) }
+        val composed = lastComposite
+        lastComposite = null
+        lastArtwork = null
+        scope.launch {
+            restoreBackup(context.applicationContext)
+            if (composed != null && !composed.isRecycled) composed.recycle()
+        }
     }
 
     private suspend fun apply(context: Context, artwork: String, key: String, line: String?) {
+        if (BitChordLiveWallpaperService.isActive) return
         val manager = runCatching { WallpaperManager.getInstance(context) }.getOrNull() ?: return
         if (!wallpaperAllowed(manager)) return
         ensureBackup(context, manager)
         val source = loadArtwork(context, artwork) ?: return
         val target = lockScreenSize(context) ?: return
-        val bitmap = composeLockScreen(source, target.first, target.second, line) ?: return
+        val next = composeLockScreen(source, target.first, target.second, line) ?: return
+
+        // A new sleeve fades in from the one already on screen across a few
+        // intermediate panels. A lyric-only change has nothing to blend from
+        // and is written straight, so a busy lyric doesn't cost four writes.
+        val previous = lastComposite
+        val blend = previous != null &&
+            !previous.isRecycled &&
+            lastArtwork != artwork &&
+            previous.width == next.width &&
+            previous.height == next.height
+        val written = if (blend) {
+            crossfade(manager, previous, next)
+        } else {
+            setLockWallpaper(manager, next)
+        }
+        if (!written) {
+            next.recycle()
+            return
+        }
+
+        appliedKey = key
+        val old = lastComposite
+        lastComposite = next
+        lastArtwork = artwork
+        if (old != null && old !== next && !old.isRecycled) old.recycle()
+    }
+
+    private fun setLockWallpaper(manager: WallpaperManager, bitmap: Bitmap): Boolean = try {
+        manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
+        true
+    } catch (_: SecurityException) {
+        // The OEM forbids third-party lock-screen wallpapers; nothing to do.
+        false
+    } catch (_: Exception) {
+        // IOException, IllegalArgumentException, a revoked permission — all
+        // equally unimportant next to the music that is still playing.
+        false
+    }
+
+    /**
+     * Four panels from the outgoing sleeve to the incoming one, each written to
+     * the lock screen in turn. The first is already three-quarters of the way
+     * to the new cover, so a burst of skips never leaves the old one lingering.
+     * Cancellation (a newer track) lands in [delay] and recycles the scratch
+     * frame, leaving the last complete panel on screen.
+     */
+    private suspend fun crossfade(
+        manager: WallpaperManager,
+        from: Bitmap,
+        to: Bitmap,
+    ): Boolean {
+        val frame = Bitmap.createBitmap(to.width, to.height, Bitmap.Config.ARGB_8888)
         try {
-            manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
-            appliedKey = key
-        } catch (_: SecurityException) {
-            // The OEM forbids third-party lock-screen wallpapers; nothing to do.
-        } catch (_: Exception) {
-            // IOException, IllegalArgumentException, a revoked permission — all
-            // equally unimportant next to the music that is still playing.
+            val canvas = Canvas(frame)
+            val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+            for (step in 1..CROSSFADE_STEPS) {
+                val progress = step.toFloat() / CROSSFADE_STEPS
+                canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+                canvas.drawBitmap(to, 0f, 0f, null)
+                paint.alpha = ((1f - progress) * 255f).toInt().coerceIn(0, 255)
+                canvas.drawBitmap(from, 0f, 0f, paint)
+                if (!setLockWallpaper(manager, frame)) return false
+                if (step < CROSSFADE_STEPS) delay(CROSSFADE_FRAME_MS)
+            }
+            return true
         } finally {
-            bitmap.recycle()
+            frame.recycle()
         }
     }
 
@@ -346,6 +429,8 @@ object LiveMediaCoverWallpaper {
         File(File(context.filesDir, BACKUP_DIR), BACKUP_FILE)
 
     private const val LYRIC_SIZE_RATIO = 0.045f
+    private const val CROSSFADE_STEPS = 4
+    private const val CROSSFADE_FRAME_MS = 120L
 }
 
 /**
@@ -358,30 +443,102 @@ fun LiveMediaCoverWallpaperEffect(
     song: Song?,
     lyrics: List<LyricLine>? = null,
     position: PlaybackPosition? = null,
+    isPlaying: Boolean = false,
 ) {
     val context = LocalContext.current
     val enabled by AppSettings.liveMediaCoverEnabled.collectAsStateWithLifecycle()
     val showLyrics by AppSettings.liveCoverLyricsEnabled.collectAsStateWithLifecycle()
+    val animated by AppSettings.animatedLiveCoverEnabled.collectAsStateWithLifecycle()
+    val lyricsOffset by AppSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+
+    // The engine is a separate surface; a slow poll is enough to notice it has
+    // been picked or replaced, and keeps the static painter from writing a
+    // lock-screen bitmap behind a wallpaper that is already live.
+    var liveWallpaperActive by remember { mutableStateOf(BitChordLiveWallpaperService.isActive) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            liveWallpaperActive = BitChordLiveWallpaperService.isActive
+            delay(1_000L)
+        }
+    }
+
+    LaunchedEffect(song?.videoId, song?.thumbnailUrl, song?.localUri) {
+        LiveWallpaperBridge.publishSong(context, song)
+    }
+    LaunchedEffect(enabled, showLyrics, animated, isPlaying, song?.videoId, lyrics) {
+        LiveWallpaperBridge.enabled.value = enabled
+        LiveWallpaperBridge.lyrics.value = enabled && showLyrics
+        LiveWallpaperBridge.animated.value = enabled && animated && !showLyrics
+        LiveWallpaperBridge.lyricsLines.value = if (enabled && showLyrics) lyrics else null
+        LiveWallpaperBridge.playing.value = enabled && isPlaying && song != null
+        if (!enabled) LiveWallpaperBridge.line.value = null
+    }
+    LaunchedEffect(lyricsOffset) { LiveWallpaperBridge.offsetMs.value = lyricsOffset }
+    // The same playhead the player draws its lyrics from, reported every time it
+    // moves. The engine runs its own clock from these readings, so a line lands
+    // on its timestamp rather than waiting for the next tick.
+    LaunchedEffect(enabled, showLyrics, position) {
+        val playhead = position ?: return@LaunchedEffect
+        if (!enabled || !showLyrics) return@LaunchedEffect
+        snapshotFlow { playhead.positionMs to playhead.sampledAtNanos }
+            .distinctUntilChanged()
+            .collect { (ms, sampledAt) ->
+                LiveWallpaperBridge.publishPlayback(
+                    positionMs = ms,
+                    sampledAtNanos = sampledAt,
+                    playing = LiveWallpaperBridge.playing.value,
+                )
+            }
+    }
+    LaunchedEffect(enabled, showLyrics, song?.videoId, lyrics, lyricsOffset) {
+        if (!enabled || !showLyrics || song == null) {
+            LiveWallpaperBridge.line.value = null
+            return@LaunchedEffect
+        }
+        val current = song
+        // One emission per lyric line, not per position tick: the engine keeps
+        // its own interpolated playhead and only the words move in composition.
+        // Positive offsets delay the words, so they are subtracted from the
+        // playhead for both the engine's fallback and the static painter.
+        snapshotFlow {
+            displayedLiveLine(
+                current,
+                lyrics,
+                (position?.positionMs ?: 0L) - lyricsOffset,
+            )
+        }
+            .distinctUntilChanged()
+            .collect { line -> LiveWallpaperBridge.line.value = line }
+    }
+
     LaunchedEffect(
         enabled,
         showLyrics,
+        liveWallpaperActive,
         song?.videoId,
         song?.thumbnailUrl,
         song?.localUri,
         lyrics,
+        lyricsOffset,
     ) {
         if (!enabled) {
             LiveMediaCoverWallpaper.restore(context)
             return@LaunchedEffect
         }
         val current = song ?: return@LaunchedEffect
+        // The live engine owns the wallpaper when it is selected; writing a
+        // static lock-screen bitmap underneath it would fight it, and is the
+        // one path that could make Android offer a wallpaper prompt again.
+        if (liveWallpaperActive) return@LaunchedEffect
         if (!showLyrics) {
             LiveMediaCoverWallpaper.request(context, current, line = null)
             return@LaunchedEffect
         }
         // One emission per lyric line, not per position tick: the wallpaper is
         // repainted only when the words under the cover actually change.
-        snapshotFlow { displayedLiveLine(current, lyrics, position?.positionMs ?: 0L) }
+        snapshotFlow {
+            displayedLiveLine(current, lyrics, (position?.positionMs ?: 0L) - lyricsOffset)
+        }
             .distinctUntilChanged()
             .collect { line -> LiveMediaCoverWallpaper.request(context, current, line, urgent = true) }
     }

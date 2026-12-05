@@ -1750,4 +1750,7 @@
     <string name="live_media_cover_animated_subtitle">Breathes the cover with playback on the player and wallpaper. Not available while live lyrics is on.</string>
     <string name="live_media_cover_lyrics">Live lyrics</string>
     <string name="live_media_cover_lyrics_subtitle">Shows the current synced lyric line under the cover. Not available while the animated cover is on.</string>
+    <string name="live_media_cover_wallpaper">Live wallpaper</string>
+    <string name="live_media_cover_wallpaper_subtitle">Open Android\'s live wallpaper picker: the animated cover and live lyrics then update in place, with no wallpaper prompt on later toggles.</string>
+    <string name="live_media_cover_wallpaper_active_subtitle">BitChord is your live wallpaper. Tap to change it or apply it to another screen.</string>
 </resources>

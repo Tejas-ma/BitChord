@@ -55,6 +55,28 @@ class DesktopPlaybackEngine(
     private val onCrossfaded: (Song) -> Unit = {},
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** The short gain lift a plain track change runs; the blends own their own. */
+    private var volumeFadeJob: Job? = null
+
+    /**
+     * A quarter-second lift from just under the listener's level, used only on
+     * an ordinary cut. Crossfade, Automix and skip-mix already automate gain;
+     * a second hand on it would fight them, so those transitions skip this.
+     */
+    private fun fadeInFromTrackChange() {
+        volumeFadeJob?.cancel()
+        if (crossfadeSeconds > 0 || automixEnabled || skipMixEnabled || volume <= 0f) return
+        val target = volume
+        volumeFadeJob = scope.launch {
+            sink.gain = target * 0.3f
+            repeat(8) { step ->
+                delay(28)
+                sink.gain = target * (0.3f + 0.7f * (step + 1) / 8f)
+            }
+            sink.gain = target
+        }
+    }
     private val _state = MutableStateFlow(DesktopPlaybackState())
     val state: StateFlow<DesktopPlaybackState> = _state.asStateFlow()
 
@@ -467,6 +489,7 @@ class DesktopPlaybackEngine(
     }
 
     fun setVolume(value: Float) {
+        volumeFadeJob?.cancel()
         volume = value.coerceIn(0f, 1f)
         sink.gain = volume
         _state.update { it.copy(volume = volume) }
@@ -1416,6 +1439,7 @@ class DesktopPlaybackEngine(
             return
         }
         sink.gain = volume
+        if (track.startUs == 0L && playWhenReady) fadeInFromTrackChange()
         framesWritten = sink.framesPlayed()
         speedProcessor = DesktopAudioSpeed(sink.format.channels, sink.format.sampleRate)
         spatial = DesktopSpatialAudio(sink.format.channels, sink.format.sampleRate)

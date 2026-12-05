@@ -303,8 +303,11 @@ internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
 
 /** The lyric offset sheet's range, in milliseconds either way. */
-const val MIN_LYRICS_OFFSET_MS = -5_000
-const val MAX_LYRICS_OFFSET_MS = 5_000
+const val MIN_LYRICS_OFFSET_MS = -1_000
+const val MAX_LYRICS_OFFSET_MS = 1_000
+
+/** The offset moves in 50 ms steps, fine enough to sit a line on the vocal. */
+const val LYRICS_OFFSET_STEP_MS = 50
 
 /** A system output level, 0..1, and the means to set it. */
 interface SystemVolume {

@@ -1,0 +1,474 @@
+package com.music.bitchord.playback
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
+import android.service.wallpaper.WallpaperService
+import android.text.TextPaint
+import android.text.TextUtils
+import com.music.bitchord.data.settings.AppSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+
+/**
+ * The live wallpaper that follows playback while "Live media cover" is on.
+ *
+ * A real [WallpaperService] rather than a stream of lock-screen bitmaps: once
+ * the listener has picked it, changing a setting or a track updates this engine
+ * in place, and nothing asks them to pick a wallpaper again. It draws the same
+ * card the static painter does — a blurred sleeve behind a rounded cover — and
+ * then either breathes the cover (Animated live cover) or glides the current
+ * lyric line under it (Live lyrics), never both.
+ *
+ * The engine reads [AppSettings] itself for the three switches, and
+ * [LiveWallpaperBridge] for the track, cover, synced lines and play state. Its
+ * lyric clock interpolates between the player's reports on the frame it is
+ * already drawing, so a line lands on its timestamp rather than its tick, and
+ * an artwork change is a crossfade rather than a cut.
+ */
+class BitChordLiveWallpaperService : WallpaperService() {
+
+    companion object {
+        /** At least one engine is visible: the static lock-screen painter stands down. */
+        @Volatile
+        var isActive = false
+            private set
+
+        private const val FRAME_MS = 33L
+        private const val BREATH_MS = 9_000.0
+        private const val DRIFT_MS = 17_000.0
+        private const val ARRIVAL_MS = 320.0
+        private const val DEPART_MS = 260.0
+        private const val TRANSITION_MS = 560.0
+        private const val NEUTRAL = 0xFF0B0B0D.toInt()
+    }
+
+    override fun onCreateEngine(): Engine = CoverEngine()
+
+    private inner class CoverEngine : Engine() {
+
+        private val handler = Handler(Looper.getMainLooper())
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+        private var visible = false
+        private var ticking = false
+        private var width = 0
+        private var height = 0
+
+        /** Only advances while playback does, so a pause freezes the frame. */
+        private var clockMs = 0.0
+        private var lastFrameNanos = 0L
+
+        private var lineText: String? = null
+        private var lineStartedMs = 0.0
+        private var previousLineText: String? = null
+        private var previousLineStartedMs = 0.0
+
+        /** The cover currently on screen, and the one it is fading out. */
+        private var shownArtwork: Bitmap? = null
+        private var outgoingArtwork: Bitmap? = null
+        private var transitionStartedMs = 0.0
+
+        private var washKey: Bitmap? = null
+        private var wash: Bitmap? = null
+        private var oldWashKey: Bitmap? = null
+        private var oldWash: Bitmap? = null
+
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+        private val card = RectF()
+        private val source = Rect()
+        private val rounded = Path()
+
+        private val ticker = object : Runnable {
+            override fun run() {
+                drawFrame()
+                if (visible && LiveWallpaperBridge.playing.value) {
+                    handler.postDelayed(this, FRAME_MS)
+                } else {
+                    ticking = false
+                }
+            }
+        }
+
+        private val repaint = object : Runnable {
+            override fun run() {
+                if (!ticking) drawFrame()
+            }
+        }
+
+        init {
+            scope.launch {
+                LiveWallpaperBridge.playing.collect { playing ->
+                    if (playing && visible) start() else stop(drawStill = true)
+                }
+            }
+            // Read the switches here rather than trusting the activity to be
+            // composed: the wallpaper is often on screen with the app behind a
+            // lock, and a toggle there must reach this engine immediately.
+            scope.launch {
+                combine(
+                    AppSettings.liveMediaCoverEnabled,
+                    AppSettings.animatedLiveCoverEnabled,
+                    AppSettings.liveCoverLyricsEnabled,
+                ) { live, animated, lyrics -> Triple(live, animated, lyrics) }
+                    .collect { (live, animated, lyrics) ->
+                        LiveWallpaperBridge.enabled.value = live
+                        LiveWallpaperBridge.animated.value = live && animated && !lyrics
+                        LiveWallpaperBridge.lyrics.value = live && lyrics
+                        LiveWallpaperBridge.offsetMs.value = AppSettings.lyricsOffsetMs.value
+                        if (!live) {
+                            LiveWallpaperBridge.playing.value = false
+                            LiveWallpaperBridge.line.value = null
+                            // The static painter's backup is the one that can be
+                            // put back without a prompt; a live engine that was
+                            // never replaced has nothing to restore on its own.
+                            LiveMediaCoverWallpaper.restore(applicationContext)
+                        }
+                        handler.post(repaint)
+                    }
+            }
+            scope.launch {
+                AppSettings.lyricsOffsetMs.collect { offset ->
+                    LiveWallpaperBridge.offsetMs.value = offset
+                    handler.post(repaint)
+                }
+            }
+            // Cover, line and playhead changes while paused still land, one
+            // frame each rather than a running animation.
+            scope.launch {
+                combine(
+                    LiveWallpaperBridge.enabled,
+                    LiveWallpaperBridge.animated,
+                    LiveWallpaperBridge.lyrics,
+                    LiveWallpaperBridge.line,
+                    LiveWallpaperBridge.artwork,
+                ) { _, _, _, _, _ -> Unit }.collect { handler.post(repaint) }
+            }
+            scope.launch {
+                LiveWallpaperBridge.sampledAtNanos.collect { handler.post(repaint) }
+            }
+        }
+
+        override fun onVisibilityChanged(visible: Boolean) {
+            this.visible = visible
+            isActive = visible
+            if (visible) {
+                start()
+            } else {
+                stop(drawStill = false)
+            }
+        }
+
+        override fun onSurfaceCreated(holder: android.view.SurfaceHolder) {
+            super.onSurfaceCreated(holder)
+            drawFrame()
+        }
+
+        override fun onSurfaceChanged(
+            holder: android.view.SurfaceHolder,
+            format: Int,
+            width: Int,
+            height: Int,
+        ) {
+            super.onSurfaceChanged(holder, format, width, height)
+            this.width = width
+            this.height = height
+            washKey = null
+            oldWashKey = null
+            drawFrame()
+        }
+
+        override fun onSurfaceDestroyed(holder: android.view.SurfaceHolder) {
+            stop(drawStill = false)
+            super.onSurfaceDestroyed(holder)
+        }
+
+        override fun onDestroy() {
+            scope.cancel()
+            handler.removeCallbacks(ticker)
+            handler.removeCallbacks(repaint)
+            isActive = false
+            super.onDestroy()
+        }
+
+        private fun start() {
+            if (ticking || !visible) return
+            ticking = true
+            lastFrameNanos = System.nanoTime()
+            handler.post(ticker)
+        }
+
+        private fun stop(drawStill: Boolean) {
+            handler.removeCallbacks(ticker)
+            ticking = false
+            if (drawStill) drawFrame()
+        }
+
+        private fun drawFrame() {
+            var canvas: Canvas? = null
+            try {
+                canvas = surfaceHolder.lockCanvas() ?: return
+                advanceClock()
+                draw(canvas)
+            } catch (_: Exception) {
+                // A surface torn down between the check and the lock, a vendor
+                // canvas that refuses a bitmap: the wallpaper is the least
+                // important thing on screen and playback must play on.
+            } finally {
+                if (canvas != null) {
+                    runCatching { surfaceHolder.unlockCanvasAndPost(canvas) }
+                }
+            }
+        }
+
+        /** Advances for the frame just drawn, and only while playback is running. */
+        private fun advanceClock() {
+            val now = System.nanoTime()
+            if (!ticking) {
+                lastFrameNanos = now
+                return
+            }
+            if (lastFrameNanos != 0L) {
+                clockMs += (now - lastFrameNanos) / 1_000_000.0
+            }
+            lastFrameNanos = now
+        }
+
+        private fun draw(canvas: Canvas) {
+            if (width <= 0 || height <= 0) return
+            val sleeve = LiveWallpaperBridge.artwork.value
+            if (!LiveWallpaperBridge.enabled.value || sleeve == null || sleeve.isRecycled) {
+                canvas.drawColor(NEUTRAL)
+                return
+            }
+            beginTransitionIfNeeded(sleeve)
+
+            val transition = transitionState()
+            val oldArtwork = transition?.first
+            val oldAlpha = transition?.second ?: 0f
+
+            drawBackdrop(canvas, sleeve, oldArtwork, oldAlpha)
+
+            val animated = LiveWallpaperBridge.animated.value && !LiveWallpaperBridge.lyrics.value
+            val breath = if (animated) {
+                ((1.0 - cos(clockMs / BREATH_MS * 2.0 * PI)) / 2.0).toFloat()
+            } else {
+                0.35f
+            }
+            val drift = if (animated) {
+                (sin(clockMs / DRIFT_MS * 2.0 * PI) * 0.018).toFloat()
+            } else {
+                0f
+            }
+            // The playhead is interpolated on this frame, from the last report
+            // plus the monotonic time since it was taken. Seeking or skipping
+            // changes that reading at once; the offset is already folded in.
+            val line = LiveWallpaperBridge.lyrics.value
+                .let { if (it) LiveWallpaperBridge.lineAt() else null }
+                ?.takeIf { it.isNotBlank() }
+            val showLine = line != null
+
+            val side = min(width, height) * if (showLine) 0.72f else 0.78f
+            val settledSide = side * (if (animated) 1f + 0.028f * breath else 1f)
+            val centerX = width / 2f + width * drift
+            val blockShift = if (showLine) side * 0.06f else 0f
+            val centerY = height * 0.46f - blockShift + height * drift * 0.5f
+            val left = centerX - settledSide / 2f
+            val top = centerY - settledSide / 2f
+            card.set(left, top, left + settledSide, top + settledSide)
+
+            // A slow Ken Burns crop inside the card: the sleeve drifts rather
+            // than sitting as a printed square.
+            val zoom = 1.04f + 0.03f * breath
+            sourceRect(sleeve, zoom, drift, source)
+
+            val radius = settledSide * 0.055f
+            rounded.reset()
+            rounded.addRoundRect(card, radius, radius, Path.Direction.CW)
+            canvas.save()
+            canvas.clipPath(rounded)
+            canvas.drawBitmap(sleeve, source, card, paint)
+            if (oldArtwork != null && oldAlpha > 0f) {
+                paint.alpha = (oldAlpha * 255f).toInt().coerceIn(0, 255)
+                canvas.drawBitmap(oldArtwork, null, card, paint)
+                paint.alpha = 255
+            }
+            canvas.restore()
+
+            // A hairline edge keeps a pale sleeve separate from a pale wash.
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2f
+            paint.color = 0x33FFFFFF
+            canvas.drawRoundRect(card, radius, radius, paint)
+            paint.style = Paint.Style.FILL
+
+            if (showLine) drawLine(canvas, line, centerX, card.bottom + side * 0.075f, side * 0.05f)
+        }
+
+        private fun beginTransitionIfNeeded(sleeve: Bitmap) {
+            if (sleeve === shownArtwork) return
+            // A paused engine draws one frame and stops, so it has no clock to
+            // run a fade on: show the new cover outright rather than leaving
+            // the old one on top of it.
+            outgoingArtwork = shownArtwork?.takeIf {
+                LiveWallpaperBridge.playing.value && !it.isRecycled && it !== sleeve
+            }
+            shownArtwork = sleeve
+            transitionStartedMs = clockMs
+            oldWashKey = null
+        }
+
+        /** The outgoing cover and its opacity, or null once the fade is done. */
+        private fun transitionState(): Pair<Bitmap, Float>? {
+            val old = outgoingArtwork ?: return null
+            val progress = ((clockMs - transitionStartedMs) / TRANSITION_MS).coerceIn(0.0, 1.0)
+            if (progress >= 1.0) {
+                outgoingArtwork = null
+                return null
+            }
+            val eased = 1.0 - (1.0 - progress) * (1.0 - progress) * (1.0 - progress)
+            return old to (1f - eased.toFloat())
+        }
+
+        private fun sourceRect(sleeve: Bitmap, zoom: Float, drift: Float, into: Rect) {
+            val cropW = (sleeve.width / zoom).toInt().coerceAtLeast(1)
+            val cropH = (sleeve.height / zoom).toInt().coerceAtLeast(1)
+            val cropLeft = ((sleeve.width - cropW) / 2 + cropW * drift * 0.6f).toInt()
+                .coerceIn(0, sleeve.width - cropW)
+            val cropTop = ((sleeve.height - cropH) / 2 + cropH * drift * 0.3f).toInt()
+                .coerceIn(0, sleeve.height - cropH)
+            into.set(cropLeft, cropTop, cropLeft + cropW, cropTop + cropH)
+        }
+
+        private fun drawBackdrop(
+            canvas: Canvas,
+            sleeve: Bitmap,
+            oldArtwork: Bitmap?,
+            oldAlpha: Float,
+        ) {
+            val wash = washOf(sleeve, outgoing = false) ?: return
+            canvas.drawBitmap(wash, null, Rect(0, 0, width, height), paint)
+            if (oldArtwork != null && oldAlpha > 0f) {
+                washOf(oldArtwork, outgoing = true)?.let { old ->
+                    paint.alpha = (oldAlpha * 255f).toInt().coerceIn(0, 255)
+                    canvas.drawBitmap(old, null, Rect(0, 0, width, height), paint)
+                    paint.alpha = 255
+                }
+            }
+            canvas.drawColor(0x66000000)
+        }
+
+        /** A tiny copy scaled back up is a soft, cheap blur; cached per artwork. */
+        private fun washOf(bitmap: Bitmap, outgoing: Boolean): Bitmap? {
+            if (outgoing) {
+                if (oldWashKey !== bitmap) {
+                    oldWashKey = bitmap
+                    oldWash = runCatching { Bitmap.createScaledBitmap(bitmap, 24, 24, true) }.getOrNull()
+                }
+                return oldWash
+            }
+            if (washKey !== bitmap) {
+                washKey = bitmap
+                wash = runCatching { Bitmap.createScaledBitmap(bitmap, 24, 24, true) }.getOrNull()
+            }
+            return wash
+        }
+
+        /**
+         * The active line, arriving through a fade, a small rise and a settle,
+         * then drifting slowly across the canvas. The line it replaces leaves
+         * upward at the same time, so a change reads as one phrase replacing
+         * another rather than a redraw. It is ellipsised on one line, so a long
+         * lyric never changes the card's position.
+         */
+        private fun drawLine(canvas: Canvas, text: String, centerX: Float, gapTop: Float, size: Float) {
+            if (text != lineText) {
+                previousLineText = lineText
+                previousLineStartedMs = clockMs
+                lineText = text
+                lineStartedMs = clockMs
+            }
+            previousLineText?.takeIf { LiveWallpaperBridge.playing.value }?.let { old ->
+                val age = (clockMs - previousLineStartedMs).coerceIn(0.0, DEPART_MS)
+                val progress = (age / DEPART_MS).toFloat()
+                if (progress < 1f) {
+                    drawOneLine(
+                        canvas = canvas,
+                        text = old,
+                        centerX = centerX,
+                        baseline = gapTop + size - size * 0.45f * progress,
+                        size = size,
+                        alpha = 1f - progress,
+                        scale = 1f - 0.02f * progress,
+                    )
+                }
+            }
+
+            val age = (clockMs - lineStartedMs).coerceIn(0.0, ARRIVAL_MS)
+            val progress = (age / ARRIVAL_MS).toFloat()
+            val eased = 1f - (1f - progress) * (1f - progress) * (1f - progress)
+            // A slow lateral float keeps the words alive on a long line without
+            // making them hard to read; the rise is the arrival, not a loop.
+            val glide = (sin(clockMs / 11_000.0 * 2.0 * PI) * width * 0.012).toFloat()
+            val float = (sin(clockMs / 7_000.0 * 2.0 * PI) * size * 0.06).toFloat()
+            drawOneLine(
+                canvas = canvas,
+                text = text,
+                centerX = centerX + glide,
+                baseline = gapTop + size + float + (1f - eased) * size * 0.35f,
+                size = size,
+                alpha = 0.25f + 0.75f * eased,
+                scale = 0.96f + 0.04f * eased,
+            )
+        }
+
+        private fun drawOneLine(
+            canvas: Canvas,
+            text: String,
+            centerX: Float,
+            baseline: Float,
+            size: Float,
+            alpha: Float,
+            scale: Float,
+        ) {
+            textPaint.color = Color.argb(
+                (242 * alpha).toInt().coerceIn(0, 255),
+                255,
+                255,
+                255,
+            )
+            textPaint.textSize = size.coerceAtLeast(14f)
+            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textPaint.textAlign = Paint.Align.CENTER
+            textPaint.setShadowLayer(size * 0.14f, 0f, size * 0.05f, 0x99000000.toInt())
+
+            val maxWidth = width * 0.86f
+            val fitted = TextUtils.ellipsize(
+                text,
+                textPaint,
+                maxWidth,
+                TextUtils.TruncateAt.END,
+            ).toString()
+            canvas.save()
+            canvas.scale(scale, scale, centerX, baseline)
+            canvas.drawText(fitted, centerX, baseline, textPaint)
+            canvas.restore()
+        }
+    }
+}

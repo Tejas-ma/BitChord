@@ -596,12 +596,12 @@ private fun DesktopOffsetStepper(label: String, enabled: Boolean, onClick: () ->
 }
 
 private fun formatLyricsOffset(offsetMs: Int): String =
-    String.format(Locale.getDefault(), "%+.1f s", offsetMs / 1_000f)
+    String.format(Locale.getDefault(), "%+.2f s", offsetMs / 1_000f)
 
-/** The offset's step and its five-second range either way, matching the lyric sheet's drawer. */
-private const val LYRICS_OFFSET_STEP_MS = 100
-private const val MIN_LYRICS_OFFSET_MS = -5_000
-private const val MAX_LYRICS_OFFSET_MS = 5_000
+/** The offset's step and its one-second range either way, matching the lyric sheet's drawer. */
+private const val LYRICS_OFFSET_STEP_MS = 50
+private const val MIN_LYRICS_OFFSET_MS = -1_000
+private const val MAX_LYRICS_OFFSET_MS = 1_000
 
 /** The panel a menu is drawn in: a floating card in the app's own glass. */
 @Composable

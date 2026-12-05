@@ -645,6 +645,25 @@
         </service>
 
         <!--
+          The live wallpaper that follows playback. The system binds it under
+          BIND_WALLPAPER once the listener picks it from the wallpaper picker,
+          which is the only way it ever starts; it is not a service the app
+          starts on its own.
+        -->
+        <service
+            android:name=".playback.BitChordLiveWallpaperService"
+            android:exported="true"
+            android:label="@string/live_media_cover"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/bitchord_live_wallpaper" />
+        </service>
+
+        <!--
           Commands from the BitChord watch app (wearos/). Exported because Play
           services binds it; only messages from the same package and signing key
           on a paired watch are ever delivered, and only under this path.

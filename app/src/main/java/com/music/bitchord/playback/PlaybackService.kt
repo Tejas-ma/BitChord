@@ -654,6 +654,9 @@ class PlaybackService : MediaLibraryService() {
 
     private var crossfade: CrossfadeController? = null
 
+    /** The short fade-in owned by a track change rather than by [crossfade]. */
+    private var trackFadeJob: Job? = null
+
     /**
      * What the players currently in hand were built for.
      *
@@ -785,6 +788,30 @@ class PlaybackService : MediaLibraryService() {
     private var discordPresenceUp = false
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+
+    /**
+     * Lifts a newly current track from a little below its level to full over
+     * roughly a quarter second. Deliberately not used while Automix or a
+     * configured crossfade owns the transition: those already ride the gain,
+     * and a second hand on it would fight them. Sleep's fade to zero is
+     * respected by leaving a player already at zero alone.
+     */
+    private fun fadeTrackIn(exoPlayer: ExoPlayer) {
+        trackFadeJob?.cancel()
+        if (!exoPlayer.isPlaying) return
+        if (exoPlayer.volume <= 0.02f) return
+        if (AppSettings.crossfadeSeconds.value > 0 || AppSettings.smartFadeEnabled.value) return
+        if (crossfade?.isTransitioning() == true) return
+        val target = exoPlayer.volume.coerceAtLeast(0.06f)
+        trackFadeJob = scope.launch {
+            exoPlayer.volume = target * 0.3f
+            repeat(8) { step ->
+                delay(28)
+                exoPlayer.volume = target * (0.3f + 0.7f * (step + 1) / 8f)
+            }
+            exoPlayer.volume = target
+        }
+    }
 
     /** Canonical context owner for the active local bounded album/playlist. */
     private val boundedContextRegistry = ContextRegistry { snapshot ->
@@ -1184,6 +1211,10 @@ class PlaybackService : MediaLibraryService() {
             loadAutoplayForCurrentTrack()
             loadLyricsForCurrentTrack()
             if (exoPlayer.isPlaying) startLyricsTicker()
+            // A cut between tracks can still be softened without the crossfade
+            // engine: a short, non-blocking gain lift on the new item. Rapid
+            // skips cancel the previous lift, so the newest track always wins.
+            fadeTrackIn(exoPlayer)
             refreshCustomLayouts()
         }
 
@@ -7431,6 +7462,20 @@ class PlaybackService : MediaLibraryService() {
                 // that happened to be first would go on reporting a player that
                 // has been silent since the last crossfade.
                 val player = this@PlaybackService.player
+                // The live wallpaper reads the same playhead the rest of the
+                // service works from: it keeps following the queue when the
+                // activity is not composed, and its engine interpolates
+                // between these reports on its own frame clock.
+                if (player != null) {
+                    player.currentMediaItem?.toSong()?.let {
+                        LiveWallpaperBridge.publishSong(this@PlaybackService, it)
+                    }
+                    LiveWallpaperBridge.publishPlayback(
+                        positionMs = player.currentPosition,
+                        sampledAtNanos = System.nanoTime(),
+                        playing = player.isPlaying,
+                    )
+                }
                 if (player != null && player.isPlaying) {
                     lastPositionSeconds = player.currentPosition / 1000
                     player.currentMediaItem?.mediaId?.let {
@@ -8765,12 +8810,14 @@ class PlaybackService : MediaLibraryService() {
     private fun loadLyricsForCurrentTrack() {
         val currentSong = player?.currentMediaItem?.toSong() ?: run {
             serviceLyrics = null
+            LiveWallpaperBridge.lyricsLines.value = null
             stopLyricsTicker()
             return
         }
 
         if (!AppSettings.syncedLyrics.value) {
             serviceLyrics = null
+            LiveWallpaperBridge.lyricsLines.value = null
             stopLyricsTicker()
             return
         }
@@ -8799,6 +8846,7 @@ class PlaybackService : MediaLibraryService() {
             }
             withContext(Dispatchers.Main) {
                 serviceLyrics = lines
+                LiveWallpaperBridge.lyricsLines.value = lines
                 if (player?.isPlaying == true) {
                     updateLyricSubtitle()
                 }

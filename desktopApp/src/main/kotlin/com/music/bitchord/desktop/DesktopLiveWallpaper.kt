@@ -19,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import java.awt.AlphaComposite
 import java.awt.Color
 import java.awt.Font
 import java.awt.GraphicsEnvironment
@@ -58,6 +59,8 @@ internal object DesktopLiveWallpaper {
 
     private const val KEY_ORIGINAL = "live_cover_original_wallpaper"
     private const val KEY_ORIGINAL_SAVED = "live_cover_original_wallpaper_saved"
+    private const val CROSSFADE_STEPS = 4
+    private const val CROSSFADE_FRAME_MS = 120L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var pending: Job? = null
@@ -67,6 +70,10 @@ internal object DesktopLiveWallpaper {
 
     private var cachedArtwork: String? = null
     private var cachedImage: BufferedImage? = null
+
+    /** The last full panel written, so the next track can fade from it. */
+    private var lastImage: BufferedImage? = null
+    private var lastArtwork: String? = null
 
     fun request(song: Song, line: String?, urgent: Boolean = false) {
         val artwork = song.thumbnailUrl ?: song.localUri ?: return
@@ -90,15 +97,56 @@ internal object DesktopLiveWallpaper {
         pending?.cancel()
         pending = null
         appliedKey = null
+        lastImage = null
+        lastArtwork = null
         scope.launch { restoreOriginal() }
     }
 
-    private fun apply(artwork: String, key: String, line: String?) {
+    private suspend fun apply(artwork: String, key: String, line: String?) {
         ensureOriginalSaved()
         val image = load(artwork) ?: return
-        val file = save(compose(image, line)) ?: return
-        if (!setSystemWallpaper(file)) return
+        val next = compose(image, line)
+        val previous = lastImage
+        val blend = previous != null &&
+            lastArtwork != artwork &&
+            previous.width == next.width &&
+            previous.height == next.height
+        val written = if (blend) {
+            crossfade(previous, next)
+        } else {
+            save(next)?.let(::setSystemWallpaper) ?: false
+        }
+        if (!written) return
         appliedKey = key
+        lastImage = next
+        lastArtwork = artwork
+    }
+
+    /**
+     * Four intermediate panels from the outgoing sleeve to the incoming one. A
+     * desktop only accepts a wallpaper by file path, so each blend is encoded
+     * and handed over in turn; a newer skip cancels this one at its next delay.
+     */
+    private suspend fun crossfade(from: BufferedImage, to: BufferedImage): Boolean {
+        for (step in 1..CROSSFADE_STEPS) {
+            val progress = step.toFloat() / CROSSFADE_STEPS
+            val frame = BufferedImage(to.width, to.height, BufferedImage.TYPE_INT_RGB)
+            val g = frame.createGraphics()
+            try {
+                g.drawImage(to, 0, 0, null)
+                g.composite = AlphaComposite.getInstance(
+                    AlphaComposite.SRC_OVER,
+                    (1f - progress).coerceIn(0f, 1f),
+                )
+                g.drawImage(from, 0, 0, null)
+            } finally {
+                g.dispose()
+            }
+            val file = save(frame) ?: return false
+            if (!setSystemWallpaper(file)) return false
+            if (step < CROSSFADE_STEPS) delay(CROSSFADE_FRAME_MS)
+        }
+        return true
     }
 
     private fun load(artwork: String): BufferedImage? {
@@ -357,6 +405,7 @@ internal fun DesktopLiveWallpaperEffect(
 ) {
     val enabled by DesktopAppearanceSettings.liveMediaCoverEnabled.collectAsState()
     val showLyrics by DesktopAppearanceSettings.liveCoverLyricsEnabled.collectAsState()
+    val offsetMs by DesktopPlayerSettings.lyricsOffsetMs.collectAsState()
     LaunchedEffect(
         enabled,
         showLyrics,
@@ -364,6 +413,7 @@ internal fun DesktopLiveWallpaperEffect(
         song?.thumbnailUrl,
         song?.localUri,
         lyrics,
+        offsetMs,
     ) {
         if (!enabled) {
             DesktopLiveWallpaper.restore()
@@ -374,7 +424,11 @@ internal fun DesktopLiveWallpaperEffect(
             DesktopLiveWallpaper.request(current, line = null)
             return@LaunchedEffect
         }
-        snapshotFlow { displayedLiveLine(current, lyrics?.lines, position?.positionMs ?: 0L) }
+        // Positive offsets delay the words; subtracting here keeps the static
+        // painter on the same clock as the player's lyric strip.
+        snapshotFlow {
+            displayedLiveLine(current, lyrics?.lines, (position?.positionMs ?: 0L) - offsetMs)
+        }
             .distinctUntilChanged()
             .collect { line -> DesktopLiveWallpaper.request(current, line, urgent = true) }
     }

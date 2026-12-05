@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.ui.theme.rememberArtworkPalette
+import kotlinx.coroutines.launch
 
 /**
  * The live cover's slow breathing and drift, and the soft fade a new sleeve
@@ -69,22 +70,32 @@ internal fun liveCoverMotion(key: Any?, playing: Boolean): Modifier {
         label = "liveCoverSettle",
     )
 
+    // A track change arrives through a soft fade and a small settle rather
+    // than a cut: alpha comes up while the sleeve grows the last four percent.
+    // Snapping both together is what makes a run of skips read as one gesture
+    // instead of a stack of half-finished fades.
     val arrival = remember { Animatable(1f) }
+    val settleScale = remember { Animatable(1f) }
     var lastKey by remember { mutableStateOf(key) }
     LaunchedEffect(key) {
         if (key == lastKey) return@LaunchedEffect
         lastKey = key
-        arrival.snapTo(0.72f)
-        arrival.animateTo(1f, tween(durationMillis = 380, easing = FastOutSlowInEasing))
+        arrival.snapTo(0.35f)
+        settleScale.snapTo(0.96f)
+        launch { arrival.animateTo(1f, tween(durationMillis = 420, easing = FastOutSlowInEasing)) }
+        launch { settleScale.animateTo(1f, tween(durationMillis = 520, easing = FastOutSlowInEasing)) }
     }
 
-    val scale = 1f + 0.028f * breath * settle
-    val pan = (drift - 0.5f) * 0.024f * settle
+    val scale = settleScale.value * (1f + 0.028f * breath * settle)
+    val pan = (drift - 0.5f) * 0.032f * settle
     return Modifier.graphicsLayer {
-        scaleX = scale
+        // The two axes breathe on slightly different spans, so the card never
+        // reads as a single loop returning to the same frame.
+        scaleX = scale + 0.008f * drift * settle
         scaleY = scale
         translationX = size.width * pan
-        translationY = size.height * pan * 0.5f
+        translationY = size.height * pan * 0.55f
+        rotationZ = (drift - 0.5f) * 0.5f * settle
         alpha = arrival.value
     }
 }
@@ -115,12 +126,24 @@ internal fun LiveCoverAmbientGlow(
         ),
         label = "liveCoverGlowValue",
     )
+    // The wash itself drifts on a longer cycle than its brightness, so the
+    // colour behind the card moves without the card appearing to pulse twice.
+    val drift by rememberInfiniteTransition(label = "liveCoverGlowDrift").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 21_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "liveCoverGlowDriftValue",
+    )
     val intensity = if (playing) breath else 0.72f
     val glow = palette.accent
     val wash = palette.wash
     androidx.compose.foundation.Canvas(modifier) {
-        val center = Offset(size.width / 2f, size.height * 0.34f)
-        val radius = size.maxDimension * 0.78f
+        val sway = (drift - 0.5f) * size.minDimension * 0.10f
+        val center = Offset(size.width / 2f + sway, size.height * 0.34f + sway * 0.4f)
+        val radius = size.maxDimension * (0.76f + 0.04f * breath)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
