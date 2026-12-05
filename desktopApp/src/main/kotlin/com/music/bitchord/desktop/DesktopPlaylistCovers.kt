@@ -44,6 +44,7 @@ data class DesktopPlaylistCover(
 object DesktopPlaylistCovers {
     private const val TARGET_PX = 512
     private const val WEBP_QUALITY = 80
+    private const val MAX_SOURCE_BYTES = 64L * 1024 * 1024
     private const val KEY_COVERS = "playlist_covers"
     private const val DELIMITER = "#"
 
@@ -136,6 +137,11 @@ object DesktopPlaylistCovers {
             runCatching {
                 require(key.isNotBlank()) { "A playlist id is required" }
                 require(Files.isRegularFile(source)) { "The selected image no longer exists" }
+                // A raw camera file can be tens of megabytes; refusing before the
+                // read keeps a huge pick from exhausting the heap in Skia's decoder.
+                require(Files.size(source) <= MAX_SOURCE_BYTES) {
+                    "That image is too large. Choose one smaller than 64 MB."
+                }
                 val decoded = Image.makeFromEncoded(Files.readAllBytes(source))
                 val side = minOf(decoded.width, decoded.height)
                 require(side > 0) { "The selected file is not an image" }

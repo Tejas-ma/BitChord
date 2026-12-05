@@ -25,9 +25,21 @@ object LiveWallpaperLauncher {
         }.getOrDefault(false)
     }
 
+    /**
+     * Whether this process has already offered the picker automatically.
+     *
+     * Toggling a sub-option off and on again must not keep raising the system
+     * sheet: it is offered once per run. The Appearance row can still open it
+     * deliberately as many times as the listener wants.
+     */
+    @Volatile
+    private var offeredThisSession = false
+
     /** Opens the picker for BitChord's live wallpaper, unless it is already active. */
     fun activateIfNeeded(context: Context) {
         if (isActive(context)) return
+        if (offeredThisSession) return
+        offeredThisSession = true
         openPicker(context)
     }
 

@@ -2,6 +2,7 @@ package com.music.bitchord.desktop
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -173,16 +174,25 @@ fun DesktopBlendHubScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(28.dp))
                         .background(DesktopSurface.copy(alpha = 0.6f))
+                        // A hairline keeps a pale card from disappearing into a pale
+                        // Paper/Soft/Studio page.
+                        .border(1.dp, DesktopDivider.copy(alpha = 0.8f), RoundedCornerShape(28.dp))
                         .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     val code = session?.code
                     if (code != null) {
+                        // The square carries the compact address/port/token payload;
+                        // the full profile code below it is what is copied and shared.
                         // A pairing code read from a monitor wants the same quiet
                         // zone and module grid a phone's does; the larger square
                         // is what makes it scannable across a desk.
-                        DesktopQrCode(content = code, size = 240.dp, quietZone = 14.dp)
+                        DesktopQrCode(
+                            content = session?.qrCode ?: code,
+                            size = 240.dp,
+                            quietZone = 14.dp,
+                        )
                         Text(
                             "Point a phone's camera here, or copy the code and send it.",
                             style = MaterialTheme.typography.bodySmall,
@@ -268,6 +278,7 @@ fun DesktopBlendHubScreen(
                         .clip(RoundedCornerShape(20.dp))
                         .clickable { disclosure = !disclosure }
                         .background(DesktopSurface.copy(alpha = 0.4f))
+                        .border(1.dp, DesktopDivider.copy(alpha = 0.7f), RoundedCornerShape(20.dp))
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -365,6 +376,7 @@ private fun DesktopBlendListRow(blend: BlendPlaylist, onClick: () -> Unit) {
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .background(DesktopSurface.copy(alpha = 0.45f))
+            .border(1.dp, DesktopDivider.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -456,6 +468,7 @@ fun DesktopBlendLibraryEntry(onClick: () -> Unit) {
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .background(DesktopSurface.copy(alpha = 0.45f))
+            .border(1.dp, DesktopDivider.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),

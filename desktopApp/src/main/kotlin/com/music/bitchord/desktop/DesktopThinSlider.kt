@@ -51,10 +51,10 @@ internal fun DesktopThinSlider(
     transitionWindow: ClosedFloatingPointRange<Float>? = null,
     idleHeight: Dp = 7.dp,
     activeHeight: Dp = 12.dp,
-    activeColor: Color = Color.White.copy(alpha = 0.92f),
-    inactiveColor: Color = Color.White.copy(alpha = 0.26f),
+    activeColor: Color = DesktopOnSurface.copy(alpha = 0.92f),
+    inactiveColor: Color = DesktopOnSurface.copy(alpha = 0.26f),
     /** Halfway between the two track colours: visible against unplayed, invisible under played. */
-    markerColor: Color = Color.White.copy(alpha = 0.5f),
+    markerColor: Color = DesktopOnSurface.copy(alpha = 0.5f),
 ) {
     var dragging by remember { mutableStateOf(false) }
     val height by animateDpAsState(
@@ -167,7 +167,7 @@ private fun DesktopMixSheen(height: Dp) {
             brush = Brush.linearGradient(
                 colorStops = arrayOf(
                     0f to Color.Transparent,
-                    0.5f to Color.White.copy(alpha = 0.95f),
+                    0.5f to DesktopOnSurface.copy(alpha = 0.95f),
                     1f to Color.Transparent,
                 ),
                 start = Offset(centre - band / 2f, 0f),

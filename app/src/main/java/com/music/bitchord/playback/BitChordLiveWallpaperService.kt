@@ -89,6 +89,12 @@ class BitChordLiveWallpaperService : WallpaperService() {
         private var oldWashKey: Bitmap? = null
         private var oldWash: Bitmap? = null
 
+        /** Reduce motion: still covers, instant lyric changes, no drift. */
+        @Volatile
+        private var reduceMotion = false
+
+        private val lyricBox = RectF()
+
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
         private val card = RectF()
@@ -146,6 +152,12 @@ class BitChordLiveWallpaperService : WallpaperService() {
             scope.launch {
                 AppSettings.lyricsOffsetMs.collect { offset ->
                     LiveWallpaperBridge.offsetMs.value = offset
+                    handler.post(repaint)
+                }
+            }
+            scope.launch {
+                AppSettings.reduceAnimation.collect { reduce ->
+                    reduceMotion = reduce
                     handler.post(repaint)
                 }
             }
@@ -265,7 +277,9 @@ class BitChordLiveWallpaperService : WallpaperService() {
 
             drawBackdrop(canvas, sleeve, oldArtwork, oldAlpha)
 
-            val animated = LiveWallpaperBridge.animated.value && !LiveWallpaperBridge.lyrics.value
+            val animated = LiveWallpaperBridge.animated.value &&
+                !LiveWallpaperBridge.lyrics.value &&
+                !reduceMotion
             val breath = if (animated) {
                 ((1.0 - cos(clockMs / BREATH_MS * 2.0 * PI)) / 2.0).toFloat()
             } else {
@@ -318,7 +332,7 @@ class BitChordLiveWallpaperService : WallpaperService() {
             canvas.drawRoundRect(card, radius, radius, paint)
             paint.style = Paint.Style.FILL
 
-            if (showLine) drawLine(canvas, line, centerX, card.bottom + side * 0.075f, side * 0.05f)
+            if (showLine) drawLyricsBox(canvas, line, card, side)
         }
 
         private fun beginTransitionIfNeeded(sleeve: Bitmap) {
@@ -391,20 +405,72 @@ class BitChordLiveWallpaperService : WallpaperService() {
         }
 
         /**
+         * The dedicated lyric strip directly below the 1:1 cover.
+         *
+         * The cover itself never moves or re-renders when a line changes: this
+         * box is its own small surface, laid out under the card and clipped so
+         * the arriving and departing lines crossfade inside it. It matches the
+         * player's strip — `♪`, the active line, `›` — and is simply absent
+         * when the track has no line for this moment (a gap, or no synced
+         * lyrics at all).
+         */
+        private fun drawLyricsBox(canvas: Canvas, line: String, card: RectF, side: Float) {
+            val height = (side * 0.105f).coerceAtLeast(28f)
+            val inset = side * 0.10f
+            val top = card.bottom + side * 0.055f
+            lyricBox.set(card.left + inset, top, card.right - inset, top + height)
+            val radius = height * 0.42f
+            paint.style = Paint.Style.FILL
+            paint.color = 0x59101014
+            canvas.drawRoundRect(lyricBox, radius, radius, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.5f
+            paint.color = 0x2EFFFFFF
+            canvas.drawRoundRect(lyricBox, radius, radius, paint)
+            paint.style = Paint.Style.FILL
+
+            // Everything animated stays inside this clip, so a lyric arrival can
+            // never repaint or flash the cover or the wallpaper behind it.
+            canvas.save()
+            canvas.clipRect(lyricBox)
+            drawLine(
+                canvas = canvas,
+                text = line,
+                centerX = lyricBox.centerX(),
+                gapTop = lyricBox.top + height * 0.22f,
+                size = height * 0.44f,
+            )
+            canvas.restore()
+
+            val glyphSize = height * 0.38f
+            textPaint.textSize = glyphSize
+            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textPaint.textAlign = Paint.Align.LEFT
+            textPaint.color = Color.argb(190, 255, 255, 255)
+            textPaint.clearShadowLayer()
+            canvas.drawText("\u266A", lyricBox.left + height * 0.26f, lyricBox.centerY() + glyphSize * 0.36f, textPaint)
+            textPaint.textAlign = Paint.Align.RIGHT
+            canvas.drawText("\u203A", lyricBox.right - height * 0.24f, lyricBox.centerY() + glyphSize * 0.36f, textPaint)
+        }
+
+        /**
          * The active line, arriving through a fade, a small rise and a settle,
          * then drifting slowly across the canvas. The line it replaces leaves
          * upward at the same time, so a change reads as one phrase replacing
          * another rather than a redraw. It is ellipsised on one line, so a long
          * lyric never changes the card's position.
+         *
+         * With Reduce motion on the line changes immediately and does not drift;
+         * the box is still there, it simply holds still.
          */
         private fun drawLine(canvas: Canvas, text: String, centerX: Float, gapTop: Float, size: Float) {
             if (text != lineText) {
-                previousLineText = lineText
+                previousLineText = if (reduceMotion) null else lineText
                 previousLineStartedMs = clockMs
                 lineText = text
                 lineStartedMs = clockMs
             }
-            previousLineText?.takeIf { LiveWallpaperBridge.playing.value }?.let { old ->
+            previousLineText?.takeIf { LiveWallpaperBridge.playing.value && !reduceMotion }?.let { old ->
                 val age = (clockMs - previousLineStartedMs).coerceIn(0.0, DEPART_MS)
                 val progress = (age / DEPART_MS).toFloat()
                 if (progress < 1f) {
@@ -421,12 +487,12 @@ class BitChordLiveWallpaperService : WallpaperService() {
             }
 
             val age = (clockMs - lineStartedMs).coerceIn(0.0, ARRIVAL_MS)
-            val progress = (age / ARRIVAL_MS).toFloat()
+            val progress = if (reduceMotion) 1f else (age / ARRIVAL_MS).toFloat()
             val eased = 1f - (1f - progress) * (1f - progress) * (1f - progress)
             // A slow lateral float keeps the words alive on a long line without
             // making them hard to read; the rise is the arrival, not a loop.
-            val glide = (sin(clockMs / 11_000.0 * 2.0 * PI) * width * 0.012).toFloat()
-            val float = (sin(clockMs / 7_000.0 * 2.0 * PI) * size * 0.06).toFloat()
+            val glide = if (reduceMotion) 0f else (sin(clockMs / 11_000.0 * 2.0 * PI) * width * 0.012).toFloat()
+            val float = if (reduceMotion) 0f else (sin(clockMs / 7_000.0 * 2.0 * PI) * size * 0.06).toFloat()
             drawOneLine(
                 canvas = canvas,
                 text = text,

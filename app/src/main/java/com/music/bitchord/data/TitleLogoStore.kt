@@ -38,6 +38,9 @@ object TitleLogoStore {
     private const val KEY_LOGOS = "logos_json"
     private const val DIRECTORY = "title_logos"
 
+    /** The largest PNG this store will copy, checked while streaming. */
+    private const val MAX_LOGO_BYTES = 16 * 1024 * 1024
+
     /** The eight bytes every PNG starts with; anything else is refused. */
     private val PNG_SIGNATURE = byteArrayOf(
         0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
@@ -119,14 +122,43 @@ object TitleLogoStore {
         return TitleLogo(target.absolutePath, sha256(target))
     }
 
+    /**
+     * The picked PNG, copied in bounded chunks rather than read whole.
+     *
+     * A gallery or a file manager will happily hand over a 60 MB PNG; reading it
+     * with `readBytes()` allocated all of that at once and could take the process
+     * down before the size check the callers show ever ran. The cap is generous
+     * for a wordmark (which is drawn a few hundred dp wide) and keeps the copy
+     * from becoming the crash it is meant to prevent. No bitmap is created here:
+     * the bytes are stored exactly as encoded so the alpha channel survives.
+     */
     private fun readBytes(source: String): ByteArray {
         val uri = Uri.parse(source)
-        val stream: InputStream = if (uri.scheme == "content" || uri.scheme == "file") {
-            appContext.contentResolver.openInputStream(uri)
-        } else {
-            File(source).takeIf { it.isFile }?.inputStream()
-        } ?: error("The selected image could not be opened")
-        return stream.use { it.readBytes() }
+        val stream: InputStream? = try {
+            if (uri.scheme == "content" || uri.scheme == "file") {
+                appContext.contentResolver.openInputStream(uri)
+            } else {
+                File(source).takeIf { it.isFile }?.inputStream()
+            }
+        } catch (security: SecurityException) {
+            error("The selected image is not readable: ${security.message ?: "permission denied"}")
+        }
+        val input = stream ?: error("The selected image could not be opened")
+        return input.use { opened ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(16 * 1024)
+            var total = 0
+            while (true) {
+                val read = opened.read(buffer)
+                if (read <= 0) break
+                total += read
+                require(total <= MAX_LOGO_BYTES) {
+                    "That image is too large. Choose a PNG smaller than 16 MB."
+                }
+                output.write(buffer, 0, read)
+            }
+            output.toByteArray()
+        }
     }
 
     private fun load() {

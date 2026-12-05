@@ -408,6 +408,13 @@ private val LocalDesktopCompact = staticCompositionLocalOf { true }
 private val DesktopBarEdge: Color get() = DesktopThemeEngine.theme.palette.hairlineBorder.copy(alpha = 0.55f)
 internal val DesktopAccent: Color get() = DesktopThemeEngine.theme.palette.primaryAccent
 
+/**
+ * The look's primary ink. Every caption, row and glyph on a page draws with this rather than
+ * with a literal white: a light `.bitlook` (Paper, Soft, Studio) fills its pages with cream or
+ * near-white, and hard-coded white text is invisible there.
+ */
+internal val DesktopOnSurface: Color get() = DesktopThemeEngine.theme.palette.onSurface
+
 /** Deleting, signing out, and anything that failed — the one place a colour survives, as on Android. */
 internal val DesktopDestructive = Color(0xFFFF453A)
 
@@ -3715,7 +3722,11 @@ fun BitChordDesktopApp() {
                     }
                 },
                 topBar = { compact ->
-                    DesktopTopBar(
+                    // On Windows the wide shell has no floating strip above the page: the
+                    // account lives in the sidebar and the caption controls in its head, so
+                    // the content runs to the window's top edge. A compact window keeps the
+                    // bar, because that is where its transport and account live.
+                    if (!(DesktopPlatform.isWindows && !compact)) DesktopTopBar(
                         compact = compact,
                         dockedPlayer = !compact,
                         song = selectedSong,
@@ -3769,20 +3780,20 @@ fun BitChordDesktopApp() {
                         accountPlaylists = sidebarAccountPlaylists,
                         localPlaylists = playlists,
                         openedCollectionId = openedCollection?.browseId,
-                        query = query,
-                        onQueryChange = { text ->
-                            editQuery(text)
-                            if (destination != DesktopDestination.SEARCH || overlays.settingsPage != null) {
-                                selectDestination(DesktopDestination.SEARCH)
-                            }
-                        },
-                        onSearch = ::search,
+                        accountAvatar = activeAccount?.profiles?.firstOrNull { it.profileId == activeProfileId }?.avatar?.takeIf { it.isNotBlank() }
+                            ?: activeAccount?.avatar?.takeIf { it.isNotBlank() }
+                            ?: activeAccount?.profiles?.firstOrNull()?.avatar?.takeIf { it.isNotBlank() },
+                        accountName = activeAccount?.profiles?.firstOrNull { it.profileId == activeProfileId }?.name
+                            ?.takeIf { it.isNotBlank() }
+                            ?: activeAccount?.name?.takeIf { it.isNotBlank() }
+                            ?: activeAccount?.email?.takeIf { it.isNotBlank() }
+                            ?: DesktopStrings["account", "Account"],
+                        accountSignedIn = activeAccount != null,
+                        onOpenAccounts = { overlays.accounts = true },
                         onDestinationSelected = ::selectDestination,
                         onOpenAccountPlaylist = { openShelfItem(it, PLAYLISTS_SHELF) },
                         onOpenLocalPlaylist = ::openPlaylist,
                         onOpenSettings = ::openSettings,
-                        focusSearch = searchFocusRequested,
-                        onSearchFocused = { searchFocusRequested = false },
                         onVoiceSearch = { voiceDialog = VoiceAction.VOICE_SEARCH },
                         onIdentifySong = { voiceDialog = VoiceAction.IDENTIFY_SONG },
                         lanSyncEnabled = lanSyncEnabled,
@@ -5773,7 +5784,7 @@ private fun DesktopSidebarItem(
                 .fillMaxWidth()
                 .desktopHoverFill()
                 .clip(RoundedCornerShape(7.dp))
-                .background(if (selected) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+                .background(if (selected) DesktopOnSurface.copy(alpha = 0.12f) else Color.Transparent)
                 .clickable(onClick = onClick)
                 .then(
                     if (onHide == null) Modifier
@@ -5796,7 +5807,7 @@ private fun DesktopSidebarItem(
             Spacer(Modifier.width(10.dp))
             Text(
                 label,
-                color = if (selected) Color.White else DesktopSecondary,
+                color = if (selected) DesktopOnSurface else DesktopSecondary,
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -5950,7 +5961,7 @@ private fun DesktopFloatingNavigation(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(iconAndLabel.first, iconAndLabel.second, tint = if (isSelected) DesktopAccent else DesktopSecondary, modifier = Modifier.size(20.dp))
-                    Text(iconAndLabel.second, color = if (isSelected) Color.White else DesktopSecondary, style = MaterialTheme.typography.labelSmall)
+                    Text(iconAndLabel.second, color = if (isSelected) DesktopOnSurface else DesktopSecondary, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -5983,10 +5994,10 @@ private fun DesktopMiniPlayer(
             Text(song.artist, color = DesktopSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconButton(onClick = onPlayPause) {
-            Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (isPlaying) "Pause" else "Play", tint = Color.White)
+            Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (isPlaying) "Pause" else "Play", tint = DesktopOnSurface)
         }
         IconButton(onClick = onNext) {
-            Icon(Icons.Rounded.FastForward, DesktopStrings["widget_next", "Next"], tint = Color.White)
+            Icon(Icons.Rounded.FastForward, DesktopStrings["widget_next", "Next"], tint = DesktopOnSurface)
         }
     }
 }
@@ -6009,8 +6020,8 @@ internal fun DesktopSearchField(
             .fillMaxWidth()
             .height(36.dp)
             .clip(searchShape)
-            .background(Color.White.copy(alpha = 0.07f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), searchShape)
+            .background(DesktopOnSurface.copy(alpha = 0.07f))
+            .border(1.dp, DesktopOnSurface.copy(alpha = 0.10f), searchShape)
             .clickable { focusRequester.requestFocus() }
             .padding(horizontal = 9.dp),
         contentAlignment = Alignment.CenterStart,
@@ -6032,7 +6043,7 @@ internal fun DesktopSearchField(
                     }
                 },
             singleLine = true,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White),
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = DesktopOnSurface),
             cursorBrush = SolidColor(DesktopAccent),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSearch() }),
@@ -6425,13 +6436,13 @@ private fun DesktopStatChip(icon: androidx.compose.ui.graphics.vector.ImageVecto
         Modifier
             .clip(CircleShape)
             .background(DesktopGlass.copy(alpha = 0.55f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+            .border(0.5.dp, DesktopOnSurface.copy(alpha = 0.10f), CircleShape)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = DesktopSecondary, modifier = Modifier.size(15.dp))
         Spacer(Modifier.width(7.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall, color = Color.White)
+        Text(text, style = MaterialTheme.typography.bodySmall, color = DesktopOnSurface)
     }
 }
 
@@ -7842,7 +7853,10 @@ private fun DesktopLicensesPage(onDismiss: () -> Unit) {
             Button(
                 onClick = onDismiss,
                 shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = DesktopAccent, contentColor = Color.Black),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = DesktopAccent,
+                    contentColor = DesktopThemeEngine.theme.palette.onAccent,
+                ),
             ) { Text(DesktopStrings["done", "Done"]) }
         }
     }
@@ -8523,7 +8537,7 @@ private fun DesktopCollectionSongRow(
             .alpha(if (song.isMatchMissing) 0.45f else 1f)
             .contextClick(if (unresolved) null else ({ openContextMenu(song) }))
             .clip(RoundedCornerShape(6.dp))
-            .background(if (striped) Color.White.copy(alpha = 0.04f) else Color.Transparent)
+            .background(if (striped) DesktopOnSurface.copy(alpha = 0.04f) else Color.Transparent)
             .desktopHoverFill(corner = 6.dp)
             .clickable(enabled = !unresolved) { onClick(song) }
             .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -8551,7 +8565,7 @@ private fun DesktopCollectionSongRow(
         Text(
             song.title,
             Modifier.weight(0.42f),
-            color = if (nowPlaying) Color.White else Color.White.copy(alpha = 0.75f),
+            color = if (nowPlaying) DesktopOnSurface else DesktopOnSurface.copy(alpha = 0.75f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             fontWeight = FontWeight.Medium,
@@ -9030,7 +9044,7 @@ private fun DesktopSongRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 fontWeight = FontWeight.Medium,
-                color = if (isCurrent ?: song.isNowPlaying()) Color.White else Color.White.copy(alpha = 0.75f),
+                color = if (isCurrent ?: song.isNowPlaying()) DesktopOnSurface else DesktopOnSurface.copy(alpha = 0.75f),
             )
             Text(listOfNotNull(song.artist.takeIf(String::isNotBlank), song.durationText).joinToString(" · "), color = DesktopSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -9271,9 +9285,9 @@ internal fun DesktopBareSlider(
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
     val colors = SliderDefaults.colors(
-        thumbColor = Color.White,
-        activeTrackColor = Color.White,
-        inactiveTrackColor = Color.White.copy(alpha = 0.24f),
+        thumbColor = DesktopOnSurface,
+        activeTrackColor = DesktopOnSurface,
+        inactiveTrackColor = DesktopOnSurface.copy(alpha = 0.24f),
     )
     Slider(
         value = value,
@@ -9349,7 +9363,7 @@ private fun SettingsRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = 0.08f)),
+            Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(DesktopOnSurface.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, null, tint = DesktopAccent, modifier = Modifier.size(19.dp))
@@ -9374,9 +9388,9 @@ private fun DesktopActionButton(
     onClick: () -> Unit,
 ) {
     Row(modifier.clip(CircleShape).background(DesktopAccent).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = Color.Black, modifier = Modifier.size(18.dp))
+        Icon(icon, null, tint = DesktopThemeEngine.theme.palette.onAccent, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(label, color = Color.Black, fontWeight = FontWeight.SemiBold)
+        Text(label, color = DesktopThemeEngine.theme.palette.onAccent, fontWeight = FontWeight.SemiBold)
     }
 }
 

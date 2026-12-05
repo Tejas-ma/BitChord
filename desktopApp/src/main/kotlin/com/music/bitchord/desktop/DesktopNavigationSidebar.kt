@@ -3,6 +3,7 @@ package com.music.bitchord.desktop
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Radio
 import bitchord.desktopapp.generated.resources.Res
@@ -61,6 +64,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -84,7 +88,7 @@ private val SIDEBAR_CAPTION_HEIGHT = 34.dp
 /**
  * The wide desktop's primary navigation.
  *
- * Collapsed it is a rail of glyphs; expanded it carries the search field, the
+ * Collapsed it is a rail of glyphs; expanded it carries the account card, the
  * primary destinations, the listener's playlists with their custom covers and
  * lock badges, and a compact strip of the app's background services at the
  * foot. It is the same frosted pane as the rest of the window chrome, so it
@@ -102,15 +106,14 @@ internal fun DesktopNavigationSidebar(
     accountPlaylists: List<ShelfItem>,
     localPlaylists: List<DesktopPlaylist>,
     openedCollectionId: String?,
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onSearch: () -> Unit,
+    accountAvatar: String?,
+    accountName: String,
+    accountSignedIn: Boolean,
+    onOpenAccounts: () -> Unit,
     onDestinationSelected: (DesktopDestination) -> Unit,
     onOpenAccountPlaylist: (ShelfItem) -> Unit,
     onOpenLocalPlaylist: (DesktopPlaylist) -> Unit,
     onOpenSettings: () -> Unit,
-    focusSearch: Boolean,
-    onSearchFocused: () -> Unit,
     onVoiceSearch: () -> Unit,
     onIdentifySong: () -> Unit,
     lanSyncEnabled: Boolean,
@@ -127,13 +130,6 @@ internal fun DesktopNavigationSidebar(
     val inlineCaption = DesktopPlatform.drawsOwnWindowFrame && !titleBarEnabled
     val hiddenSidebar by DesktopSidebarVisibility.hidden.collectAsState()
     val lockedIds by CollectionLocks.locked.collectAsState()
-    val searchFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(focusSearch) {
-        if (focusSearch) {
-            runCatching { searchFocusRequester.requestFocus() }
-            onSearchFocused()
-        }
-    }
 
     val compactDensity = DesktopThemeEngine.theme.compactDensity
     Box(
@@ -150,7 +146,16 @@ internal fun DesktopNavigationSidebar(
             // top-right corner, so the rail starts with its mark and keeps the whole strip free to
             // drag the window by.
             if (inlineCaption) {
-                DesktopTitleBarDragArea(Modifier.fillMaxWidth().height(SIDEBAR_CAPTION_HEIGHT)) {}
+                DesktopTitleBarDragArea(Modifier.fillMaxWidth().height(SIDEBAR_CAPTION_HEIGHT)) {
+                    // Windows' caption controls live in the rail's head now that the
+                    // floating header strip is gone, matching the window's top-right
+                    // corner; macOS keeps its traffic lights where its users expect them.
+                    if (DesktopPlatform.isWindows) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+                            DesktopWindowButtons()
+                        }
+                    }
+                }
             }
             Column(
                 Modifier
@@ -167,16 +172,15 @@ internal fun DesktopNavigationSidebar(
                     ),
             ) {
                 SidebarBrandRow(collapsed, onToggleCollapsed)
+                Spacer(Modifier.height(10.dp))
+                SidebarAccountCard(
+                    avatar = accountAvatar,
+                    name = accountName,
+                    signedIn = accountSignedIn,
+                    collapsed = collapsed,
+                    onClick = onOpenAccounts,
+                )
                 Spacer(Modifier.height(12.dp))
-                if (!collapsed) {
-                    DesktopSearchField(
-                        query = query,
-                        onQueryChange = onQueryChange,
-                        onSearch = onSearch,
-                        focusRequester = searchFocusRequester,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                }
                 SidebarDestination(BitChordIcons.Home, DesktopStrings["home", "Home"], destination == DesktopDestination.LISTEN_NOW, collapsed) {
                     onDestinationSelected(DesktopDestination.LISTEN_NOW)
                 }
@@ -315,6 +319,94 @@ internal fun DesktopNavigationSidebar(
                 .fillMaxHeight()
                 .background(desktopChromeDivider()),
         )
+    }
+}
+
+/**
+ * The listener's account, where the search field used to sit.
+ *
+ * Search has its own destination in the rail, so that slot is better spent on who is signed in:
+ * the avatar, the channel name and its state, and one tap into the same switcher the toolbar's
+ * account button opens — which is also where signing in, adding a channel and signing out live.
+ */
+@Composable
+private fun SidebarAccountCard(
+    avatar: String?,
+    name: String,
+    signedIn: Boolean,
+    collapsed: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .desktopHoverFill(corner = 10.dp)
+            .clickable(onClick = onClick)
+            .padding(
+                horizontal = if (collapsed) 0.dp else 8.dp,
+                vertical = if (collapsed) 6.dp else 7.dp,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (collapsed) Arrangement.Center else Arrangement.Start,
+    ) {
+        if (avatar != null) {
+            DesktopArtwork(
+                avatar,
+                Modifier
+                    .size(if (collapsed) 32.dp else 28.dp)
+                    .clip(CircleShape)
+                    .border(1.dp, DesktopThemeEngine.theme.palette.onSurface.copy(alpha = 0.16f), CircleShape),
+                contentScale = ContentScale.Crop,
+                px = 96,
+            )
+        } else {
+            Box(
+                Modifier
+                    .size(if (collapsed) 32.dp else 28.dp)
+                    .clip(CircleShape)
+                    .background(DesktopThemeEngine.theme.palette.onSurface.copy(alpha = 0.10f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Person,
+                    DesktopStrings["accounts", "Accounts"],
+                    tint = DesktopSecondary,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        }
+        if (!collapsed) {
+            Spacer(Modifier.width(9.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    name,
+                    color = DesktopThemeEngine.theme.palette.onSurface,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    if (signedIn) {
+                        DesktopStrings["signed_in", "Signed in"]
+                    } else {
+                        DesktopStrings["not_signed_in", "Not signed in"]
+                    },
+                    color = DesktopSecondary,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                Icons.Rounded.ManageAccounts,
+                DesktopStrings["accounts", "Accounts"],
+                tint = DesktopSecondary,
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }
 

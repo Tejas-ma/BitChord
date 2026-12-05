@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -49,15 +50,21 @@ internal fun DesktopQrCode(content: String, size: Dp = 104.dp, quietZone: Dp = 9
     Box(
         Modifier.size(size)
             .clip(RoundedCornerShape(12.dp))
+            // Always white, even before (or without) a matrix: the quiet zone has to
+            // be genuinely empty and light for a camera to find the code at all.
             .background(Color.White)
             .padding(quietZone),
+        contentAlignment = Alignment.Center,
     ) {
         image?.let {
+            // The bitmap is an exact whole-pixel module grid. Drawing it at its own
+            // pixel size, rather than stretching it to the box, keeps every module
+            // edge on a pixel boundary; nearest-neighbour only ever scales it up.
             Image(
                 it,
-                contentDescription = "Party invite QR code",
+                contentDescription = "Blend pairing QR code",
                 filterQuality = FilterQuality.None,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.size(with(density) { it.width.toDp() }),
             )
         }
     }
@@ -65,19 +72,23 @@ internal fun DesktopQrCode(content: String, size: Dp = 104.dp, quietZone: Dp = 9
 
 private fun renderDesktopQr(content: String, sidePx: Int, density: Density): ImageBitmap? {
     if (content.isBlank() || sidePx <= 0) return null
-    val matrix = runCatching {
-        QRCodeWriter().encode(
-            content,
-            BarcodeFormat.QR_CODE,
-            256,
-            256,
-            mapOf(
-                EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
-                EncodeHintType.MARGIN to 0,
-                EncodeHintType.CHARACTER_SET to "UTF-8",
-            ),
-        )
-    }.getOrNull() ?: return null
+    // M tolerates a photographed screen; if a payload is still too dense at M,
+    // L fits more bytes and is better than an empty square.
+    val matrix = sequenceOf(ErrorCorrectionLevel.M, ErrorCorrectionLevel.L).firstNotNullOfOrNull { level ->
+        runCatching {
+            QRCodeWriter().encode(
+                content,
+                BarcodeFormat.QR_CODE,
+                256,
+                256,
+                mapOf(
+                    EncodeHintType.ERROR_CORRECTION to level,
+                    EncodeHintType.MARGIN to 0,
+                    EncodeHintType.CHARACTER_SET to "UTF-8",
+                ),
+            )
+        }.getOrNull()
+    } ?: return null
     val modules = matrix.width
     if (modules <= 0) return null
     // Whole pixels per module, and a bitmap of exactly that grid, so no module
@@ -91,6 +102,9 @@ private fun renderDesktopQr(content: String, sidePx: Int, density: Density): Ima
         Canvas(image),
         Size(pixels.toFloat(), pixels.toFloat()),
     ) {
+        // The light modules are painted too, so the bitmap is an opaque white card
+        // rather than transparent modules over whatever the caller happens to draw.
+        drawRect(Color.White, Offset.Zero, Size(pixels.toFloat(), pixels.toFloat()))
         for (y in 0 until modules) for (x in 0 until modules) {
             if (matrix.get(x, y)) {
                 drawRect(

@@ -214,7 +214,9 @@ fun BlendHubScreen(
                     val qrSize = if (LocalConfiguration.current.screenWidthDp >= 600) 272.dp else 220.dp
                     if (code != null) {
                         QrCode(
-                            content = code,
+                            // The short address/port/token payload. The full code below
+                            // stays available for copying and pasting.
+                            content = session?.qrCode ?: code,
                             size = qrSize,
                             // Pure black on pure white, not theme colours: a dark
                             // theme's "surface" is a grey that costs a camera

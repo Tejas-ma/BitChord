@@ -223,12 +223,56 @@ internal object DesktopLiveWallpaper {
             g.draw(shape)
 
             if (!line.isNullOrBlank()) {
-                drawLyricLine(g, line, width, width / 2, top + side + lineGap + fontSize, fontSize)
+                // A dedicated strip below the 1:1 card, as on the phone: the
+                // cover itself is never repainted for a lyric change.
+                drawLyricsBox(g, line, width, width / 2, top + side + lineGap, fontSize)
             }
         } finally {
             g.dispose()
         }
         return target
+    }
+
+    /**
+     * The lyric strip under the cover: a soft rounded box with `♪` on the left
+     * and `›` on the right, around the player's bold one-line presentation.
+     */
+    private fun drawLyricsBox(
+        g: java.awt.Graphics2D,
+        text: String,
+        panelWidth: Int,
+        centerX: Int,
+        top: Int,
+        size: Int,
+    ) {
+        val boxHeight = (size * 2.3f).toInt().coerceAtLeast(30)
+        val boxWidth = (panelWidth * 0.46f).toInt()
+        val left = centerX - boxWidth / 2
+        val radius = (boxHeight * 0.42f).toInt()
+        val previous = g.color
+        g.color = Color(16, 16, 20, 150)
+        g.fill(RoundRectangle2D.Float(left.toFloat(), top.toFloat(), boxWidth.toFloat(), boxHeight.toFloat(), radius.toFloat(), radius.toFloat()))
+        g.color = Color(255, 255, 255, 46)
+        g.draw(RoundRectangle2D.Float(left.toFloat(), top.toFloat(), boxWidth.toFloat(), boxHeight.toFloat(), radius.toFloat(), radius.toFloat()))
+        g.color = previous
+
+        val glyphSize = (boxHeight * 0.42f).toInt().coerceAtLeast(12)
+        g.font = Font(Font.SANS_SERIF, Font.BOLD, glyphSize)
+        g.color = Color(255, 255, 255, 190)
+        g.drawString("\u266A", left + boxHeight / 3, top + boxHeight / 2 + glyphSize / 3)
+        val arrow = "\u203A"
+        g.drawString(arrow, left + boxWidth - boxHeight / 3 - g.fontMetrics.stringWidth(arrow), top + boxHeight / 2 + glyphSize / 3)
+
+        g.font = Font(Font.SANS_SERIF, Font.BOLD, size)
+        val metrics = g.fontMetrics
+        val maxWidth = (boxWidth - boxHeight * 1.4f).toInt().coerceAtLeast(40)
+        val fitted = fitLine(g, metrics, text, maxWidth)
+        val textWidth = metrics.stringWidth(fitted)
+        val baseline = top + boxHeight / 2 + size / 3
+        g.color = Color(0, 0, 0, 150)
+        g.drawString(fitted, centerX - textWidth / 2 + 1, baseline + 2)
+        g.color = Color(255, 255, 255, 242)
+        g.drawString(fitted, centerX - textWidth / 2, baseline)
     }
 
     /** The player's one-line strip: bold, white, ellipsised, with a soft shadow. */

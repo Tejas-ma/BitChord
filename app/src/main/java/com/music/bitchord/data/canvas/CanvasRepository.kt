@@ -100,11 +100,15 @@ object CanvasRepository {
                     { CommunityCanvas.search(title, artist, album) },
                 ) { it.matches(title, artist, album) }
             } else {
+                // The live-cover priority: Apple's motion artwork first, then the
+                // original Spotify Canvas, then the other indexes as fallbacks.
+                // A listener who deliberately chose "Spotify first" keeps that
+                // override; this is only the default order.
                 firstHit(
                     { AppleMusicCanvas.search(title, artist, album) },
+                    { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.search(title, artist, album) },
                     { TidalCanvas.search(title, artist, album) },
                     { CommunityCanvas.search(title, artist, album) },
-                    { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.search(title, artist, album) },
                 ) { it.matches(title, artist, album) }
             }
         }
@@ -192,9 +196,9 @@ object CanvasRepository {
             } else {
                 firstHit(
                     { AppleMusicCanvas.searchAlbum(name, credit) },
+                    { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.searchAlbum(name, credit) },
                     { TidalCanvas.searchAlbum(name, credit) },
                     { CommunityCanvas.searchAlbum(name, credit) },
-                    { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.searchAlbum(name, credit) },
                 ) { it.matches(name, credit, name) }
             }
         }

@@ -30,9 +30,15 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** A live pairing session: the code to show, and the addresses it is reachable at. */
+/**
+ * A live pairing session: the code to show, and the addresses it is reachable at.
+ *
+ * [qrCode] is the short form drawn as a QR square; [code] is the full pasted/shared
+ * code, which stays the canonical invitation.
+ */
 data class BlendPairingSession(
     val code: String,
+    val qrCode: String,
     val port: Int,
     val ips: List<String>,
 )
@@ -122,9 +128,11 @@ class BlendNetworkPairer(
         localProfile = profile
         val running = server
         if (running != null) {
-            sessionCode = BlendCodec.encode(payload())
+            val refreshed = payload()
+            sessionCode = BlendCodec.encode(refreshed)
             _session.value = BlendPairingSession(
                 code = sessionCode!!,
+                qrCode = BlendCodec.encodeQr(refreshed),
                 port = boundPort,
                 ips = localAddresses(),
             )
@@ -188,9 +196,10 @@ class BlendNetworkPairer(
         }
         server = engine
         boundPort = chosen
-        val code = BlendCodec.encode(payload())
+        val current = payload()
+        val code = BlendCodec.encode(current)
         sessionCode = code
-        _session.value = BlendPairingSession(code, chosen, localAddresses())
+        _session.value = BlendPairingSession(code, BlendCodec.encodeQr(current), chosen, localAddresses())
         Log.d(TAG, "Blend pairing served on $chosen")
         return _session.value
     }
@@ -222,11 +231,14 @@ class BlendNetworkPairer(
             _message.value = "That is not a BitChord Blend code."
             return null
         }
+        // A QR code carries no profile, so the host has to answer before a Blend
+        // can be made at all; a full code still degrades to the one-way Blend.
+        val qrOnly = payload.profile.peerId.isBlank()
         // A device's own code is the easiest one to scan by accident — a
         // screenshot on the same phone, a code copied back, a code this sheet
         // itself is showing. Pairing it would save "You + You" at 100% and
         // write over the real Blend with that peer, so it is refused instead.
-        if (payload.profile.peerId == profile.peerId || payload.profile.peerId == repository.peerId.value) {
+        if (!qrOnly && (payload.profile.peerId == profile.peerId || payload.profile.peerId == repository.peerId.value)) {
             _message.value = "That is this device's own code. Scan the other device's code instead."
             return null
         }
@@ -234,6 +246,11 @@ class BlendNetworkPairer(
         _message.value = null
         try {
             val host = probe(payload)
+            if (qrOnly && host == null) {
+                _message.value =
+                    "That QR code only pairs while both devices are on the same Wi-Fi, LAN or hotspot."
+                return null
+            }
             val playlist = if (host != null) {
                 repository.saveMutual(profile, host)
             } else {

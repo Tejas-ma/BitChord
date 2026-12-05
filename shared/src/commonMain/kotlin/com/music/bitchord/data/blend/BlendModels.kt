@@ -115,11 +115,31 @@ data class BlendPlaylist(
 }
 
 /**
+ * The short payload a QR square carries.
+ *
+ * Only where to find the host and how to prove the pairing — no profile. The
+ * profile a full `BITBLEND1:` code carries (five artists, five songs, their
+ * artwork URLs and the genre breakdown) can push that code past the largest QR
+ * version at error-correction M, which is what left the Blend sheet showing an
+ * empty white square. The joining device fetches the profile over the pairing
+ * server instead, and the full code is still what copy/paste and sharing use.
+ */
+@Serializable
+data class BlendQrPayload(
+    val v: Int = 1,
+    val ips: List<String> = emptyList(),
+    val port: Int = 0,
+    val token: String = "",
+)
+
+/**
  * The `.bitblend`-style text code a camera or a paste box accepts.
  *
  * `BITBLEND1:` then base64url of a compact JSON payload. Base64url without
  * padding because the code is also typed and pasted: `+`, `/` and `=` are the
  * three characters people reliably drop, and none of them appear in the alphabet.
+ * A QR square may instead carry [QR_PREFIX] and [BlendQrPayload]; [decode]
+ * accepts both.
  */
 @Serializable
 data class BlendCodePayload(
@@ -134,6 +154,9 @@ object BlendCodec {
 
     const val PREFIX = "BITBLEND1:"
 
+    /** The compact QR-only prefix, deliberately separate from the pasted code. */
+    const val QR_PREFIX = "BITBLEND_QR1|"
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -144,6 +167,19 @@ object BlendCodec {
         PREFIX + Base64Url.encode(json.encodeToString(BlendCodePayload.serializer(), payload).encodeToByteArray())
 
     /**
+     * The short QR code for [payload]: addresses, port and token, nothing else.
+     *
+     * Always small enough for a low QR version — a handful of dots at the width a
+     * laptop screen is read from — where the full code may not be encodable at all.
+     */
+    fun encodeQr(payload: BlendCodePayload): String = QR_PREFIX + Base64Url.encode(
+        json.encodeToString(
+            BlendQrPayload.serializer(),
+            BlendQrPayload(ips = payload.ips, port = payload.port, token = payload.token),
+        ).encodeToByteArray(),
+    )
+
+    /**
      * Decodes a scanned, pasted or pasted-back code.
      *
      * Tolerant of the two things a scanner adds: surrounding whitespace and a
@@ -152,6 +188,24 @@ object BlendCodec {
      */
     fun decode(code: String?): BlendCodePayload? {
         val text = code?.let(::normalize) ?: return null
+        if (text.startsWith(QR_PREFIX, ignoreCase = true)) {
+            val bytes = Base64Url.decode(text.substring(QR_PREFIX.length)) ?: return null
+            val compact = runCatching {
+                json.decodeFromString(BlendQrPayload.serializer(), bytes.decodeToString())
+            }.getOrNull() ?: return null
+            if (compact.v != 1 || compact.token.isBlank() || compact.ips.isEmpty() || compact.port <= 0) {
+                return null
+            }
+            // An empty peer id marks this as a QR code: the profile comes from the
+            // host's HTTP reply rather than from the code itself.
+            return BlendCodePayload(
+                v = compact.v,
+                ips = compact.ips,
+                port = compact.port,
+                token = compact.token,
+                profile = BlendProfile(displayName = "Peer", peerId = ""),
+            )
+        }
         if (text.length <= PREFIX.length) return null
         if (!text.startsWith(PREFIX, ignoreCase = true)) return null
         val body = text.substring(PREFIX.length)

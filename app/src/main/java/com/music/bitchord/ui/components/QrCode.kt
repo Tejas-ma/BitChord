@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -91,6 +92,7 @@ fun QrCode(
             // reflow around a square appearing a frame or two in.
             .background(background)
             .padding(quietZone),
+        contentAlignment = Alignment.Center,
     ) {
         AnimatedVisibility(visible = image != null, enter = fadeIn()) {
             image?.let {
@@ -101,7 +103,13 @@ fun QrCode(
                     // size as the box: bilinear scaling blurs a module edge
                     // into its neighbour and costs a camera its quiet edges.
                     filterQuality = if (crisp) FilterQuality.None else FilterQuality.Low,
-                    modifier = Modifier.fillMaxSize(),
+                    // A crisp grid is drawn at its own pixel size so no module is
+                    // ever resampled; the rounded dot version keeps filling the box.
+                    modifier = if (crisp) {
+                        Modifier.size(with(density) { it.width.toDp() })
+                    } else {
+                        Modifier.fillMaxSize()
+                    },
                 )
             }
         }
@@ -123,21 +131,25 @@ private fun renderQr(
     crisp: Boolean = false,
 ): ImageBitmap? {
     if (sidePx <= 0 || content.isBlank()) return null
-    val matrix = runCatching {
-        QRCodeWriter().encode(
-            content,
-            BarcodeFormat.QR_CODE,
-            QR_MATRIX_SIZE,
-            QR_MATRIX_SIZE,
-            mapOf(
-                EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
-                // Ours, drawn as padding by the caller, so ZXing does not also
-                // reserve a margin inside the matrix and shrink the modules.
-                EncodeHintType.MARGIN to 0,
-                EncodeHintType.CHARACTER_SET to "UTF-8",
-            ),
-        )
-    }.getOrNull() ?: return null
+    // M tolerates a photographed screen; L fits a little more data and is the
+    // fallback that turns an otherwise blank square into a readable code.
+    val matrix = sequenceOf(ErrorCorrectionLevel.M, ErrorCorrectionLevel.L).firstNotNullOfOrNull { level ->
+        runCatching {
+            QRCodeWriter().encode(
+                content,
+                BarcodeFormat.QR_CODE,
+                QR_MATRIX_SIZE,
+                QR_MATRIX_SIZE,
+                mapOf(
+                    EncodeHintType.ERROR_CORRECTION to level,
+                    // Ours, drawn as padding by the caller, so ZXing does not also
+                    // reserve a margin inside the matrix and shrink the modules.
+                    EncodeHintType.MARGIN to 0,
+                    EncodeHintType.CHARACTER_SET to "UTF-8",
+                ),
+            )
+        }.getOrNull()
+    } ?: return null
 
     val modules = matrix.width
     if (modules <= 0) return null
@@ -157,6 +169,9 @@ private fun renderQr(
             Canvas(image),
             Size(pixels.toFloat(), pixels.toFloat()),
         ) {
+            // An opaque card behind the modules, so the quiet zone is genuinely
+            // blank rather than the caller's surface showing through.
+            drawRect(Color.White, Offset.Zero, Size(pixels.toFloat(), pixels.toFloat()))
             for (y in 0 until modules) {
                 for (x in 0 until modules) {
                     if (!matrix.get(x, y)) continue

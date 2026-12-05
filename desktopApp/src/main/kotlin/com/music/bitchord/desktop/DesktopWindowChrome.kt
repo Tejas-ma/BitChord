@@ -24,8 +24,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -122,6 +124,12 @@ internal fun DesktopWindowButtons(modifier: Modifier = Modifier) {
     if (!DesktopPlatform.drawsOwnWindowFrame) return
     val actions = LocalDesktopWindowActions.current ?: return
     val maximized by DesktopWindowMode.maximized.collectAsState()
+    // Windows keeps its own caption language: flat full-height hit targets in the
+    // corner, with minimize/maximize/close glyphs rather than macOS' traffic lights.
+    if (DesktopPlatform.isWindows) {
+        WindowsCaptionButtons(actions, maximized, modifier)
+        return
+    }
     val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
     val isFocused = windowInfo.isWindowFocused
     val inactiveFill = if (!isFocused && DesktopPlatform.isMac) Color.White.copy(alpha = 0.22f) else null
@@ -177,6 +185,83 @@ internal fun DesktopWindowButtons(modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * The standard Windows caption cluster: minimize, maximize/restore and close, each a
+ * flat 46×32dp target that only reddens under the pointer on Close.
+ */
+@Composable
+private fun WindowsCaptionButtons(
+    actions: DesktopWindowActions,
+    maximized: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val ink = DesktopThemeEngine.theme.palette.onSurface
+    Row(
+        modifier = modifier.height(WINDOWS_CAPTION_HEIGHT),
+        horizontalArrangement = Arrangement.spacedBy(0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        WindowsCaptionButton("Minimize", ink, onClick = actions.minimize) { glyph, stroke ->
+            drawLine(
+                color = glyph,
+                start = Offset(center.x - WINDOWS_GLYPH_HALF.toPx(), center.y),
+                end = Offset(center.x + WINDOWS_GLYPH_HALF.toPx(), center.y),
+                strokeWidth = stroke,
+            )
+        }
+        WindowsCaptionButton(
+            if (maximized) "Restore" else "Maximize",
+            ink,
+            onClick = actions.toggleMaximize,
+        ) { glyph, stroke ->
+            val half = WINDOWS_GLYPH_HALF.toPx()
+            if (maximized) {
+                // Two overlapping frames, the front one drawn a step down-right.
+                drawRect(glyph, Offset(center.x - half, center.y - half + 2.dp.toPx()), Size(half * 1.7f, half * 1.7f), style = Stroke(stroke))
+                drawRect(glyph, Offset(center.x - half + 2.dp.toPx(), center.y - half), Size(half * 1.7f, half * 1.7f), style = Stroke(stroke))
+            } else {
+                drawRect(glyph, Offset(center.x - half, center.y - half), Size(half * 2f, half * 2f), style = Stroke(stroke))
+            }
+        }
+        WindowsCaptionButton("Close", ink, destructiveOnHover = true, onClick = actions.close) { glyph, stroke ->
+            val half = WINDOWS_GLYPH_HALF.toPx()
+            drawLine(glyph, Offset(center.x - half, center.y - half), Offset(center.x + half, center.y + half), stroke)
+            drawLine(glyph, Offset(center.x + half, center.y - half), Offset(center.x - half, center.y + half), stroke)
+        }
+    }
+}
+
+@Composable
+private fun WindowsCaptionButton(
+    label: String,
+    ink: Color,
+    destructiveOnHover: Boolean = false,
+    onClick: () -> Unit,
+    // Last, so the trailing lambda in the call sites is the glyph painter.
+    glyph: androidx.compose.ui.graphics.drawscope.DrawScope.(Color, Float) -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    // Windows' own close colour; the other two just take a faint wash.
+    val background = when {
+        hovered && destructiveOnHover -> WINDOWS_CLOSE_HOVER
+        hovered -> ink.copy(alpha = 0.10f)
+        else -> Color.Transparent
+    }
+    val glyphColor = if (hovered && destructiveOnHover) Color.White else ink.copy(alpha = 0.88f)
+    Box(
+        Modifier
+            .size(width = WINDOWS_CAPTION_WIDTH, height = WINDOWS_CAPTION_HEIGHT)
+            .hoverable(interaction)
+            .pointerHoverIcon(PointerIcon.Default)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .background(background)
+            .semantics { contentDescription = label }
+            .drawBehind { glyph(glyphColor, WINDOWS_STROKE.toPx()) },
+        contentAlignment = Alignment.Center,
+    ) {}
+}
+
 @Composable
 private fun MacCaptionButton(
     label: String,
@@ -215,6 +300,13 @@ private fun MacCaptionButton(
  */
 private val CAPTION_TOUCH_SIZE = 22.dp
 private val CAPTION_HEIGHT = 24.dp
+
+/** Windows' caption targets are wider than they are tall, unlike the macOS dots. */
+private val WINDOWS_CAPTION_WIDTH = 46.dp
+private val WINDOWS_CAPTION_HEIGHT = 32.dp
+private val WINDOWS_GLYPH_HALF = 4.dp
+private val WINDOWS_STROKE = 1.dp
+private val WINDOWS_CLOSE_HOVER = Color(0xFFC42B1C)
 private val MAC_DOT_RADIUS = 6.dp
 
 /** Half the width of a glyph, and the weight every one of them is drawn at. */
