@@ -2043,6 +2043,7 @@ class PlaybackService : MediaLibraryService() {
         exoPlayer.addAnalyticsListener(formatListener)
 
         reportProgress()
+        reportWallpaperPlayhead()
         watchDirectWindow()
 
         val controller = createCrossfadeController()
@@ -7564,6 +7565,37 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
+     * Feeds the live wallpaper's lyric clock.
+     *
+     * [reportProgress] ticks once every five seconds, which is the right cadence
+     * for listening history and queue persistence and far too coarse for words
+     * that have to land on their timestamp: after a seek the wallpaper would sit
+     * up to five seconds behind the voice. This publishes the same playhead the
+     * engine interpolates from, at 50 ms, and only while the engine is actually
+     * the applied wallpaper and live lyrics is on — a listener who never picked
+     * it pays nothing for it.
+     */
+    private fun reportWallpaperPlayhead() {
+        scope.launch {
+            while (isActive) {
+                val player = this@PlaybackService.player
+                val live = LiveWallpaperBridge.lyrics.value &&
+                    BitChordLiveWallpaperService.isActive
+                if (player != null && live) {
+                    LiveWallpaperBridge.publishPlayback(
+                        positionMs = player.currentPosition,
+                        sampledAtNanos = System.nanoTime(),
+                        playing = player.isPlaying,
+                    )
+                    delay(if (player.isPlaying) LIVE_LYRICS_SAMPLE_MS else LIVE_LYRICS_IDLE_MS)
+                } else {
+                    delay(LIVE_LYRICS_IDLE_MS)
+                }
+            }
+        }
+    }
+
+    /**
      * Pause when the sleep timer runs out.
      *
      * `collectLatest` is what makes re-setting the timer work: the pending wait
@@ -10754,6 +10786,12 @@ class PlaybackService : MediaLibraryService() {
 
         /** How often played-seconds are sampled off the player. */
         const val PROGRESS_SAMPLE_MS = 5_000L
+
+        /** ~50 ms: how closely live lyrics follows the playhead. */
+        const val LIVE_LYRICS_SAMPLE_MS = 50L
+
+        /** Not lyrics, not playing, or no wallpaper applied: nothing needs the clock. */
+        const val LIVE_LYRICS_IDLE_MS = 500L
 
         /** How often [driveDirectWindow] checks whether the next track's window has opened. */
         const val DIRECT_WINDOW_STEP_MS = 500L

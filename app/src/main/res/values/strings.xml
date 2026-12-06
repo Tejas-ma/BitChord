@@ -536,6 +536,8 @@
     <string name="live_media_cover_wallpaper">Live wallpaper</string>
     <string name="live_media_cover_wallpaper_subtitle">Activate BitChord as a live wallpaper, then choose Lock screen when Android asks. No prompt appears on later toggles.</string>
     <string name="live_media_cover_wallpaper_active_subtitle">BitChord is your live wallpaper. Tap to change it or apply it to another screen.</string>
+    <string name="live_media_cover_restricted" translatable="false">Lock screen restricted</string>
+    <string name="live_media_cover_restricted_subtitle" translatable="false">This device does not let apps change the lock-screen wallpaper. Live media cover still follows the track in the player, but the system will not show it on your lock screen.</string>
     <string name="show_total_duration">Show total duration</string>
     <string name="show_total_duration_subtitle">Shows the song\'s full length instead of the time remaining</string>
     <string name="animated_cover_art_subtitle">Plays the looping video some releases ship instead of a still sleeve</string>

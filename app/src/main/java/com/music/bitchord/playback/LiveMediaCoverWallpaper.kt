@@ -35,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.io.File
@@ -77,6 +78,16 @@ object LiveMediaCoverWallpaper {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var pending: Job? = null
+
+    /**
+     * The OS refused to paint the lock screen at all — an OEM restriction
+     * (Xiaomi, some Samsung and carrier builds), not a failure worth retrying.
+     *
+     * Exposed so Appearance can say so once, in place, instead of the feature
+     * looking silently broken. Nothing here ever throws or interrupts playback;
+     * the cover simply stops being drawn on the lock screen.
+     */
+    val restricted = MutableStateFlow(false)
 
     /** The last cover actually handed to the OS, so the same art is never written twice. */
     @Volatile
@@ -181,9 +192,12 @@ object LiveMediaCoverWallpaper {
 
     private fun setLockWallpaper(manager: WallpaperManager, bitmap: Bitmap): Boolean = try {
         manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
+        if (restricted.value) restricted.value = false
         true
     } catch (_: SecurityException) {
-        // The OEM forbids third-party lock-screen wallpapers; nothing to do.
+        // The OEM forbids third-party lock-screen wallpapers. Report it once so
+        // the setting can explain itself; nothing else to do.
+        restricted.value = true
         false
     } catch (_: Exception) {
         // IOException, IllegalArgumentException, a revoked permission — all
@@ -223,10 +237,16 @@ object LiveMediaCoverWallpaper {
     }
 
     private fun wallpaperAllowed(manager: WallpaperManager): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            if (runCatching { !manager.isSetWallpaperAllowed }.getOrDefault(false)) return false
+        val allowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            if (runCatching { !manager.isSetWallpaperAllowed }.getOrDefault(false)) false
+            else runCatching { manager.isWallpaperSupported }.getOrDefault(true)
+        } else {
+            runCatching { manager.isWallpaperSupported }.getOrDefault(true)
         }
-        return runCatching { manager.isWallpaperSupported }.getOrDefault(true)
+        // A device that does not support wallpapers at all has the same answer
+        // for every track: say so rather than retrying per song.
+        if (!allowed) restricted.value = true
+        return allowed
     }
 
     private suspend fun loadArtwork(context: Context, artwork: String): Bitmap? {

@@ -1400,6 +1400,21 @@ fun SettingsScreen(
                     )
                 }
             }
+            // Some OEM builds refuse third-party lock-screen wallpapers. Say so
+            // in place, once, rather than leaving the switch looking broken —
+            // it is informational only and never blocks or retries on its own.
+            val liveWallpaperRestricted by
+                com.music.bitchord.playback.LiveMediaCoverWallpaper.restricted.collectAsStateWithLifecycle()
+            if (liveMediaCover && liveWallpaperRestricted) {
+                val restrictedTitle = stringResource(R.string.live_media_cover_restricted)
+                row(restrictedTitle, "wallpaper", "lock screen", "restricted", "oem") {
+                    SettingsRow(
+                        icon = SfIcons.Warning,
+                        title = restrictedTitle,
+                        subtitle = stringResource(R.string.live_media_cover_restricted_subtitle),
+                    )
+                }
+            }
             val showTotalDurationTitle = stringResource(R.string.show_total_duration)
             row(showTotalDurationTitle, "seek bar", "remaining time", "duration", "song length") {
                 SettingsRow(

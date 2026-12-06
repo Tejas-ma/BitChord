@@ -52,10 +52,15 @@ class BitChordLiveWallpaperService : WallpaperService() {
         private const val FRAME_MS = 33L
         private const val BREATH_MS = 9_000.0
         private const val DRIFT_MS = 17_000.0
-        private const val ARRIVAL_MS = 320.0
-        private const val DEPART_MS = 260.0
+        /** One phrase replacing another: a 170 ms fade with a small upward slide. */
+        private const val ARRIVAL_MS = 170.0
+        private const val DEPART_MS = 170.0
         private const val TRANSITION_MS = 560.0
         private const val NEUTRAL = 0xFF0B0B0D.toInt()
+
+        /** How close to a line boundary the next repaint is scheduled. */
+        private const val MIN_LINE_WAIT_MS = 16L
+        private const val MAX_LINE_WAIT_MS = 1_000L
     }
 
     override fun onCreateEngine(): Engine = CoverEngine()
@@ -104,7 +109,11 @@ class BitChordLiveWallpaperService : WallpaperService() {
         private val ticker = object : Runnable {
             override fun run() {
                 drawFrame()
-                if (visible && LiveWallpaperBridge.playing.value) {
+                // A lyric-only wallpaper has nothing moving between lines: the
+                // loop stops the moment the line has settled and the next line
+                // (or a cover change) repaints and restarts it. Animated mode
+                // breathes continuously and keeps the loop alive.
+                if (visible && LiveWallpaperBridge.playing.value && needsFrames()) {
                     handler.postDelayed(this, FRAME_MS)
                 } else {
                     ticking = false
@@ -115,13 +124,57 @@ class BitChordLiveWallpaperService : WallpaperService() {
         private val repaint = object : Runnable {
             override fun run() {
                 if (!ticking) drawFrame()
+                scheduleNextLine()
+            }
+        }
+
+        /**
+         * The next moment the words change, rather than a frame rate.
+         *
+         * A lyric-only wallpaper draws a still cover between lines, so the
+         * only thing it is waiting for is the next timestamp. The engine's own
+         * playhead is interpolated, so scheduling straight to that boundary is
+         * how a line lands on its timestamp with no loop running in between.
+         * Nothing to schedule when the track has no synced lines (the fallback
+         * credits never change) or playback is not running.
+         */
+        private fun scheduleNextLine() {
+            handler.removeCallbacks(lineDue)
+            if (!visible || !LiveWallpaperBridge.lyrics.value || !LiveWallpaperBridge.playing.value) return
+            val now = LiveWallpaperBridge.interpolatedPositionMs()
+            val next = LiveWallpaperBridge.lyricsLines.value
+                .orEmpty()
+                .filter { it.text.isNotBlank() && it.timeMs > now }
+                .minOfOrNull { it.timeMs } ?: return
+            handler.postDelayed(
+                lineDue,
+                (next - now).coerceIn(MIN_LINE_WAIT_MS, MAX_LINE_WAIT_MS),
+            )
+        }
+
+        private val lineDue = object : Runnable {
+            override fun run() {
+                if (visible) {
+                    // Only a line that actually changes is worth a frame: the
+                    // poll above can land early, and a repeated phrase should
+                    // not repaint the cover.
+                    val due = LiveWallpaperBridge.lineAt()?.takeIf { it.isNotBlank() }
+                    if (!ticking && due != lineText) drawFrame()
+                    scheduleNextLine()
+                }
             }
         }
 
         init {
             scope.launch {
                 LiveWallpaperBridge.playing.collect { playing ->
-                    if (playing && visible) start() else stop(drawStill = true)
+                    if (playing && visible) {
+                        start()
+                        scheduleNextLine()
+                    } else {
+                        handler.removeCallbacks(lineDue)
+                        stop(drawStill = true)
+                    }
                 }
             }
             // Read the switches here rather than trusting the activity to be
@@ -172,9 +225,11 @@ class BitChordLiveWallpaperService : WallpaperService() {
                     LiveWallpaperBridge.artwork,
                 ) { _, _, _, _, _ -> Unit }.collect { handler.post(repaint) }
             }
-            scope.launch {
-                LiveWallpaperBridge.sampledAtNanos.collect { handler.post(repaint) }
-            }
+            // Deliberately not repainting on [LiveWallpaperBridge.sampledAtNanos]:
+            // the player now reports the playhead every 50 ms, and a frame per
+            // report would be a redraw loop of its own while a stopped lyric-only
+            // wallpaper sits on a still cover. A seek that changes the line
+            // re-emits [LiveWallpaperBridge.line], which is what repaints.
         }
 
         override fun onVisibilityChanged(visible: Boolean) {
@@ -182,7 +237,9 @@ class BitChordLiveWallpaperService : WallpaperService() {
             isActive = visible
             if (visible) {
                 start()
+                scheduleNextLine()
             } else {
+                handler.removeCallbacks(lineDue)
                 stop(drawStill = false)
             }
         }
@@ -215,6 +272,7 @@ class BitChordLiveWallpaperService : WallpaperService() {
             scope.cancel()
             handler.removeCallbacks(ticker)
             handler.removeCallbacks(repaint)
+            handler.removeCallbacks(lineDue)
             isActive = false
             super.onDestroy()
         }
@@ -247,6 +305,30 @@ class BitChordLiveWallpaperService : WallpaperService() {
                     runCatching { surfaceHolder.unlockCanvasAndPost(canvas) }
                 }
             }
+            // A one-off repaint (a new line, a new cover) that landed while the
+            // loop was stopped has to hand the loop back to itself if what it
+            // drew is still moving.
+            if (!ticking && visible && LiveWallpaperBridge.playing.value && needsFrames()) start()
+        }
+
+        /**
+         * Whether anything on screen is still moving, so the frame loop can
+         * stop when it is not.
+         *
+         * Animated mode breathes and drifts for as long as playback runs. A
+         * lyric-only wallpaper is a still cover most of the time: only the
+         * arriving and departing lines move, and the 170 ms they take is all
+         * the frames it needs. Reduce motion needs none at all.
+         */
+        private fun needsFrames(): Boolean {
+            if (reduceMotion) return false
+            if (LiveWallpaperBridge.animated.value) return true
+            val coverFading = outgoingArtwork != null &&
+                clockMs - transitionStartedMs < TRANSITION_MS
+            val lineArriving = clockMs - lineStartedMs < ARRIVAL_MS
+            val lineLeaving = previousLineText != null &&
+                clockMs - previousLineStartedMs < DEPART_MS
+            return coverFading || lineArriving || lineLeaving
         }
 
         /** Advances for the frame just drawn, and only while playback is running. */
