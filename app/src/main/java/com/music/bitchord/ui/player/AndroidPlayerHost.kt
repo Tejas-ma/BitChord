@@ -80,6 +80,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val audioQualityCellular get() = AppSettings.audioQualityCellular
         override val audioQualityWifi get() = AppSettings.audioQualityWifi
         override val canvasOverCellular get() = AppSettings.canvasOverCellular
+        override val canvasEnabled get() = AppSettings.canvasEnabled
         override val fullBleedArtwork get() = AppSettings.fullBleedArtwork
         override val showTotalDuration get() = AppSettings.showTotalDuration
         override val hideSongStatus get() = AppSettings.hideSongStatus
@@ -116,7 +117,9 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val smartMixProgress get() = AppSettings.smartMixProgress
         override val smartMixPreview get() = AppSettings.smartMixPreview
         override val smartTransitionWindow get() = AppSettings.smartTransitionWindow
-        override val spotifyCanvasAutoHide get() = AppSettings.effectiveSpotifyCanvasAutoHide
+        // The countdown is not conditional on Spotify: it governs whichever
+        // Canvas is presenting, Spotify's or BitChord's own.
+        override val spotifyCanvasAutoHide get() = AppSettings.spotifyCanvasAutoHide
         override val syncedLyrics get() = AppSettings.syncedLyrics
         override val translationLanguage get() = AppSettings.translationLanguage
         override val versionAlignmentInProgress get() = AppSettings.versionAlignmentInProgress

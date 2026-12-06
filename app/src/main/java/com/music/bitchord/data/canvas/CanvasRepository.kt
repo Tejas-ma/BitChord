@@ -89,29 +89,41 @@ object CanvasRepository {
         val album = song.albumName
         val spotifyFirst = AppSettings.effectivePrioritizeSpotifyCanvas.value
         val spotifyDisabled = AppSettings.disableSpotifyCanvas.value
-        val key = cacheKey("song|${song.videoId}", spotifyFirst, spotifyDisabled)
+        val animated = AppSettings.animatedCanvas.value
+        val bitChord = AppSettings.canvasEnabled.value
+        if (!animated && !bitChord) return null
+        val key = cacheKey("song|${song.videoId}", spotifyFirst, spotifyDisabled, animated, bitChord)
 
         return resolve(key, album != null) {
-            if (spotifyFirst) {
-                firstHit(
+            // BitChord's own highlight, reached only while its switch is on. In
+            // the Spotify-first order it is the first fallback, before the
+            // remaining lower-priority and static ones.
+            val bitChordSource: suspend () -> CanvasArtwork? =
+                { if (AppSettings.canvasEnabled.value) YoutubeHighlightCanvas.search(song) else null }
+            when {
+                // Animated artwork off, BitChord's Canvas still on: nothing else
+                // may answer, so there is no catalogue chain to run.
+                !animated -> firstHit(bitChordSource) { it.matches(title, artist, album) }
+                spotifyFirst -> firstHit(
                     { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.search(title, artist, album) },
+                    bitChordSource,
                     { AppleMusicCanvas.search(title, artist, album) },
                     { TidalCanvas.search(title, artist, album) },
                     { CommunityCanvas.search(title, artist, album) },
-                    { YoutubeHighlightCanvas.search(song) },
                 ) { it.matches(title, artist, album) }
-            } else {
-                // The live-cover priority: Apple's motion artwork first, then the
-                // original Spotify Canvas, then the other indexes as fallbacks.
-                // A listener who deliberately chose "Spotify first" keeps that
-                // override; this is only the default order.
-                firstHit(
-                    { AppleMusicCanvas.search(title, artist, album) },
-                    { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.search(title, artist, album) },
-                    { TidalCanvas.search(title, artist, album) },
-                    { CommunityCanvas.search(title, artist, album) },
-                    { YoutubeHighlightCanvas.search(song) },
-                ) { it.matches(title, artist, album) }
+                else -> {
+                    // The live-cover priority: Apple's motion artwork first, then the
+                    // original Spotify Canvas, then the other indexes as fallbacks.
+                    // A listener who deliberately chose "Spotify first" keeps that
+                    // override; this is only the default order.
+                    firstHit(
+                        { AppleMusicCanvas.search(title, artist, album) },
+                        { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.search(title, artist, album) },
+                        { TidalCanvas.search(title, artist, album) },
+                        { CommunityCanvas.search(title, artist, album) },
+                        bitChordSource,
+                    ) { it.matches(title, artist, album) }
+                }
             }
         }
     }
@@ -167,6 +179,8 @@ object CanvasRepository {
             base = "song|${song.videoId}",
             spotifyFirst = AppSettings.effectivePrioritizeSpotifyCanvas.value,
             spotifyDisabled = AppSettings.disableSpotifyCanvas.value,
+            animated = AppSettings.animatedCanvas.value,
+            bitChord = AppSettings.canvasEnabled.value,
         )
         return synchronized(cache) { cache[key]?.artwork }
             ?.takeUnless { AppSettings.disableSpotifyCanvas.value && it.source == CanvasSource.SPOTIFY }
@@ -185,9 +199,20 @@ object CanvasRepository {
         val credit = artist.cleaned()
         if (name.isBlank() || credit.isBlank()) return null
 
+        if (!AppSettings.animatedCanvas.value) return null
         val spotifyFirst = AppSettings.effectivePrioritizeSpotifyCanvas.value
         val spotifyDisabled = AppSettings.disableSpotifyCanvas.value
-        return resolve(cacheKey("album|$name|$credit", spotifyFirst, spotifyDisabled), withAlbum = true) {
+        return resolve(
+            cacheKey(
+                "album|$name|$credit",
+                spotifyFirst,
+                spotifyDisabled,
+                animated = true,
+                // A release has no BitChord highlight of its own.
+                bitChord = false,
+            ),
+            withAlbum = true,
+        ) {
             if (spotifyFirst) {
                 firstHit(
                     { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.searchAlbum(name, credit) },
@@ -207,8 +232,14 @@ object CanvasRepository {
     }
 
     /** Provider settings are part of the question, not just the search order. */
-    private fun cacheKey(base: String, spotifyFirst: Boolean, spotifyDisabled: Boolean): String =
-        "$base|spotifyFirst=$spotifyFirst|spotifyDisabled=$spotifyDisabled"
+    private fun cacheKey(
+        base: String,
+        spotifyFirst: Boolean,
+        spotifyDisabled: Boolean,
+        animated: Boolean,
+        bitChord: Boolean,
+    ): String = "$base|spotifyFirst=$spotifyFirst|spotifyDisabled=$spotifyDisabled" +
+        "|animated=$animated|bitChord=$bitChord"
 
     private suspend fun resolve(
         key: String,
@@ -224,6 +255,16 @@ object CanvasRepository {
         }
         val found = withContext(Dispatchers.IO) { lookUp() }
         if (AppSettings.disableSpotifyCanvas.value && found?.source == CanvasSource.SPOTIFY) return@withLock null
+        // A switch flipped while the lookup was in flight: do not hand back a
+        // clip that no longer belongs to the settings it was found under.
+        if (found != null) {
+            val belongs = if (found.source == CanvasSource.BITCHORD) {
+                AppSettings.canvasEnabled.value
+            } else {
+                AppSettings.animatedCanvas.value
+            }
+            if (!belongs) return@withLock null
+        }
         synchronized(cache) { cache[key] = Entry(found, withAlbum) }
         found
     }

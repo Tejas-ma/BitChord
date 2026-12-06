@@ -42,15 +42,26 @@ import kotlinx.coroutines.launch
  */
 @Composable
 internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
-    val canvasEnabled by PlayerSettings.animatedCanvas.collectAsStateWithLifecycle()
+    val animatedCanvas by PlayerSettings.animatedCanvas.collectAsStateWithLifecycle()
+    // BitChord's own highlight Canvas has its own switch, off by default, the
+    // way Spotify's is set up separately from animated artwork generally.
+    val bitChordCanvas by PlayerSettings.canvasEnabled.collectAsStateWithLifecycle()
     val canvasOverCellular by PlayerSettings.canvasOverCellular.collectAsStateWithLifecycle()
     val disableSpotifyCanvas by PlayerSettings.disableSpotifyCanvas.collectAsStateWithLifecycle()
     val prioritizeSpotifyCanvas by PlayerSettings.prioritizeSpotifyCanvas.collectAsStateWithLifecycle()
     val meteredConnection by PlayerSettings.meteredConnection.collectAsStateWithLifecycle()
-    // The switch turns the feature off outright; this is the narrower "not
-    // over cellular" case — see [PlayerSettings.canvasOverCellular] for why a
-    // clip's own loop makes that worth guarding separately from a still image.
-    val canvasAllowedNow = canvasEnabled && (meteredConnection != true || canvasOverCellular)
+    // Either switch keeps the feature alive; this is the narrower "not over
+    // cellular" case — see [PlayerSettings.canvasOverCellular] for why a clip's
+    // own loop makes that worth guarding separately from a still image.
+    val canvasAllowedNow = (animatedCanvas || bitChordCanvas) &&
+        (meteredConnection != true || canvasOverCellular)
+    // A clip from a catalogue provider answers to the animated-artwork switch;
+    // BitChord's own highlight answers to its own. Both are checked on the way
+    // out so flipping either one drops the clip that no longer belongs.
+    fun CanvasArtwork.allowedNow(): Boolean = when (source) {
+        CanvasSource.BITCHORD -> bitChordCanvas
+        else -> animatedCanvas
+    }
     // Keyed on the song's identity rather than its videoId: a version switch
     // swaps the videoId for another cut of the *same* song, and a canvas is
     // searched for by title and artist — resetting here threw the clip out
@@ -59,7 +70,15 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
     // clean; the same-titled-impostor case is guarded where the clip is
     // adopted, by [CanvasArtwork.matches].
     var canvas by remember(song.title, song.artist) { mutableStateOf<CanvasArtwork?>(null) }
-    LaunchedEffect(song.videoId, song.albumName, canvasAllowedNow, prioritizeSpotifyCanvas, disableSpotifyCanvas) {
+    LaunchedEffect(
+        song.videoId,
+        song.albumName,
+        canvasAllowedNow,
+        animatedCanvas,
+        bitChordCanvas,
+        prioritizeSpotifyCanvas,
+        disableSpotifyCanvas,
+    ) {
         if (!canvasAllowedNow) {
             canvas = null
             return@LaunchedEffect
@@ -74,7 +93,8 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
         // clip from being a different song's that happens to share a title.
         canvas = PlayerPlatform.host.cachedCanvas(song)
             ?: canvas?.takeIf {
-                (!disableSpotifyCanvas || it.source != CanvasSource.SPOTIFY) &&
+                it.allowedNow() &&
+                    (!disableSpotifyCanvas || it.source != CanvasSource.SPOTIFY) &&
                     it.matches(song.title, song.artist, song.albumName)
             }
 
@@ -90,7 +110,10 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
         canvas = PlayerPlatform.host.canvasFor(song) ?: canvas
     }
 
-    return canvas?.takeIf { canvasAllowedNow && (!disableSpotifyCanvas || it.source != CanvasSource.SPOTIFY) }
+    return canvas?.takeIf {
+        canvasAllowedNow && it.allowedNow() &&
+            (!disableSpotifyCanvas || it.source != CanvasSource.SPOTIFY)
+    }
 }
 
 /**

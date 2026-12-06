@@ -250,6 +250,7 @@ internal object DesktopPlayerSettings : PlayerSettingsSource {
     override val audioQualityCellular = MutableStateFlow(AudioQuality.LOSSLESS)
     override val audioQualityWifi = MutableStateFlow(AudioQuality.LOSSLESS)
     override val canvasOverCellular = MutableStateFlow(true)
+    override val canvasEnabled: StateFlow<Boolean> = DesktopAppearanceSettings.canvasEnabled
     override val fullBleedArtwork = MutableStateFlow(false)
     override val hideSongStatus = MutableStateFlow(false)
     override val showQueueHistory = MutableStateFlow(false)
@@ -278,7 +279,8 @@ internal object DesktopPlayerSettings : PlayerSettingsSource {
     // A desktop is never on a metered link as far as this app can tell.
     override val meteredConnection = MutableStateFlow<Boolean?>(false)
     override val preferUsbDac = MutableStateFlow(false)
-    override val prioritizeSpotifyCanvas = MutableStateFlow(false)
+    override val prioritizeSpotifyCanvas: StateFlow<Boolean> =
+        DesktopAppearanceSettings.prioritizeSpotifyCanvas
     // No desktop control for this one; the player's mix pulse keeps the phone's default.
     override val reduceAnimation = MutableStateFlow(false)
     // Written by Settings → Appearance; the sleeve and the wallpaper effect both read it.
@@ -294,7 +296,8 @@ internal object DesktopPlayerSettings : PlayerSettingsSource {
     override val smartMixInProgress = MutableStateFlow(false)
     override val smartMixBlend = MutableStateFlow<MixBlend?>(null)
     override val smartTransitionWindow = MutableStateFlow<TransitionWindow?>(null)
-    override val spotifyCanvasAutoHide = MutableStateFlow(true)
+    override val spotifyCanvasAutoHide: StateFlow<Boolean> =
+        DesktopAppearanceSettings.spotifyCanvasAutoHide
     override val syncedLyrics = MutableStateFlow(true)
     override val translationLanguage = MutableStateFlow("")
     override val versionAlignmentInProgress = MutableStateFlow(false)

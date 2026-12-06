@@ -24,10 +24,12 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -196,6 +198,29 @@ internal fun DesktopSpotifyCanvasDialog(onDismiss: () -> Unit, onSaved: (String)
             title = DesktopStrings["spotify_canvas_setup", "Spotify Canvas setup"],
             message = DesktopStrings["spotify_canvas_setup_description", "To use Spotify Canvas, provide your Spotify sp_dc cookie."],
         )
+        // These two govern whichever Canvas is presenting — Spotify's or
+        // BitChord's own — exactly as they do on Android.
+        val autoHidePlayer by DesktopAppearanceSettings.spotifyCanvasAutoHide.collectAsState()
+        CanvasOptionRow(
+            title = DesktopStrings["spotify_canvas_auto_hide", "Auto-hide player controls"],
+            subtitle = DesktopStrings[
+                "spotify_canvas_auto_hide_subtitle",
+                "Collapse the half-player after 5 seconds while a Canvas is playing",
+            ],
+            checked = autoHidePlayer,
+            onCheckedChange = DesktopAppearanceSettings::setSpotifyCanvasAutoHide,
+        )
+        val prioritizeSpotifyCanvas by
+            DesktopAppearanceSettings.prioritizeSpotifyCanvas.collectAsState()
+        CanvasOptionRow(
+            title = DesktopStrings["prioritize_spotify_canvas", "Prioritize Spotify Canvas"],
+            subtitle = DesktopStrings[
+                "prioritize_spotify_canvas_subtitle",
+                "Try Spotify first, then BitChord's own Canvas, before the other providers",
+            ],
+            checked = prioritizeSpotifyCanvas,
+            onCheckedChange = DesktopAppearanceSettings::setPrioritizeSpotifyCanvas,
+        )
         Text(
             DesktopStrings[
                 "spotify_canvas_setup_steps",
@@ -232,6 +257,29 @@ internal fun DesktopSpotifyCanvasDialog(onDismiss: () -> Unit, onSaved: (String)
             onConfirm = ::save,
             onDismiss = onDismiss,
         )
+    }
+}
+
+/** One toggle in the Canvas setup dialog, matching Android's rows. */
+@Composable
+private fun CanvasOptionRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .desktopRowClickable { onCheckedChange(!checked) }
+            .padding(horizontal = panelInset(22.dp), vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = DesktopOnSurface)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = DesktopSecondary)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange, colors = desktopSwitchColors())
     }
 }
 

@@ -21,6 +21,11 @@ internal object DesktopAppearanceSettings {
     private val _liveMediaCoverEnabled = flag(KEY_LIVE_MEDIA_COVER, false)
     private val _animatedLiveCoverEnabled = flag(KEY_ANIMATED_LIVE_COVER, false)
     private val _liveCoverLyricsEnabled = flag(KEY_LIVE_COVER_LYRICS, false)
+    // BitChord's own Canvas, off by default, and the two options under the
+    // Spotify Canvas setup that also govern it.
+    private val _canvasEnabled = flag(KEY_CANVAS_ENABLED, false)
+    private val _spotifyCanvasAutoHide = flag(KEY_SPOTIFY_CANVAS_AUTO_HIDE, true)
+    private val _prioritizeSpotifyCanvas = flag(KEY_PRIORITIZE_SPOTIFY_CANVAS, false)
 
     init {
         // The two sub-options cannot both be on; a stored pair settles on the
@@ -51,6 +56,15 @@ internal object DesktopAppearanceSettings {
     /** Draws the current lyric line on the live wallpaper; mutually exclusive with the animated cover. */
     val liveCoverLyricsEnabled: StateFlow<Boolean> = _liveCoverLyricsEnabled
 
+    /** BitChord's ~15s highlight Canvas — a separate switch from animated artwork. */
+    val canvasEnabled: StateFlow<Boolean> = _canvasEnabled
+
+    /** Auto-hides the player controls while a Canvas — Spotify's or BitChord's — is presenting. */
+    val spotifyCanvasAutoHide: StateFlow<Boolean> = _spotifyCanvasAutoHide
+
+    /** Tries Spotify Canvas first, then BitChord's own, before the other providers. */
+    val prioritizeSpotifyCanvas: StateFlow<Boolean> = _prioritizeSpotifyCanvas
+
     fun setReduceAnimation(value: Boolean) = write(KEY_REDUCE_ANIMATION, value, _reduceAnimation)
 
     fun setReduceDynamicBlur(value: Boolean) = write(KEY_REDUCE_DYNAMIC_BLUR, value, _reduceDynamicBlur)
@@ -72,6 +86,14 @@ internal object DesktopAppearanceSettings {
         if (value) write(KEY_ANIMATED_LIVE_COVER, false, _animatedLiveCoverEnabled)
     }
 
+    fun setCanvasEnabled(value: Boolean) = write(KEY_CANVAS_ENABLED, value, _canvasEnabled)
+
+    fun setSpotifyCanvasAutoHide(value: Boolean) =
+        write(KEY_SPOTIFY_CANVAS_AUTO_HIDE, value, _spotifyCanvasAutoHide)
+
+    fun setPrioritizeSpotifyCanvas(value: Boolean) =
+        write(KEY_PRIORITIZE_SPOTIFY_CANVAS, value, _prioritizeSpotifyCanvas)
+
     private fun write(key: String, value: Boolean, into: MutableStateFlow<Boolean>) {
         DesktopPersistence().saveBoolean(key, value)
         into.value = value
@@ -84,4 +106,7 @@ internal object DesktopAppearanceSettings {
     internal const val KEY_LIVE_MEDIA_COVER = "live_media_cover_enabled"
     internal const val KEY_ANIMATED_LIVE_COVER = "animated_live_cover_enabled"
     internal const val KEY_LIVE_COVER_LYRICS = "live_cover_lyrics_enabled"
+    internal const val KEY_CANVAS_ENABLED = "canvas_enabled"
+    internal const val KEY_SPOTIFY_CANVAS_AUTO_HIDE = "spotify_canvas_auto_hide"
+    internal const val KEY_PRIORITIZE_SPOTIFY_CANVAS = "prioritize_spotify_canvas"
 }

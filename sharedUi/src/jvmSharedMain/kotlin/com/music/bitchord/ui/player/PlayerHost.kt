@@ -266,6 +266,8 @@ interface PlayerSettingsSource {
     val audioQualityCellular: StateFlow<AudioQuality>
     val audioQualityWifi: StateFlow<AudioQuality>
     val canvasOverCellular: StateFlow<Boolean>
+    /** BitChord's own ~15s highlight Canvas — a separate switch from [animatedCanvas]. */
+    val canvasEnabled: StateFlow<Boolean>
     val fullBleedArtwork: StateFlow<Boolean>
     val showTotalDuration: StateFlow<Boolean>
     val hideSongStatus: StateFlow<Boolean>

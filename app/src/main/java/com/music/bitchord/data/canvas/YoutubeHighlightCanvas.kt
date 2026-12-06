@@ -95,7 +95,7 @@ object YoutubeHighlightCanvas {
         val metered = AppSettings.meteredConnection.value == true
         return CanvasPolicy.allows(
             CanvasPolicyInput(
-                canvasEnabled = AppSettings.animatedCanvas.value,
+                canvasEnabled = AppSettings.canvasEnabled.value,
                 reduceMotion = AppSettings.reduceAnimation.value,
                 powerSaver = power?.isPowerSaveMode == true,
                 thermalSevere = thermalSevere,
@@ -133,7 +133,7 @@ object YoutubeHighlightCanvas {
             title = song.title,
             artist = song.artist,
             album = song.albumName,
-            source = CanvasSource.OTHER,
+            source = CanvasSource.BITCHORD,
         )
     }
 

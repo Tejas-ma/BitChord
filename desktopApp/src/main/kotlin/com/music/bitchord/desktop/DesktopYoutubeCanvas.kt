@@ -63,7 +63,7 @@ internal object DesktopYoutubeCanvas {
             title = song.title,
             artist = song.artist,
             album = song.albumName,
-            source = DesktopCanvasSource.OTHER,
+            source = DesktopCanvasSource.BITCHORD,
         )
     }
 
@@ -75,7 +75,7 @@ internal object DesktopYoutubeCanvas {
 
     private fun allowed(): Boolean = CanvasPolicy.allows(
         CanvasPolicyInput(
-            canvasEnabled = true,
+            canvasEnabled = DesktopAppearanceSettings.canvasEnabled.value,
             reduceMotion = DesktopAppearanceSettings.reduceAnimation.value,
             powerSaver = DesktopCanvasPower.isLowPower,
             // The desktop resolves clips for the player and the album page,

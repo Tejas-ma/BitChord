@@ -1097,7 +1097,9 @@ fun NowPlayingScreen(
     val staticCanvasMix = pair?.started == true && !pair.liveOutgoing
     // A non-Spotify outgoing clip stops on its frame as the reveal begins.
     val freezeOutgoingCanvas = pair?.liveOutgoing == true && pair.freezeOutgoing
-    val incomingFullWindow = !sideways && fullCanvasWindow && pair?.incomingClip?.source == CanvasSource.SPOTIFY
+    val incomingFullWindow = !sideways && fullCanvasWindow &&
+        (pair?.incomingClip?.source == CanvasSource.SPOTIFY ||
+            pair?.incomingClip?.source == CanvasSource.BITCHORD)
     LaunchedEffect(sideways) { if (!sideways) fullscreenRequested = false }
     // A tablet is the other way round: landscape is where it is usually held,
     // so the video stays in the player there as it does upright, and full
@@ -1582,12 +1584,17 @@ fun NowPlayingScreen(
     // API level now, and both layers answer to this.
     val spotifyCanvasOnPhone = canvas?.source == CanvasSource.SPOTIFY &&
         playerFillsWindow(windowWidth)
+    // BitChord's own highlight Canvas is a Canvas too: same full-bleed
+    // presentation, and the same auto-hiding deck, as Spotify's.
+    val bitChordCanvasOnPhone = canvas?.source == CanvasSource.BITCHORD &&
+        playerFillsWindow(windowWidth)
+    val canvasOnPhone = spotifyCanvasOnPhone || bitChordCanvasOnPhone
     // Spotify Canvas is the player background on a phone, independent of the
     // still-art full-bleed preference. Other providers and static artwork keep
     // answering to that preference exactly as before.
     // A music video sits in the card's place at its own 16:9, never full bleed.
     val heroMode = !videoMode && (
-        spotifyCanvasOnPhone ||
+        canvasOnPhone ||
             (fullBleedArt && playerFillsWindow(windowWidth))
         )
 
@@ -1642,9 +1649,9 @@ fun NowPlayingScreen(
     // composition pass, so the still art is whole again in the very frame the
     // clip goes, rather than a frame later with no artwork anywhere.
     val heroClip = canvas?.takeIf { heroMode && !collapsePastHalf }
-    val spotifyCanvasFullscreen = spotifyCanvasOnPhone &&
-        heroClip?.source == CanvasSource.SPOTIFY
-    val spotifyCanvasPresentation = spotifyCanvasFullscreen && canvasRendered
+    val canvasFullscreen = canvasOnPhone &&
+        (heroClip?.source == CanvasSource.SPOTIFY || heroClip?.source == CanvasSource.BITCHORD)
+    val canvasPresentation = canvasFullscreen && canvasRendered
     // The clip's player, which outlives [heroClip] by the second half of a
     // collapse: mounted from the moment the player is asked back, and let go
     // of once the sleeve has settled into the header. Faded out by the half
@@ -1662,8 +1669,9 @@ fun NowPlayingScreen(
     val heroClipMounted = canvas?.takeIf {
         heroMode && (!(lyricsOpen || queueOpen) || !collapseDone)
     }
-    val clipFullscreen = spotifyCanvasOnPhone &&
-        heroClipMounted?.source == CanvasSource.SPOTIFY
+    val clipFullscreen = canvasOnPhone &&
+        (heroClipMounted?.source == CanvasSource.SPOTIFY ||
+            heroClipMounted?.source == CanvasSource.BITCHORD)
     val clipPortrait = !clipFullscreen &&
         heroClipMounted != null && canvasAspect > 0f && canvasAspect < 1f
 
@@ -1672,7 +1680,7 @@ fun NowPlayingScreen(
     // Pausing or interacting with a continuous control suspends the countdown;
     // it starts fresh once playback/interaction resumes.
     LaunchedEffect(
-        spotifyCanvasPresentation,
+        canvasPresentation,
         spotifyCanvasControlsOpen,
         spotifyCanvasAutoHide,
         isPlaying,
@@ -1682,7 +1690,7 @@ fun NowPlayingScreen(
         queueOpen,
         mixing,
     ) {
-        if (!spotifyCanvasPresentation || !spotifyCanvasControlsOpen ||
+        if (!canvasPresentation || !spotifyCanvasControlsOpen ||
             !spotifyCanvasAutoHide || !isPlaying || scrub.scrubbing || volume.dragging ||
             lyricsOpen || queueOpen || mixing
         ) return@LaunchedEffect
@@ -1692,16 +1700,16 @@ fun NowPlayingScreen(
 
     // Returning from a subview, or regaining the TextureView after backgrounding,
     // is a fresh visit, so show the deck again before any optional countdown.
-    LaunchedEffect(spotifyCanvasPresentation, lyricsOpen, queueOpen) {
-        if (spotifyCanvasPresentation && !lyricsOpen && !queueOpen) {
+    LaunchedEffect(canvasPresentation, lyricsOpen, queueOpen) {
+        if (canvasPresentation && !lyricsOpen && !queueOpen) {
             spotifyCanvasControlsOpen = true
         }
     }
     // A transition can begin while Canvas is standing alone. Restore and pin
     // the compact deck so both the outgoing and incoming song are identified;
     // normal tap/idle collapsing resumes as soon as the mix finishes.
-    LaunchedEffect(spotifyCanvasPresentation, mixing) {
-        if (spotifyCanvasPresentation && mixing) spotifyCanvasControlsOpen = true
+    LaunchedEffect(canvasPresentation, mixing) {
+        if (canvasPresentation && mixing) spotifyCanvasControlsOpen = true
     }
     // Whether the banner is the presentation at all: full-bleed is on, and there
     // is something to blow out. The collapse is deliberately *not* part of this:
@@ -1721,7 +1729,7 @@ fun NowPlayingScreen(
         label = "heroCanvas",
     )
     val spotifyChromeAlpha by animateFloatAsState(
-        targetValue = if (!spotifyCanvasPresentation || spotifyCanvasControlsOpen) 1f else 0f,
+        targetValue = if (!canvasPresentation || spotifyCanvasControlsOpen) 1f else 0f,
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "spotifyCanvasChrome",
     )
@@ -2250,7 +2258,7 @@ fun NowPlayingScreen(
     // beside it. None under "reduce dynamic blur": the panels go opaque, and a
     // recording nothing reads is the cost that setting exists to remove.
     val reportLiveCanvas by rememberUpdatedState(onLiveCanvasChanged)
-    LaunchedEffect(spotifyCanvasPresentation) { reportLiveCanvas(spotifyCanvasPresentation) }
+    LaunchedEffect(canvasPresentation) { reportLiveCanvas(canvasPresentation) }
     DisposableEffect(Unit) { onDispose { reportLiveCanvas(false) } }
     val frostOff by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val frost = if (frostOff) null else PlayerPlatform.host.rememberPlayerFrost()
@@ -2261,10 +2269,10 @@ fun NowPlayingScreen(
         // glass deck up, so the glyphs blend into the blurred, darkened clip.
         // And off everywhere with "Disable blend effects".
         chrome = !disableBlendEffects && !videoFullscreen,
-        softened = !spotifyCanvasPresentation &&
+        softened = !canvasPresentation &&
             (playerTheme == PlayerTheme.DEFAULT || playerTheme == PlayerTheme.LEGACY),
         frost = frost,
-        live = spotifyCanvasPresentation,
+        live = canvasPresentation,
         // Not the host's ⋯ menu: that takes its own still, of everything.
         overlayOpen = { overlayOpen.value && !currentMenuOpen() },
         overlays = playerOverlays,
@@ -2728,14 +2736,14 @@ fun NowPlayingScreen(
                 // Default: the artwork's own mesh under the main player, with the
                 // blurred cover fading in over it for the lyrics and queue, which
                 // have no sleeve for a mesh to carry on from.
-                val legacyMeshBackdrop = !tabletArtworkBackdrop && !spotifyCanvasPresentation &&
+                val legacyMeshBackdrop = !tabletArtworkBackdrop && !canvasPresentation &&
                     playerTheme == PlayerTheme.LEGACY
                 val artworkMeshBackdrop = !tabletArtworkBackdrop && playerTheme == PlayerTheme.DEFAULT
                 val fullArtworkBackdropAlpha by animateFloatAsState(
                     targetValue = if (
                         !legacyMeshBackdrop &&
                         (tabletArtworkBackdrop || blurAvailable) &&
-                        (!spotifyCanvasPresentation || lyricsOpen || queueOpen) &&
+                        (!canvasPresentation || lyricsOpen || queueOpen) &&
                         (!artworkMeshBackdrop || lyricsOpen || queueOpen)
                     ) 1f else 0f,
                     animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
@@ -2801,7 +2809,7 @@ fun NowPlayingScreen(
                             // the two fading through each other and dipping toward the
                             // black beneath, and out of the frame altogether after that.
                             alpha = {
-                                if (spotifyCanvasPresentation || fullArtworkBackdropAlpha >= 1f) 0f else 1f
+                                if (canvasPresentation || fullArtworkBackdropAlpha >= 1f) 0f else 1f
                             },
                         )
                     }
@@ -2854,7 +2862,8 @@ fun NowPlayingScreen(
                     CanvasPresentationHost(heroClipMounted, standbyClip) { clip, standby ->
                         val stillStart = remember(clip.url) { if (standby) null else stillAtMount() }
                         var slotAspect by remember { mutableFloatStateOf(0f) }
-                        val fullscreen = fullCanvasWindow && clip.source == CanvasSource.SPOTIFY
+                        val fullscreen = fullCanvasWindow &&
+                            (clip.source == CanvasSource.SPOTIFY || clip.source == CanvasSource.BITCHORD)
                         val portrait = !fullscreen && slotAspect > 0f && slotAspect < 1f
                         val bottom = if (portrait) canvasBottom(slotAspect) else 0.dp
 
@@ -2915,6 +2924,7 @@ fun NowPlayingScreen(
                                 }
                                 else if (pair != null && !pair.sharesClip && (portrait || fullscreen) &&
                                     pair.incomingClip?.source != CanvasSource.SPOTIFY &&
+                                    pair.incomingClip?.source != CanvasSource.BITCHORD &&
                                     (pair.liveIncoming || autoMixFrames?.incoming != null)
                                 ) (1f - pair.reveal()) * clipTransitionAlpha()
                                 else clipTransitionAlpha()
@@ -3039,7 +3049,7 @@ fun NowPlayingScreen(
                 // above the video. When the deck slides away this layer leaves with
                 // it as well.
                 AnimatedVisibility(
-                    visible = spotifyCanvasPresentation && spotifyCanvasControlsOpen,
+                    visible = canvasPresentation && spotifyCanvasControlsOpen,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
@@ -3115,12 +3125,12 @@ fun NowPlayingScreen(
                 // under it: the deck's blur samples the video layer itself, so a dim
                 // beneath it never reached the glass and the deck stayed bright.
                 val spotifyCanvasDim = animateFloatAsState(
-                    targetValue = if (spotifyCanvasPresentation && spotifyCanvasControlsOpen) 0.5f else 0f,
+                    targetValue = if (canvasPresentation && spotifyCanvasControlsOpen) 0.5f else 0f,
                     animationSpec = tween(SPOTIFY_CANVAS_CONTROLS_ANIMATION_MS),
                     label = "spotifyCanvasDim",
                 )
                 val spotifyCanvasDimShowing by remember { derivedStateOf { spotifyCanvasDim.value > 0f } }
-                if (spotifyCanvasPresentation || spotifyCanvasDimShowing) {
+                if (canvasPresentation || spotifyCanvasDimShowing) {
                     Box(
                         Modifier.matchParentSize()
                             .graphicsLayer { alpha = spotifyCanvasDim.value }
@@ -3137,7 +3147,7 @@ fun NowPlayingScreen(
                         // the compact metadata row consume their own taps first; empty
                         // video above or below them toggles the lower deck either way.
                         .toggleSpotifyCanvasControlsOnTap(
-                            enabled = spotifyCanvasPresentation && !mixing,
+                            enabled = canvasPresentation && !mixing,
                             onToggle = { spotifyCanvasControlsOpen = !spotifyCanvasControlsOpen },
                         )
                         .then(skipSwipeGesture),
@@ -3335,7 +3345,7 @@ fun NowPlayingScreen(
                             .fillMaxWidth()
                             .padding(top = ART_BOX_TOP_PAD, bottom = 18.dp),
                     ) {
-                        if (spotifyCanvasPresentation && playerDeckSettledOpen &&
+                        if (canvasPresentation && playerDeckSettledOpen &&
                             maxHeight != spotifyCanvasExpandedTopHeight
                         ) {
                             SideEffect { spotifyCanvasExpandedTopHeight = maxHeight }
@@ -3409,7 +3419,7 @@ fun NowPlayingScreen(
                         // weighted box much taller. That newly empty space is not control slack:
                         // recording it here inflated both transport gaps when a queue swipe
                         // brought the deck back. Only measure while the deck is actually present.
-                        val controlDeckIsMeasured = !spotifyCanvasPresentation || playerDeckSettledOpen
+                        val controlDeckIsMeasured = !canvasPresentation || playerDeckSettledOpen
                         // The panels asked about first, so a collapse on its way in
                         // — whose sleeve leaves rest on its first frame — isn't
                         // listened for here at all.
@@ -3458,7 +3468,7 @@ fun NowPlayingScreen(
                         // Once Spotify's control deck has left, keep the only remaining
                         // player chrome against the bottom edge instead of stranding it
                         // where the artwork's title normally sits near mid-screen.
-                        val spotifyTitleRange = if (spotifyCanvasPresentation) {
+                        val spotifyTitleRange = if (canvasPresentation) {
                             val expandedTopHeight = spotifyCanvasExpandedTopHeight
                                 .takeIf { it > 0.dp }
                                 ?: maxHeight
@@ -4056,7 +4066,7 @@ fun NowPlayingScreen(
                                             // card's foot (the banner dissolving there,
                                             // or a Canvas to the screen's edges), so
                                             // the foot sits lower, nearer the title.
-                                            translationY = BANNER_FOOT_DROP.toPx() * if (spotifyCanvasPresentation) {
+                                            translationY = BANNER_FOOT_DROP.toPx() * if (canvasPresentation) {
                                                 1f - p()
                                             } else {
                                                 bannerShown()
@@ -4532,7 +4542,7 @@ fun NowPlayingScreen(
                         visible = !lyricPicker.picking &&
                             (!lyricsOpen || lyricsControlsOpen) &&
                             (!queueOpen || (queueControlsOpen && !queueSelection.active)) &&
-                            (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
+                            (!canvasPresentation || spotifyCanvasControlsOpen || mixing),
                         reveal = playerDeckReveal,
                         // Back to the main player from lyrics or the queue with the
                         // deck stood down: the sleeve is about to come back out, so
@@ -4544,7 +4554,7 @@ fun NowPlayingScreen(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.onSizeChanged { size ->
-                            if (spotifyCanvasPresentation) {
+                            if (canvasPresentation) {
                                 val measuredHeight = with(density) { size.height.toDp() }
                                 if (measuredHeight != spotifyCanvasDeckHeight) {
                                     spotifyCanvasDeckHeight = measuredHeight
@@ -4657,7 +4667,7 @@ fun NowPlayingScreen(
                             animationsActive = !lyricPicker.picking &&
                                 (!lyricsOpen || lyricsControlsOpen) &&
                                 (!queueOpen || queueControlsOpen) &&
-                                (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
+                                (!canvasPresentation || spotifyCanvasControlsOpen || mixing),
                         )
                     }
                     if (!hideVolumeBar) {

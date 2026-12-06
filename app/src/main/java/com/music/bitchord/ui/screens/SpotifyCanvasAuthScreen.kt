@@ -93,7 +93,6 @@ fun SpotifyCanvasAuthScreen(
                 subtitle = stringResource(R.string.spotify_canvas_auto_hide_subtitle),
                 checked = autoHidePlayer,
                 onCheckedChange = AppSettings::setSpotifyCanvasAutoHide,
-                enabled = !disableSpotify,
             )
 
             SpotifyCanvasSettingToggle(

@@ -123,25 +123,51 @@ object DesktopCanvasClient {
         val artist = song.artist.cleanedForCanvas()
         if (title.isBlank() || artist.isBlank()) return null
         val album = song.albumName
+        val animated = DesktopPlayerSettings.animatedCanvas.value
+        val bitChord = DesktopAppearanceSettings.canvasEnabled.value
+        if (!animated && !bitChord) return null
+        val prioritizeSpotify = DesktopPlayerSettings.prioritizeSpotifyCanvas.value
         // Keyed on the track alone: the album arrives after the player opens, and keying on it made
-        // the late arrival look like a different question.
-        return resolve("song|${song.videoId}", album != null) {
-            // Apple first, then the original Spotify Canvas, then the indexes,
-            // then the video highlight cut — the same order as the phone, and
-            // the still sleeve underneath all of them.
-            firstHit(
-                { DesktopAppleMusicCanvas.search(title, artist, album) },
-                { DesktopSpotifyCanvas.search(title, artist, album) },
-                { DesktopTidalCanvas.search(title, artist, album) },
-                { DesktopCommunityCanvas.search(title, artist, album) },
-                { DesktopYoutubeCanvas.lookup(song) },
-            ) { it.matches(title, artist, album) }
+        // the late arrival look like a different question. Provider settings are part of the
+        // question, so a flip of either Canvas switch asks it again instead of reusing the answer.
+        return resolve(songKey(song), album != null) {
+            val bitChordSource: suspend () -> DesktopCanvasArtwork? =
+                { if (DesktopAppearanceSettings.canvasEnabled.value) DesktopYoutubeCanvas.lookup(song) else null }
+            when {
+                // Animated artwork off, BitChord's Canvas still on.
+                !animated -> firstHit(bitChordSource) { it.matches(title, artist, album) }
+                // Spotify first, then BitChord's own before the remaining
+                // lower-priority and static fallbacks.
+                prioritizeSpotify -> firstHit(
+                    { DesktopSpotifyCanvas.search(title, artist, album) },
+                    bitChordSource,
+                    { DesktopAppleMusicCanvas.search(title, artist, album) },
+                    { DesktopTidalCanvas.search(title, artist, album) },
+                    { DesktopCommunityCanvas.search(title, artist, album) },
+                ) { it.matches(title, artist, album) }
+                else -> firstHit(
+                    // Apple first, then the original Spotify Canvas, then the indexes,
+                    // then the video highlight cut — the same order as the phone, and
+                    // the still sleeve underneath all of them.
+                    { DesktopAppleMusicCanvas.search(title, artist, album) },
+                    { DesktopSpotifyCanvas.search(title, artist, album) },
+                    { DesktopTidalCanvas.search(title, artist, album) },
+                    { DesktopCommunityCanvas.search(title, artist, album) },
+                    bitChordSource,
+                ) { it.matches(title, artist, album) }
+            }
         }
     }
 
+    /** The cache key for [song]: the track, plus the switches that shape the answer. */
+    private fun songKey(song: Song): String = "song|${song.videoId}" +
+        "|spotifyFirst=${DesktopPlayerSettings.prioritizeSpotifyCanvas.value}" +
+        "|animated=${DesktopPlayerSettings.animatedCanvas.value}" +
+        "|bitChord=${DesktopAppearanceSettings.canvasEnabled.value}"
+
     /** A canvas already worked out for [song], without going near the network. */
     fun cached(song: Song): DesktopCanvasArtwork? =
-        synchronized(cache) { cache["song|${song.videoId}"]?.artwork }
+        synchronized(cache) { cache[songKey(song)]?.artwork }
 
     /**
      * The canvas for a release, for an album page's header.
@@ -150,6 +176,7 @@ object DesktopCanvasClient {
      * album, so asking directly is both fewer requests and a better match.
      */
     suspend fun lookupAlbum(album: String, artist: String): DesktopCanvasArtwork? {
+        if (!DesktopPlayerSettings.animatedCanvas.value) return null
         val name = album.cleanedForCanvas()
         val credit = artist.cleanedForCanvas()
         if (name.isBlank() || credit.isBlank()) return null

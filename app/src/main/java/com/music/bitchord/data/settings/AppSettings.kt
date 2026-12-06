@@ -640,6 +640,18 @@ object AppSettings {
     val animatedCanvas = MutableStateFlow(true)
 
     /**
+     * BitChord's own Canvas: a ~15s highlight cut from the track's official
+     * music video, built locally from a storyboard and a clipped stream.
+     *
+     * A separate switch from [animatedCanvas], and off by default: unlike the
+     * catalogue providers this one has to discover, score and cut a clip, so it
+     * is the one a listener opts into rather than out of. Gated like Spotify's
+     * Canvas — see [CanvasPolicy][com.music.bitchord.data.canvas.policy.CanvasPolicy],
+     * which still applies the battery, thermal, motion and network rules.
+     */
+    val canvasEnabled = MutableStateFlow(false)
+
+    /**
      * Whether [animatedCanvas] is allowed to actually stream on a metered
      * connection, as distinct from the switch that turns the feature off
      * altogether.
@@ -1246,6 +1258,7 @@ object AppSettings {
             reduceDynamicBlur.value = false
         }
         animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, true)
+        canvasEnabled.value = prefs.getBoolean(KEY_CANVAS_ENABLED, false)
         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, false)
         disableSpotifyCanvas.value = prefs.getBoolean(KEY_DISABLE_SPOTIFY_CANVAS, false)
         spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, true)
@@ -1962,6 +1975,11 @@ object AppSettings {
     fun setAnimatedCanvas(value: Boolean) {
         animatedCanvas.value = value
         prefs.edit().putBoolean(KEY_ANIMATED_CANVAS, value).apply()
+    }
+
+    fun setCanvasEnabled(value: Boolean) {
+        canvasEnabled.value = value
+        prefs.edit().putBoolean(KEY_CANVAS_ENABLED, value).apply()
     }
 
     fun setCanvasOverCellular(value: Boolean) {
@@ -2693,6 +2711,7 @@ object AppSettings {
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
+    private const val KEY_CANVAS_ENABLED = "canvas_enabled"
     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"
     private const val KEY_DISABLE_SPOTIFY_CANVAS = "disable_spotify_canvas"
     private const val KEY_SPOTIFY_CANVAS_AUTO_HIDE = "spotify_canvas_auto_hide"

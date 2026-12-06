@@ -848,6 +848,9 @@ fun BitChordDesktopApp() {
     // The blob backdrop the mesh replaced, kept as an opt-out.
     var legacyMeshGradient by remember { mutableStateOf(persistence.boolean("legacy_mesh_gradient", false)) }
     var animatedCanvas by remember { mutableStateOf(persistence.boolean("animated_canvas", true)) }
+    // BitChord's own Canvas switch, owned by [DesktopAppearanceSettings] so the
+    // settings row and the player read the same state.
+    val canvasEnabled by DesktopAppearanceSettings.canvasEnabled.collectAsState()
     var spotifyCanvasCookie by remember { mutableStateOf(DesktopSpotifyToken.cookie()) }
     // Held here rather than by the Integrations page, so leaving the page does not close the
     // sign-in window.
@@ -2269,9 +2272,9 @@ fun BitChordDesktopApp() {
         DesktopPlayerSettings.setLyricsOffsetMs(0)
     }
 
-    LaunchedEffect(selectedSong?.videoId, animatedCanvas) {
+    LaunchedEffect(selectedSong?.videoId, animatedCanvas, canvasEnabled) {
         val current = selectedSong
-        if (current == null || !animatedCanvas) {
+        if (current == null || (!animatedCanvas && !canvasEnabled)) {
             canvas = null
             return@LaunchedEffect
         }
@@ -2281,9 +2284,9 @@ fun BitChordDesktopApp() {
         canvas = withContext(Dispatchers.IO) { DesktopCanvasClient.lookup(current) }
     }
 
-    LaunchedEffect(playback.song?.videoId, liveQueue.index, animatedCanvas) {
+    LaunchedEffect(playback.song?.videoId, liveQueue.index, animatedCanvas, canvasEnabled) {
         val current = playback.song
-        if (current == null || !animatedCanvas) {
+        if (current == null || (!animatedCanvas && !canvasEnabled)) {
             canvasAhead.cancel()
             return@LaunchedEffect
         }
@@ -7510,7 +7513,18 @@ private fun DesktopSettingsScreen(
                         animatedCanvas,
                         onAnimatedCanvasChange,
                     )
-                    if (animatedCanvas) {
+                    // BitChord's own Canvas: its own switch, off by default.
+                    val canvasEnabled by DesktopAppearanceSettings.canvasEnabled.collectAsState()
+                    SettingsToggle(
+                        DesktopStrings["bitchord_canvas", "Canvas"],
+                        DesktopStrings[
+                            "bitchord_canvas_subtitle",
+                            "Plays a highlight cut from the track\u2019s music video, found on this device",
+                        ],
+                        canvasEnabled,
+                        DesktopAppearanceSettings::setCanvasEnabled,
+                    )
+                    if (animatedCanvas || canvasEnabled) {
                         SettingsNavigationRow(
                             title = DesktopStrings["spotify_canvas_setup", "Spotify Canvas setup"],
                             subtitle = if (spotifyCanvasReady) {

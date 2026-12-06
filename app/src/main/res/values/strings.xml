@@ -539,6 +539,10 @@
     <string name="show_total_duration">Show total duration</string>
     <string name="show_total_duration_subtitle">Shows the song\'s full length instead of the time remaining</string>
     <string name="animated_cover_art_subtitle">Plays the looping video some releases ship instead of a still sleeve</string>
+    <!-- BitChord's own highlight Canvas. English-only for now, so the locale
+         parity test does not ask every catalogue for a placeholder translation. -->
+    <string name="bitchord_canvas" translatable="false">Canvas</string>
+    <string name="bitchord_canvas_subtitle" translatable="false">Plays a highlight cut from the track\u2019s music video, found on this device</string>
     <string name="dont_repeat_songs_subtitle">AutoPlay won’t suggest a song already played or suggested this session</string>
     <string name="download_quality_subtitle">%1$s per track, whatever the connection</string>
     <string name="filter_non_music_audio">Filter non-music audio</string>
@@ -841,9 +845,9 @@
     <string name="disable_spotify_canvas">Disable Spotify Canvas</string>
     <string name="disable_spotify_canvas_subtitle">Never use Spotify Canvas. Animated artwork comes from the other sources instead</string>
     <string name="spotify_canvas_auto_hide">Auto-hide player controls</string>
-    <string name="spotify_canvas_auto_hide_subtitle">Collapse the half-player after 5 seconds while Spotify Canvas is playing</string>
+    <string name="spotify_canvas_auto_hide_subtitle">Collapse the half-player after 5 seconds while a Canvas — Spotify\u2019s or BitChord\u2019s — is playing</string>
     <string name="prioritize_spotify_canvas">Prioritize Spotify Canvas</string>
-    <string name="prioritize_spotify_canvas_subtitle">Try Spotify before Apple Music and other animated cover providers</string>
+    <string name="prioritize_spotify_canvas_subtitle">Try Spotify first, then BitChord\u2019s own Canvas, before the other animated cover providers</string>
     <string name="status">Status</string>
     <string name="status_dialog_message">What your account shows while presence is active.</string>
     <string name="status_dnd">Do not disturb</string>

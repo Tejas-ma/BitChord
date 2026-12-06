@@ -288,6 +288,7 @@ fun SettingsScreen(
     val liquidGlassSupported = isGlassSupported()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
     val animatedCanvas by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
+    val canvasEnabled by AppSettings.canvasEnabled.collectAsStateWithLifecycle()
     val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
     val signatureApiEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
     val signatureApiUrl by AppSettings.signatureApiUrl.collectAsStateWithLifecycle()
@@ -1444,6 +1445,24 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setAnimatedCanvas(!animatedCanvas) },
+                )
+            }
+            // BitChord's own Canvas: a highlight cut from the track's music
+            // video. Its own switch, off by default, and independent of the
+            // catalogue providers above — see AppSettings.canvasEnabled.
+            val bitChordCanvasTitle = stringResource(R.string.bitchord_canvas)
+            row(bitChordCanvasTitle, "canvas", "bitchord", "highlight") {
+                SettingsRow(
+                    icon = SfIcons.Animation,
+                    title = bitChordCanvasTitle,
+                    subtitle = stringResource(R.string.bitchord_canvas_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = canvasEnabled,
+                            onCheckedChange = AppSettings::setCanvasEnabled,
+                        )
+                    },
+                    onClick = { AppSettings.setCanvasEnabled(!canvasEnabled) },
                 )
             }
             // Reads as part of the Animated cover art option above it, not

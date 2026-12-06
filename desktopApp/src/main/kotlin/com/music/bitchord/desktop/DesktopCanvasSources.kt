@@ -23,7 +23,7 @@ import java.util.Locale
  *
  * Spotify's clips re-tint the backdrop as they loop; the rest settle on their first frame.
  */
-enum class DesktopCanvasSource { SPOTIFY, OTHER }
+enum class DesktopCanvasSource { SPOTIFY, OTHER, BITCHORD }
 
 // ── Matching, shared by every provider ──────────────────────────────────────
 

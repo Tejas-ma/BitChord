@@ -212,5 +212,9 @@ internal fun DesktopCanvasArtwork.toShared(): CanvasArtwork = CanvasArtwork(
     title = title,
     artist = artist,
     album = album,
-    source = if (source == DesktopCanvasSource.SPOTIFY) CanvasSource.SPOTIFY else CanvasSource.OTHER,
+    source = when (source) {
+        DesktopCanvasSource.SPOTIFY -> CanvasSource.SPOTIFY
+        DesktopCanvasSource.BITCHORD -> CanvasSource.BITCHORD
+        DesktopCanvasSource.OTHER -> CanvasSource.OTHER
+    },
 )
