@@ -1,11 +1,6 @@
 package com.music.bitchord.ui.screens
 
 import android.content.Intent
-import android.graphics.BitmapFactory
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContract
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -74,17 +69,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import coil3.compose.AsyncImage
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.MultiFormatReader
-import com.google.zxing.RGBLuminanceSource
-import com.google.zxing.common.HybridBinarizer
 import com.music.bitchord.data.blend.AndroidBlend
 import com.music.bitchord.data.blend.BlendPlaylist
 import com.music.bitchord.data.blend.BlendProfile
+import com.music.bitchord.ui.components.BlendQrScannerDialog
 import com.music.bitchord.ui.components.QrCode
-import java.io.File
 import kotlinx.coroutines.launch
 
 /**
@@ -118,7 +108,7 @@ fun BlendHubScreen(
     var pasteOpen by remember { mutableStateOf(false) }
     var pasted by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf<String?>(null) }
-    var pendingUri by remember { mutableStateOf<Uri?>(null) }
+    var scannerOpen by remember { mutableStateOf(false) }
 
     fun handleCode(code: String?) {
         val text = code?.trim().orEmpty()
@@ -135,26 +125,6 @@ fun BlendHubScreen(
         }
     }
 
-    val camera = rememberLauncherForActivityResult(BlendCameraCapture()) { captured ->
-        val uri = pendingUri
-        pendingUri = null
-        if (!captured || uri == null) return@rememberLauncherForActivityResult
-        val file = File(uri.path ?: return@rememberLauncherForActivityResult)
-        scope.launch {
-            val text = runCatching { decodeQr(file) }.getOrNull()
-            handleCode(text)
-        }
-    }
-
-    fun scan() {
-        val folder = File(context.cacheDir, "shared").apply { mkdirs() }
-        val file = runCatching { File.createTempFile("blend-code-", ".jpg", folder) }.getOrNull() ?: return
-        val uri = runCatching {
-            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        }.getOrNull() ?: return
-        pendingUri = uri
-        camera.launch(uri)
-    }
 
     fun shareCode(code: String) {
         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -171,6 +141,16 @@ fun BlendHubScreen(
         pairer.start(current.copy(displayName = name.trim().ifEmpty { "You" }))
     }
     DisposableEffect(Unit) { onDispose { pairer.stop() } }
+
+    if (scannerOpen) {
+        BlendQrScannerDialog(
+            onCode = { code ->
+                scannerOpen = false
+                handleCode(code)
+            },
+            onDismiss = { scannerOpen = false },
+        )
+    }
 
     Scaffold(topBar = {}) { padding ->
         LazyColumn(
@@ -257,7 +237,7 @@ fun BlendHubScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         FilledTonalButton(
-                            onClick = ::scan,
+                            onClick = { scannerOpen = true },
                             modifier = Modifier.weight(1f),
                         ) {
                             Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -570,38 +550,4 @@ fun BlendCover(blend: BlendPlaylist, modifier: Modifier = Modifier) {
             fontWeight = FontWeight.Bold,
         )
     }
-}
-
-/**
- * A camera capture that actually lets the camera app write [Uri].
- *
- * `TakePicture` hands over `EXTRA_OUTPUT` without a URI grant, which on most
- * Android versions leaves the camera app unable to write the file it was given.
- * The flags are the whole difference between a working scan and a silent
- * cancellation.
- */
-private class BlendCameraCapture : ActivityResultContract<Uri, Boolean>() {
-    override fun createIntent(context: android.content.Context, input: Uri): Intent =
-        Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE)
-            .putExtra(android.provider.MediaStore.EXTRA_OUTPUT, input)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-
-    override fun parseResult(resultCode: Int, intent: Intent?): Boolean =
-        resultCode == android.app.Activity.RESULT_OK
-}
-
-/** Reads the first QR code in a photo the camera app wrote. */
-private fun decodeQr(file: File): String? {
-    val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: return null
-    val width = bitmap.width
-    val height = bitmap.height
-    if (width <= 0 || height <= 0) return null
-    val pixels = IntArray(width * height)
-    bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-    val source = RGBLuminanceSource(width, height, pixels)
-    val result = runCatching {
-        MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(source)))
-    }.getOrNull() ?: return null
-    file.delete()
-    return result.text
 }

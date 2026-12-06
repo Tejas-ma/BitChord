@@ -334,6 +334,15 @@ dependencies {
     // The system biometric sheet with the device-credential fallback: the
     // framework prompt this replaced could not combine the two.
     implementation("androidx.biometric:biometric:1.1.0")
+    // Blend's in-app QR scanner: CameraX for the preview and analysis stream,
+    // ML Kit for decoding. Deliberately not an ACTION_IMAGE_CAPTURE intent —
+    // that hands the listener off to a camera app to take a still, which is
+    // both slower and the wrong thing to ask of a pairing code.
+    implementation("androidx.camera:camera-core:1.4.1")
+    implementation("androidx.camera:camera-camera2:1.4.1")
+    implementation("androidx.camera:camera-lifecycle:1.4.1")
+    implementation("androidx.camera:camera-view:1.4.1")
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     // ---- Media playback: Media3 / ExoPlayer ----

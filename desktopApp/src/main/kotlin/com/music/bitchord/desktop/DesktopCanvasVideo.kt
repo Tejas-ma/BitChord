@@ -11,8 +11,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasSource
+import com.music.bitchord.data.canvas.ui.CanvasPlayer
 import com.music.bitchord.ui.player.CanvasContentMode
 import com.music.bitchord.ui.player.CanvasVideoSpec
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +56,18 @@ internal fun DesktopCanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) {
     val canvas = spec.canvas
     var frame by remember(canvas) { mutableStateOf<ImageBitmap?>(null) }
     val rendered = frame != null
-    val running by rememberUpdatedState(spec.isPlaying && !spec.pausedForTransition)
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    val reduceMotion by DesktopAppearanceSettings.reduceAnimation.collectAsState()
+    // The shared gate, so a blurred window, Reduce Motion, battery saver and
+    // the caller's own pause all stop frames at the same place.
+    val allowed = CanvasPlayer.shouldPlay(
+        enabled = spec.isPlaying,
+        covered = spec.pausedForTransition,
+        reduceMotion = reduceMotion,
+        powerSaver = DesktopCanvasPower.isLowPower,
+        windowFocused = windowFocused,
+    )
+    val running by rememberUpdatedState(allowed)
     val reportAspect by rememberUpdatedState(spec.onAspectRatioChanged)
     val reportRendered by rememberUpdatedState(spec.onRenderedChanged)
     val reportFrame by rememberUpdatedState(spec.onFrameCaptured)
@@ -69,10 +83,12 @@ internal fun DesktopCanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) {
             val opened = withContext(Dispatchers.IO) {
                 var last: Result<Unit> = Result.failure(IllegalStateException("the clip could not be fetched"))
                 for (candidate in listOfNotNull(canvas.url, canvas.fallbackUrl)) {
-                    val source = if (isManifest(candidate)) {
-                        candidate
-                    } else {
-                        DesktopCanvasCache.fileFor(candidate)?.toAbsolutePath()?.toString() ?: continue
+                    val source = when {
+                        localCanvasFile(candidate) != null ->
+                            localCanvasFile(candidate)!!.toAbsolutePath().toString()
+                        isManifest(candidate) -> candidate
+                        else -> DesktopCanvasCache.fileFor(candidate)?.toAbsolutePath()?.toString()
+                            ?: continue
                     }
                     last = decoder.open(source)
                     if (last.isSuccess) break

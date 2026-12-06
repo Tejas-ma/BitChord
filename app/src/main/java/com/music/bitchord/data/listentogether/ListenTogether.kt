@@ -852,7 +852,7 @@ object ListenTogether {
         val membership = post(
             "$serverBase/api/parties",
             JoinRequest(
-                who.userId, who.deviceId, who.name, who.avatar, maxMembers,
+                who.userId, who.deviceId, who.name, who.avatar.partyAvatarUrl(), maxMembers,
                 autoplayEnabled = AppSettings.autoplay.value,
             ),
         )
@@ -909,7 +909,7 @@ object ListenTogether {
         refuseIfRecentlyKicked(cleaned)
         val membership = post(
             "$serverBase/api/parties/$cleaned/join",
-            JoinRequest(who.userId, who.deviceId, who.name, who.avatar),
+            JoinRequest(who.userId, who.deviceId, who.name, who.avatar.partyAvatarUrl()),
             storedTokenFor(cleaned),
         )
 
@@ -1014,7 +1014,7 @@ object ListenTogether {
             val targetJoinResult = runCatching {
                 post(
                     "$targetBase/api/parties/$cleanedTargetCode/join",
-                    JoinRequest(who.userId, who.deviceId, who.name, who.avatar),
+                    JoinRequest(who.userId, who.deviceId, who.name, who.avatar.partyAvatarUrl()),
                     storedTokenFor(cleanedTargetCode),
                 )
             }
@@ -1520,7 +1520,9 @@ object ListenTogether {
             ),
             deviceId = PartyPseudonyms.derive(secret, serverBase, "device:${deviceId()}"),
             name = name,
-            avatar = profile?.avatar?.takeIf { it.startsWith("http") },
+            // Both the scheme and the length: a signed thumbnail URL can be
+            // valid http(s) and still longer than the party server accepts.
+            avatar = profile?.avatar.partyAvatarUrl(),
         )
     }
 

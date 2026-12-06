@@ -6,6 +6,7 @@ import com.music.bitchord.data.listentogether.JamInvite
 import com.music.bitchord.data.listentogether.PartyActivity
 import com.music.bitchord.data.listentogether.PartyMember
 import com.music.bitchord.data.listentogether.PartyMembership
+import com.music.bitchord.data.listentogether.partyAvatarUrl
 import com.music.bitchord.data.listentogether.PartyPlayback
 import com.music.bitchord.data.listentogether.PartyPreview
 import com.music.bitchord.data.listentogether.PartyQueue
@@ -266,7 +267,7 @@ internal object DesktopListenTogether {
                 who.userId,
                 who.deviceId,
                 who.name,
-                who.avatar,
+                who.avatar.partyAvatarUrl(),
                 maxMembers.coerceIn(2, 10),
                 autoplayEnabled,
             ),
@@ -283,7 +284,7 @@ internal object DesktopListenTogether {
                 enter(nickname) { who, server ->
                     post(
                         "$server/api/parties/$trimmed/join",
-                        JoinRequest(who.userId, who.deviceId, who.name, who.avatar),
+                        JoinRequest(who.userId, who.deviceId, who.name, who.avatar.partyAvatarUrl()),
                     )
                 }
             },
@@ -666,7 +667,7 @@ internal object DesktopListenTogether {
             userId = sha256("$accountId:${profile?.profileId.orEmpty()}").take(32),
             deviceId = deviceId(),
             name = name,
-            avatar = profile?.avatar?.takeIf { it.startsWith("http") },
+            avatar = profile?.avatar.partyAvatarUrl(),
         )
     }
 

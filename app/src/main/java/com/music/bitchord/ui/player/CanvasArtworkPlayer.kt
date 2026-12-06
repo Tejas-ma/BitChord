@@ -56,6 +56,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import com.music.bitchord.ui.graphics.FADE_CURVE_STOPS
@@ -1101,7 +1102,14 @@ internal fun mimeTypeOf(url: String): String? {
 internal fun newCanvasDecoder(context: Context): ExoPlayer {
     val player = ExoPlayer.Builder(context)
         .setMediaSourceFactory(
-            DefaultMediaSourceFactory(CanvasCache.dataSourceFactory(OkHttpDataSource.Factory(Http.client))),
+            // `DefaultDataSource` in front of the OkHttp one so a locally cached
+            // highlight loop (`file://`) opens the same way a remote clip does;
+            // the cache wrapper still serves replays of http(s) clips from disk.
+            DefaultMediaSourceFactory(
+                CanvasCache.dataSourceFactory(
+                    DefaultDataSource.Factory(context, OkHttpDataSource.Factory(Http.client)),
+                ),
+            ),
         )
         .build()
     try {

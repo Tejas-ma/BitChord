@@ -98,6 +98,7 @@ object CanvasRepository {
                     { AppleMusicCanvas.search(title, artist, album) },
                     { TidalCanvas.search(title, artist, album) },
                     { CommunityCanvas.search(title, artist, album) },
+                    { YoutubeHighlightCanvas.search(song) },
                 ) { it.matches(title, artist, album) }
             } else {
                 // The live-cover priority: Apple's motion artwork first, then the
@@ -109,6 +110,7 @@ object CanvasRepository {
                     { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.search(title, artist, album) },
                     { TidalCanvas.search(title, artist, album) },
                     { CommunityCanvas.search(title, artist, album) },
+                    { YoutubeHighlightCanvas.search(song) },
                 ) { it.matches(title, artist, album) }
             }
         }

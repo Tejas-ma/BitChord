@@ -106,6 +106,8 @@ import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.security.CollectionLocks
 import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.canvas.CanvasRepository
+import com.music.bitchord.data.canvas.YoutubeHighlightCanvas
+import com.music.bitchord.data.canvas.schedule.CanvasAhead
 import com.music.bitchord.data.innertube.InnertubeParser
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.lyrics.EmbeddedLyrics
@@ -790,6 +792,13 @@ class PlaybackService : MediaLibraryService() {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     /**
+     * Warms the next two tracks' YouTube highlight loops after an eight-second
+     * settle. A skip cancels the pending window outright, and the provider
+     * re-checks the canvas settings and network policy before spending data.
+     */
+    private val highlightAhead by lazy { CanvasAhead(scope) }
+
+    /**
      * Lifts a newly current track from a little below its level to full over
      * roughly a quarter second. Deliberately not used while Automix or a
      * configured crossfade owns the transition: those already ride the gain,
@@ -1193,6 +1202,7 @@ class PlaybackService : MediaLibraryService() {
                     reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT,
                 reason = reason,
             )
+            scheduleHighlightAhead(exoPlayer)
             // Prune consumed USER_QUEUE entries when playback enters CONTEXT,
             // keeping the timeline clean and ensuring REPEAT_MODE_ALL loops only CONTEXT items.
             if (!isQueueUndoRestoring(exoPlayer)) QueueCoordinator.consumePlayedUserQueue(exoPlayer)
@@ -4408,6 +4418,29 @@ class PlaybackService : MediaLibraryService() {
      * @param alreadyAudible whether the track was already sounding when it
      *   became current, which is only true of a crossfade handoff.
      */
+    /**
+     * Queues the YouTube highlight prefetch for the next two tracks.
+     *
+     * Only ids that look like YouTube videos are considered: a downloaded or
+     * remote track has nothing for that provider to look up. `CanvasAhead`
+     * owns the eight-second settle and the per-song coalescing, so calling this
+     * on every transition (and on every skip) is cheap.
+     */
+    private fun scheduleHighlightAhead(exoPlayer: Player) {
+        val currentIndex = exoPlayer.currentMediaItemIndex
+        val currentId = exoPlayer.currentMediaItem?.mediaId.orEmpty()
+        val upcoming = buildList<Pair<String, suspend () -> Unit>> {
+            for (offset in 1..2) {
+                val index = currentIndex + offset
+                if (index >= exoPlayer.mediaItemCount) break
+                val song = runCatching { exoPlayer.getMediaItemAt(index).toSong() }.getOrNull() ?: continue
+                if (!HIGHLIGHT_VIDEO_ID.matches(song.videoId)) continue
+                add(song.videoId to { YoutubeHighlightCanvas.prefetch(song) })
+            }
+        }
+        highlightAhead.onTrackChanged(currentId, upcoming)
+    }
+
     private fun onTrackBecameCurrent(
         mediaItem: MediaItem?,
         previousEnded: Boolean,
@@ -10663,6 +10696,8 @@ class PlaybackService : MediaLibraryService() {
             .build()
 
     private companion object {
+        /** The catalogue identity a YouTube highlight lookup needs. */
+        val HIGHLIGHT_VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
         const val MEDIA_ROOT_ID = "root"
         const val MEDIA_RECENTS_ID = "recents"
         const val MEDIA_QUICK_PICKS_ID = "quick_picks"

@@ -616,6 +616,10 @@ internal enum class DesktopRepeatMode {
 @Composable
 fun BitChordDesktopApp() {
     val scope = rememberCoroutineScope()
+    // The YouTube highlight lookahead: next two tracks, eight seconds after the
+    // current one settles. A skip changes the effect's keys, which cancels the
+    // pending window immediately.
+    val canvasAhead = remember { com.music.bitchord.data.canvas.schedule.CanvasAhead(scope) }
     // Filled once the audio engine exists. Local playback helpers use this single hook so every
     // transport and queue gesture reaches Listen Together without duplicating protocol logic.
     val partySyncHolder = remember { arrayOfNulls<DesktopPartySync>(1) }
@@ -2275,6 +2279,18 @@ fun BitChordDesktopApp() {
         // resolved a minute ago should not go dark on its way back to the same clip.
         canvas = DesktopCanvasClient.cached(current)
         canvas = withContext(Dispatchers.IO) { DesktopCanvasClient.lookup(current) }
+    }
+
+    LaunchedEffect(playback.song?.videoId, liveQueue.index, animatedCanvas) {
+        val current = playback.song
+        if (current == null || !animatedCanvas) {
+            canvasAhead.cancel()
+            return@LaunchedEffect
+        }
+        val upcoming = liveQueue.upcoming.take(2).map<Song, Pair<String, suspend () -> Unit>> { song ->
+            song.videoId to { DesktopYoutubeCanvas.prefetch(song) }
+        }
+        canvasAhead.onTrackChanged(current.videoId, upcoming)
     }
 
     LaunchedEffect(

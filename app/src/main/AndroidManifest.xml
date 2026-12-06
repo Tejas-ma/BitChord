@@ -3,6 +3,10 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Blend's in-app scanner only. The camera is optional so a tablet
+         without one can still paste a code. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <!-- Only the lock screen, and only while "Live media cover" is on. -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- The system biometric/device-credential sheet that unlocks a locked

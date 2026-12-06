@@ -5,13 +5,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import com.music.bitchord.data.canvas.ui.CanvasPlayer
 import com.music.bitchord.data.model.Song
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -123,11 +126,15 @@ object DesktopCanvasClient {
         // Keyed on the track alone: the album arrives after the player opens, and keying on it made
         // the late arrival look like a different question.
         return resolve("song|${song.videoId}", album != null) {
+            // Apple first, then the original Spotify Canvas, then the indexes,
+            // then the video highlight cut — the same order as the phone, and
+            // the still sleeve underneath all of them.
             firstHit(
                 { DesktopAppleMusicCanvas.search(title, artist, album) },
+                { DesktopSpotifyCanvas.search(title, artist, album) },
                 { DesktopTidalCanvas.search(title, artist, album) },
                 { DesktopCommunityCanvas.search(title, artist, album) },
-                { DesktopSpotifyCanvas.search(title, artist, album) },
+                { DesktopYoutubeCanvas.lookup(song) },
             ) { it.matches(title, artist, album) }
         }
     }
@@ -210,6 +217,17 @@ internal fun isManifest(url: String): Boolean {
     return path.endsWith(".m3u8") || path.endsWith(".mpd")
 }
 
+/**
+ * A cached highlight loop, which is a local file rather than something the
+ * media cache can address by URL. Null for every remote clip.
+ */
+internal fun localCanvasFile(url: String): java.nio.file.Path? {
+    if (!url.startsWith("file:", ignoreCase = true)) return null
+    return runCatching { java.nio.file.Path.of(URI.create(url)) }
+        .getOrNull()
+        ?.takeIf { java.nio.file.Files.isReadable(it) && java.nio.file.Files.size(it) > 0 }
+}
+
 /** The clip itself, on disk. */
 internal object DesktopCanvasCache {
 
@@ -251,9 +269,17 @@ fun DesktopCanvasView(
     fallbackUrl: String? = null,
 ) {
     var frame by remember(url) { mutableStateOf<ImageBitmap?>(null) }
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    val reduceMotion by DesktopAppearanceSettings.reduceAnimation.collectAsState()
+    val allowed = CanvasPlayer.shouldPlay(
+        enabled = isPlaying,
+        reduceMotion = reduceMotion,
+        powerSaver = DesktopCanvasPower.isLowPower,
+        windowFocused = windowFocused,
+    )
 
-    LaunchedEffect(url, fallbackUrl, isPlaying) {
-        if (!isPlaying) return@LaunchedEffect
+    LaunchedEffect(url, fallbackUrl, allowed) {
+        if (!allowed) return@LaunchedEffect
         // Round and round until the track ends or the player is closed. A canvas is a few seconds
         // long, so one pass through it is not the feature — and the decoder cannot be relied on to
         // rewind itself: its own seek does not take on an HLS manifest, which is what Apple serves,
@@ -266,10 +292,12 @@ fun DesktopCanvasView(
                     // A manifest names its segments relative to the host it came from, so saving the
                     // playlist to disk and opening that leaves FFmpeg with nothing it can resolve.
                     // Apple's motion artwork is HLS, which is how "could not open the clip" happened.
-                    val source = if (isManifest(candidate)) {
-                        candidate
-                    } else {
-                        DesktopCanvasCache.fileFor(candidate)?.toAbsolutePath()?.toString() ?: continue
+                    val source = when {
+                        localCanvasFile(candidate) != null ->
+                            localCanvasFile(candidate)!!.toAbsolutePath().toString()
+                        isManifest(candidate) -> candidate
+                        else -> DesktopCanvasCache.fileFor(candidate)?.toAbsolutePath()?.toString()
+                            ?: continue
                     }
                     last = decoder.open(source)
                     if (last.isSuccess) break

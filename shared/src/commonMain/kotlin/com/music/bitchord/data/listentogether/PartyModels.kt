@@ -181,6 +181,30 @@ data class JoinRequest(
     val autoplayEnabled: Boolean? = null,
 )
 
+/** What the party server accepts in `avatarUrl`. */
+const val PARTY_AVATAR_URL_LIMIT: Int = 1000
+
+/**
+ * An avatar the party server will actually accept.
+ *
+ * Accounts can carry an avatar as a long signed URL, and some imports store a
+ * `data:` URI whose base64 blows past the server's 1000-character limit. The
+ * server rejects the whole request when that happens — "avatarUrl must not
+ * exceed 1000 characters" — so a party cannot be created at all over a
+ * picture. The avatar is decoration; the party is not. Drop it when it is not
+ * a plain, short http(s) URL instead of failing the request.
+ */
+fun String?.partyAvatarUrl(): String? {
+    val value = this?.trim().orEmpty()
+    if (value.isEmpty() || value.length > PARTY_AVATAR_URL_LIMIT) return null
+    if (!value.startsWith("http://", ignoreCase = true) &&
+        !value.startsWith("https://", ignoreCase = true)
+    ) {
+        return null
+    }
+    return value
+}
+
 @Serializable
 data class ApiError(
     @SerialName("error") val code: String = "",
