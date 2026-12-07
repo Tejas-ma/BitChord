@@ -8,11 +8,19 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.service.wallpaper.WallpaperService
 import android.text.TextPaint
 import android.text.TextUtils
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.ExoPlayer
 import com.music.bitchord.data.settings.AppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +69,16 @@ class BitChordLiveWallpaperService : WallpaperService() {
         /** How close to a line boundary the next repaint is scheduled. */
         private const val MIN_LINE_WAIT_MS = 16L
         private const val MAX_LINE_WAIT_MS = 1_000L
+
+        /**
+         * The video path is capped at 30 fps on a monotonic clock. A decoder
+         * that hands over more frames than that has the extra ones dropped,
+         * not queued: what is drawn is always the newest frame.
+         */
+        private const val FRAME_NANOS = 33_333_333L
+
+        /** How often the video path re-reads battery saver and thermal state. */
+        private const val POWER_CHECK_MS = 15_000L
     }
 
     override fun onCreateEngine(): Engine = CoverEngine()
@@ -97,6 +115,31 @@ class BitChordLiveWallpaperService : WallpaperService() {
         /** Reduce motion: still covers, instant lyric changes, no drift. */
         @Volatile
         private var reduceMotion = false
+
+        /**
+         * The full-bleed video path. When [videoActive], the surface belongs to
+         * the renderer's EGL context and no [Canvas] may be locked on it; the
+         * static painter resumes the moment it is torn down.
+         */
+        private var videoRenderer: LiveWallpaperVideoRenderer? = null
+        private var videoActive = false
+        private var videoUrl: String? = null
+        private var videoFrameScheduled = false
+        private var lastVideoFrameNanos = 0L
+        /** A clip that failed to play is not retried for the same URL. */
+        private var videoFailedUrl: String? = null
+        /** The lyric strip painted for video mode, cached per line. */
+        private var lyricOverlay: Bitmap? = null
+        private var lyricOverlayText: String? = null
+
+        /**
+         * One player for the engine's whole life, muted and looping.
+         *
+         * A track change is a `setMediaItem` on this player rather than a new
+         * player: spinning one up per song is what made the old lock-screen
+         * path stutter, and the decoder pipeline is the expensive part.
+         */
+        private var videoPlayer: ExoPlayer? = null
 
         private val lyricBox = RectF()
 
@@ -175,6 +218,17 @@ class BitChordLiveWallpaperService : WallpaperService() {
                         handler.removeCallbacks(lineDue)
                         stop(drawStill = true)
                     }
+                    handler.post { syncVideo() }
+                }
+            }
+            // A new clip, or none: the only thing that decides whether the
+            // wallpaper is video. Resolving happens in the player effect; a
+            // song with no animated source simply keeps this null.
+            scope.launch {
+                LiveWallpaperBridge.canvasUrl.collect { url ->
+                    videoFailedUrl = null
+                    if (url == null) videoUrl = null
+                    handler.post { syncVideo() }
                 }
             }
             // Read the switches here rather than trusting the activity to be
@@ -200,6 +254,7 @@ class BitChordLiveWallpaperService : WallpaperService() {
                             LiveMediaCoverWallpaper.restore(applicationContext)
                         }
                         handler.post(repaint)
+                        handler.post { syncVideo() }
                     }
             }
             scope.launch {
@@ -211,6 +266,7 @@ class BitChordLiveWallpaperService : WallpaperService() {
             scope.launch {
                 AppSettings.reduceAnimation.collect { reduce ->
                     reduceMotion = reduce
+                    handler.post { syncVideo() }
                     handler.post(repaint)
                 }
             }
@@ -238,15 +294,20 @@ class BitChordLiveWallpaperService : WallpaperService() {
             if (visible) {
                 start()
                 scheduleNextLine()
+                syncVideo()
             } else {
                 handler.removeCallbacks(lineDue)
+                // Hidden is the one case that must stop immediately: no video
+                // decoder and no frame loop while the wallpaper is not shown.
+                exitVideo(drawStill = false)
                 stop(drawStill = false)
             }
         }
 
         override fun onSurfaceCreated(holder: android.view.SurfaceHolder) {
             super.onSurfaceCreated(holder)
-            drawFrame()
+            syncVideo()
+            if (!videoActive) drawFrame()
         }
 
         override fun onSurfaceChanged(
@@ -260,10 +321,15 @@ class BitChordLiveWallpaperService : WallpaperService() {
             this.height = height
             washKey = null
             oldWashKey = null
-            drawFrame()
+            // A GL surface does not survive the panel resizing: drop it and
+            // let the new size decide afresh.
+            if (videoActive) exitVideo(drawStill = false)
+            syncVideo()
+            if (!videoActive) drawFrame()
         }
 
         override fun onSurfaceDestroyed(holder: android.view.SurfaceHolder) {
+            exitVideo(drawStill = false)
             stop(drawStill = false)
             super.onSurfaceDestroyed(holder)
         }
@@ -273,11 +339,19 @@ class BitChordLiveWallpaperService : WallpaperService() {
             handler.removeCallbacks(ticker)
             handler.removeCallbacks(repaint)
             handler.removeCallbacks(lineDue)
+            exitVideo(drawStill = false)
+            videoPlayer?.release()
+            videoPlayer = null
+            lyricOverlay?.recycle()
+            lyricOverlay = null
             isActive = false
             super.onDestroy()
         }
 
         private fun start() {
+            // GL owns the surface while video is on; the software ticker has
+            // nothing to draw and must not lock a canvas.
+            if (videoActive) return
             if (ticking || !visible) return
             ticking = true
             lastFrameNanos = System.nanoTime()
@@ -290,7 +364,235 @@ class BitChordLiveWallpaperService : WallpaperService() {
             if (drawStill) drawFrame()
         }
 
+        /**
+         * Picks the surface's owner: the GL video path, or the static painter.
+         *
+         * Video is on only while every switch agrees — live media cover, the
+         * animated sub-option, something to play, and no power or motion
+         * restriction. Anything else means the still cover stays exactly where
+         * it is, including the gap before a track's clip has been found.
+         */
+        private fun syncVideo() {
+            val url = LiveWallpaperBridge.canvasUrl.value
+            val want = visible && width > 0 && height > 0 &&
+                LiveWallpaperBridge.enabled.value &&
+                LiveWallpaperBridge.animated.value &&
+                !reduceMotion &&
+                withinPowerLimits()
+            if (!want || url == null || url == videoFailedUrl) {
+                exitVideo(drawStill = visible)
+                return
+            }
+            enterVideo(url)
+        }
+
+        private fun enterVideo(url: String) {
+            if (videoActive) {
+                if (url != videoUrl) playVideo(url)
+                videoPlayer?.playWhenReady = LiveWallpaperBridge.playing.value
+                handler.removeCallbacks(powerCheck)
+                handler.postDelayed(powerCheck, POWER_CHECK_MS)
+                return
+            }
+            ensureVideoPlayer()
+            val renderer = LiveWallpaperVideoRenderer(
+                onSurfaceReady = { surface -> videoPlayer?.setVideoSurface(surface) },
+                onFrameAvailable = { requestVideoFrame() },
+            )
+            if (!renderer.start(surfaceHolder, width, height)) {
+                // A device whose GL will not start keeps the still painter
+                // rather than a black panel.
+                renderer.release()
+                return
+            }
+            // The still painter hands the surface over: no ticker, no lyric
+            // boundary wake-up, and it may not lock a canvas from here on.
+            handler.removeCallbacks(ticker)
+            handler.removeCallbacks(lineDue)
+            ticking = false
+            renderer.setPoster(LiveWallpaperBridge.artwork.value?.let { washOf(it, outgoing = false) })
+            videoRenderer = renderer
+            videoActive = true
+            lastVideoFrameNanos = 0L
+            playVideo(url)
+            handler.removeCallbacks(powerCheck)
+            handler.postDelayed(powerCheck, POWER_CHECK_MS)
+        }
+
+        /**
+         * Tears the GL surface down and hands the surface back to the static
+         * painter. Safe to call when video is not running.
+         */
+        private fun exitVideo(drawStill: Boolean) {
+            if (!videoActive) return
+            videoActive = false
+            handler.removeCallbacks(videoFrameTick)
+            handler.removeCallbacks(powerCheck)
+            videoFrameScheduled = false
+            videoUrl = null
+            lastVideoFrameNanos = 0L
+            videoPlayer?.let { player ->
+                player.playWhenReady = false
+                player.clearVideoSurface()
+            }
+            videoRenderer?.release()
+            videoRenderer = null
+            lyricOverlay?.recycle()
+            lyricOverlay = null
+            lyricOverlayText = null
+            if (drawStill) drawFrame()
+        }
+
+        private fun ensureVideoPlayer() {
+            val existing = videoPlayer
+            if (existing != null) return
+            val player = ExoPlayer.Builder(this@BitChordLiveWallpaperService).build()
+            player.volume = 0f
+            player.repeatMode = Player.REPEAT_MODE_ONE
+            player.playWhenReady = false
+            // The clip is the picture; its audio always belongs to the player.
+            player.trackSelectionParameters = player.trackSelectionParameters
+                .buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                .build()
+            player.addListener(object : Player.Listener {
+                override fun onVideoSizeChanged(videoSize: VideoSize) {
+                    videoRenderer?.setVideoSize(videoSize.width, videoSize.height)
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    val failed = videoUrl ?: return
+                    // One bad clip must not leave a dead GL surface on screen:
+                    // fall back to the still cover and do not retry it.
+                    videoFailedUrl = failed
+                    exitVideo(drawStill = visible)
+                }
+            })
+            videoPlayer = player
+        }
+
+        private fun playVideo(url: String) {
+            val player = videoPlayer ?: return
+            videoUrl = url
+            player.setMediaItem(MediaItem.fromUri(url))
+            player.prepare()
+            player.playWhenReady = LiveWallpaperBridge.playing.value
+        }
+
+        /**
+         * A decoder frame has landed. Rendering is throttled here rather than
+         * at the source, so a 60 fps clip still costs at most 30 draws a
+         * second and always shows the newest frame.
+         */
+        private fun requestVideoFrame() {
+            if (!videoActive || videoFrameScheduled) return
+            videoFrameScheduled = true
+            handler.post(videoFrameTick)
+        }
+
+        private val videoFrameTick = object : Runnable {
+            override fun run() {
+                videoFrameScheduled = false
+                if (!videoActive) return
+                val now = System.nanoTime()
+                val wait = lastVideoFrameNanos + FRAME_NANOS - now
+                if (wait > 0L) {
+                    videoFrameScheduled = true
+                    handler.postDelayed(this, wait / 1_000_000L + 1L)
+                    return
+                }
+                lastVideoFrameNanos = now
+                videoRenderer?.draw(videoOverlay())
+            }
+        }
+
+        /** Re-checks power and thermal state while the video path is running. */
+        private val powerCheck = object : Runnable {
+            override fun run() {
+                if (!visible) return
+                syncVideo()
+            }
+        }
+
+        private fun withinPowerLimits(): Boolean {
+            val power = getSystemService(POWER_SERVICE) as? PowerManager ?: return true
+            if (power.isPowerSaveMode) return false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                power.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
+            ) {
+                return false
+            }
+            return true
+        }
+
+        /** The lyric strip for video mode, or null when live lyrics is off. */
+        private fun videoOverlay(): Bitmap? {
+            if (!LiveWallpaperBridge.lyrics.value) return null
+            val text = LiveWallpaperBridge.lineAt()?.takeIf { it.isNotBlank() } ?: return null
+            if (text == lyricOverlayText) return lyricOverlay
+            lyricOverlay?.recycle()
+            lyricOverlay = runCatching { lyricStrip(text) }.getOrNull()
+            lyricOverlayText = if (lyricOverlay != null) text else null
+            return lyricOverlay
+        }
+
+        /**
+         * The same words the software path draws, painted into a bitmap the
+         * renderer composites over the video. Full-bleed video has no 1:1
+         * cover, so this strip is the only thing on top of it.
+         */
+        private fun lyricStrip(text: String): Bitmap {
+            val stripWidth = (width * 0.86f).toInt().coerceAtLeast(1)
+            val stripHeight = (width * 0.085f).toInt().coerceAtLeast(44)
+            val bitmap = Bitmap.createBitmap(stripWidth, stripHeight, Bitmap.Config.ARGB_8888)
+            val target = Canvas(bitmap)
+            val radius = stripHeight * 0.42f
+            val box = RectF(0f, 0f, stripWidth.toFloat(), stripHeight.toFloat())
+            paint.style = Paint.Style.FILL
+            paint.color = 0x7A101014
+            target.drawRoundRect(box, radius, radius, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.5f
+            paint.color = 0x2EFFFFFF
+            target.drawRoundRect(box, radius, radius, paint)
+            paint.style = Paint.Style.FILL
+
+            val glyphSize = stripHeight * 0.38f
+            textPaint.textSize = glyphSize
+            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textPaint.textAlign = Paint.Align.LEFT
+            textPaint.color = Color.argb(190, 255, 255, 255)
+            textPaint.clearShadowLayer()
+            target.drawText(
+                "\u266A",
+                stripHeight * 0.26f,
+                stripHeight / 2f + glyphSize * 0.36f,
+                textPaint,
+            )
+            textPaint.textAlign = Paint.Align.RIGHT
+            target.drawText(
+                "\u203A",
+                stripWidth - stripHeight * 0.24f,
+                stripHeight / 2f + glyphSize * 0.36f,
+                textPaint,
+            )
+
+            val size = stripHeight * 0.44f
+            textPaint.textSize = size
+            textPaint.textAlign = Paint.Align.CENTER
+            textPaint.setShadowLayer(size * 0.14f, 0f, size * 0.05f, 0x99000000.toInt())
+            val fitted = TextUtils.ellipsize(
+                text,
+                textPaint,
+                stripWidth - stripHeight * 1.7f,
+                TextUtils.TruncateAt.END,
+            ).toString()
+            target.drawText(fitted, stripWidth / 2f, stripHeight / 2f + size * 0.36f, textPaint)
+            return bitmap
+        }
+
         private fun drawFrame() {
+            if (videoActive) return
             var canvas: Canvas? = null
             try {
                 canvas = surfaceHolder.lockCanvas() ?: return

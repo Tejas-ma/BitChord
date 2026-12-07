@@ -27,6 +27,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import com.music.bitchord.data.canvas.CanvasRepository
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
@@ -494,6 +495,23 @@ fun LiveMediaCoverWallpaperEffect(
         if (!enabled) LiveWallpaperBridge.line.value = null
     }
     LaunchedEffect(lyricsOffset) { LiveWallpaperBridge.offsetMs.value = lyricsOffset }
+    // Animated live cover is a full-bleed clip rather than a breathing square,
+    // so the engine needs the clip's own URL. Resolved from the same cache the
+    // player fills, and only while the option is on: a track with no animated
+    // source leaves this null and the wallpaper stays on its still cover.
+    LaunchedEffect(enabled, animated, song?.videoId) {
+        val current = song
+        val metered = AppSettings.meteredConnection.value == true
+        if (!enabled || !animated || current == null ||
+            (metered && !AppSettings.canvasOverCellular.value)
+        ) {
+            LiveWallpaperBridge.canvasUrl.value = null
+            return@LaunchedEffect
+        }
+        val clip = CanvasRepository.cached(current) ?: CanvasRepository.canvasFor(current)
+        val url = clip?.portraitUrl ?: clip?.url
+        LiveWallpaperBridge.canvasUrl.value = url?.takeIf { it.isNotBlank() }
+    }
     // The same playhead the player draws its lyrics from, reported every time it
     // moves. The engine runs its own clock from these readings, so a line lands
     // on its timestamp rather than waiting for the next tick.

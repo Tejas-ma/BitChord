@@ -65,6 +65,15 @@ object LiveWallpaperBridge {
     /** The decoded sleeve; never recycled here, so a frame being drawn can't lose it. */
     val artwork = MutableStateFlow<Bitmap?>(null)
 
+    /**
+     * The looping clip for the current track, when Animated live cover has one.
+     *
+     * Published by the same effect that publishes the sleeve; null when the
+     * option is off or the track has no animated source, which is what keeps
+     * the wallpaper on its still cover instead of starting a video player.
+     */
+    val canvasUrl = MutableStateFlow<String?>(null)
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @Volatile
