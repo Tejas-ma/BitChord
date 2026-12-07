@@ -79,6 +79,9 @@ class BitChordLiveWallpaperService : WallpaperService() {
 
         /** How often the video path re-reads battery saver and thermal state. */
         private const val POWER_CHECK_MS = 15_000L
+
+        /** The same pause rule the in-app canvas player applies. */
+        private const val PAUSE_RELEASE_MS = 30_000L
     }
 
     override fun onCreateEngine(): Engine = CoverEngine()
@@ -217,7 +220,10 @@ class BitChordLiveWallpaperService : WallpaperService() {
                     } else {
                         handler.removeCallbacks(lineDue)
                         stop(drawStill = true)
+                        handler.removeCallbacks(pauseRelease)
+                        if (videoActive) handler.postDelayed(pauseRelease, PAUSE_RELEASE_MS)
                     }
+                    if (playing) handler.removeCallbacks(pauseRelease)
                     handler.post { syncVideo() }
                 }
             }
@@ -339,6 +345,7 @@ class BitChordLiveWallpaperService : WallpaperService() {
             handler.removeCallbacks(ticker)
             handler.removeCallbacks(repaint)
             handler.removeCallbacks(lineDue)
+            handler.removeCallbacks(pauseRelease)
             exitVideo(drawStill = false)
             videoPlayer?.release()
             videoPlayer = null
@@ -424,6 +431,7 @@ class BitChordLiveWallpaperService : WallpaperService() {
          * painter. Safe to call when video is not running.
          */
         private fun exitVideo(drawStill: Boolean) {
+            handler.removeCallbacks(pauseRelease)
             if (!videoActive) return
             videoActive = false
             handler.removeCallbacks(videoFrameTick)
@@ -511,6 +519,17 @@ class BitChordLiveWallpaperService : WallpaperService() {
             override fun run() {
                 if (!visible) return
                 syncVideo()
+            }
+        }
+
+        /**
+         * A player left paused is a decoder kept open for nothing: after half a
+         * minute the video is torn down and the still cover takes its place.
+         */
+        private val pauseRelease = object : Runnable {
+            override fun run() {
+                if (!visible || LiveWallpaperBridge.playing.value) return
+                exitVideo(drawStill = true)
             }
         }
 
