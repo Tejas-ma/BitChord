@@ -1,0 +1,68 @@
+name: tvOS
+
+# The tvOS targets are declared only on a macOS host (see shared/build.gradle.kts),
+# so this is the job that proves the Darwin data layer and the XCFramework the
+# Swift app links actually compile. It deliberately does not touch the Android
+# or desktop builds: those keep their own workflows and stay fast elsewhere.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "shared/src/tvosMain/**"
+      - "shared/src/commonMain/**"
+      - "shared/src/commonTest/**"
+      - "shared/build.gradle.kts"
+      - "gradle/**"
+      - ".github/workflows/tvos.yml"
+  pull_request:
+    paths:
+      - "shared/src/tvosMain/**"
+      - "shared/src/commonMain/**"
+      - "shared/src/commonTest/**"
+      - "shared/build.gradle.kts"
+      - "gradle/**"
+      - ".github/workflows/tvos.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  shared-tvos:
+    name: Compile tvOS data layer
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      GRADLE_OPTS: "-Xmx4g -Dorg.gradle.jvmargs=-Xmx4g"
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compile tvOS simulator target
+        run: ./gradlew :shared:compileKotlinTvosSimulatorArm64 --console=plain
+
+      - name: Run tvOS data-layer tests
+        run: ./gradlew :shared:tvosSimulatorArm64Test --console=plain
+
+      - name: Assemble Shared.xcframework
+        run: ./gradlew :shared:assembleSharedXCFramework --console=plain
+
+      - name: Upload Shared.xcframework
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shared.xcframework
+          path: shared/build/XCFrameworks/**/*.xcframework
+          if-no-files-found: error
+          retention-days: 14

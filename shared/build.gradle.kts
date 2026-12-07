@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
@@ -22,6 +23,25 @@ kotlin {
     // Android and desktop are both JVM, but the default hierarchy gives them no source set in
     // common.
     applyDefaultHierarchyTemplate()
+
+    // tvOS exists only on a macOS host: declaring Apple targets on Linux/Termux
+    // makes every configuration pay for a toolchain it cannot use, and the
+    // XCFramework can only be linked there anyway. The macOS CI job in
+    // .github/workflows/tvos.yml is the build that compiles these targets.
+    val appleHost = System.getProperty("os.name").orEmpty().startsWith("Mac")
+    if (appleHost) {
+        val sharedXcf = XCFramework("Shared")
+        listOf(tvosArm64(), tvosSimulatorArm64()).forEach { target ->
+            target.binaries.framework {
+                // Both the app and the Top Shelf extension link the same
+                // `Shared.xcframework`; a static framework keeps the extension
+                // from carrying a second copy of the runtime.
+                baseName = "Shared"
+                isStatic = true
+                sharedXcf.add(this)
+            }
+        }
+    }
 
     sourceSets {
         val jvmSharedMain by creating {
@@ -68,6 +88,17 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation("com.squareup.okhttp3:mockwebserver:5.3.2")
+        }
+        if (appleHost) {
+            tvosMain.dependencies {
+                // The TV data layer is Ktor's Darwin engine and the same
+                // serialization the phone's responses use; nothing here is
+                // reachable from the JVM-only sources.
+                api("io.ktor:ktor-client-core:3.5.2")
+                api("io.ktor:ktor-client-darwin:3.5.2")
+                api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
+                api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+            }
         }
     }
 }
