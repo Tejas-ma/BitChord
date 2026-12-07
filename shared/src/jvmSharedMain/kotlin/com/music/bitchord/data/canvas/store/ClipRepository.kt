@@ -34,7 +34,10 @@ data class StoredClip(
 class ClipRepository(
     private val dir: File,
     private val maxBytes: Long = 160L * 1024 * 1024,
-    private val negativeTtlMs: Long = 7L * 24 * 60 * 60 * 1000,
+    // A "none" answer is retried once a day: a track that gains a real video
+    // later should not be refused for a week, and a daily retry is cheap
+    // enough that the common case — most tracks have no loop — stays quiet.
+    private val negativeTtlMs: Long = 24L * 60 * 60 * 1000,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
 
