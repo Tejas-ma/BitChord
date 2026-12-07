@@ -205,9 +205,13 @@ jobs:
           JAR=$(find "$APP/Contents/app" -maxdepth 1 -name 'desktopApp*.jar' -print -quit)
           [ -n "$JAR" ] || { echo "::error::no desktopApp jar in the bundle"; exit 1; }
           entries=$(/usr/bin/unzip -Z1 "$JAR")
-          echo "$entries" | grep -q '^native/libbitchord_analysis.dylib$' \
-            || { echo "::error::the Automix analyser (libbitchord_analysis.dylib) is missing"; echo "$entries" | grep '^native/' || true; exit 1; }
-          echo "$entries" | grep -q '^models/.*\.onnx$' \
+          # A here-string, not a pipe into `grep -q`: grep exits on the first match, `echo` then
+          # takes SIGPIPE, and `set -o pipefail` reports the whole pipeline as failed — which is
+          # exactly how a jar that *did* contain the analyser failed this check. The entry has to
+          # sit at the top level of `native/`, with the bare library name.
+          grep -q '^native/libbitchord_analysis\.dylib$' <<< "$entries" \
+            || { echo "::error::the Automix analyser (libbitchord_analysis.dylib) is missing"; grep '^native/' <<< "$entries" || true; exit 1; }
+          grep -q '^models/.*\.onnx$' <<< "$entries" \
             || { echo "::error::no .onnx models were bundled"; exit 1; }
 
           # The bundled runtime must be this runner's architecture, not the other one.

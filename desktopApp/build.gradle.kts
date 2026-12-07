@@ -584,6 +584,10 @@ tasks.named<ProcessResources>("processResources") {
     // the configure root, and a target declared in a subdirectory writes it under
     // <subdir>\Release\. Match at any depth and flatten every library into native/ — the loader
     // asks for it by bare name and does not care which generator produced it.
+    // One copy in the jar, under a flat `native/<libname>`: the loader asks for the library by
+    // bare name after unpacking it, so the generator that produced it (and the directory it
+    // landed in) must not show up in the entry path. macOS ends up with
+    // `native/libbitchord_analysis.dylib`, Linux `native/libbitchord_analysis.so`.
     from(analysisNativeDir) {
         include("**/*.so", "**/*.dll", "**/*.dylib")
         includeEmptyDirs = false
@@ -609,6 +613,12 @@ tasks.named<ProcessResources>("processResources") {
 tasks.named<Jar>("jar") {
     val kotlinClasses = tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileKotlin")
     dependsOn(kotlinClasses)
+    // The `native/` libraries (the analyser included) and the `models/*.onnx` files reach this
+    // archive through processResources. Stated here as well because this is the jar that
+    // createDistributable, packageDmg and packageMacInstaller put into the bundle: the C++ build
+    // must never race it, or a package can be assembled with no analyser in it and every macOS
+    // and Linux bundle check fails after a full packaging run.
+    dependsOn(buildAnalysisNative, buildWindowNative)
     from(kotlinClasses.flatMap { it.destinationDirectory })
     // Kotlin 2.3.20 also contributes the same class files through the default source set, and two
     // copies of every entry make the jar task fail rather than warn.

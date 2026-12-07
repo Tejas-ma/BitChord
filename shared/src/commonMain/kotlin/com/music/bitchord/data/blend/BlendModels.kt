@@ -441,7 +441,9 @@ object BlendTaste {
     private fun BlendProfile.onlySongs(): LinkedHashMap<String, BlendSong> {
         val map = LinkedHashMap<String, BlendSong>()
         songs.sortedWith(compareBy({ it.title.lowercase() }, { it.videoId })).forEach { song ->
-            if (song.videoId.isNotBlank()) map.putIfAbsent(song.videoId, song)
+            // `putIfAbsent` is a JVM-only map member; `getOrPut` is the common one. First row
+            // for a video id still wins, which is what the sort above is for.
+            if (song.videoId.isNotBlank()) map.getOrPut(song.videoId) { song }
         }
         return map
     }
@@ -451,15 +453,14 @@ object BlendTaste {
         val shared = LinkedHashMap<String, BlendSong>()
         a.songs.sortedWith(compareBy({ it.title.lowercase() }, { it.videoId })).forEach { song ->
             val other = right[song.videoId] ?: return@forEach
-            shared.putIfAbsent(
-                song.videoId,
+            shared.getOrPut(song.videoId) {
                 song.copy(
                     title = song.title.ifBlank { other.title },
                     artist = song.artist.ifBlank { other.artist },
                     artworkUrl = song.artworkUrl ?: other.artworkUrl,
                     durationText = song.durationText ?: other.durationText,
-                ),
-            )
+                )
+            }
         }
         return shared
     }
