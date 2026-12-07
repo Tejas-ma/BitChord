@@ -3,6 +3,8 @@ package com.music.bitchord.data.canvas
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.async
 import com.music.bitchord.data.DebugLog as Log
+import com.music.bitchord.data.canvas.policy.CanvasPolicy
+import com.music.bitchord.data.canvas.policy.CanvasPolicyInput
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +94,11 @@ object CanvasRepository {
         val animated = AppSettings.animatedCanvas.value
         val bitChord = AppSettings.canvasEnabled.value
         if (!animated && !bitChord) return null
+        // One cellular gate for every provider — Spotify, Apple, Tidal, the
+        // community index and BitChord's own highlight. A cached clip is
+        // answered before this: turning the cellular allowance off stops new
+        // fetches, it does not take away a loop already downloaded.
+        if (!networkAllowed()) return cached(song)
         val key = cacheKey("song|${song.videoId}", spotifyFirst, spotifyDisabled, animated, bitChord)
 
         return resolve(key, album != null) {
@@ -174,6 +181,24 @@ object CanvasRepository {
      * reopening the player on a track resolved a minute ago should not go
      * through the settling delay again to arrive back at the same clip.
      */
+    /**
+     * Whether a canvas lookup may spend the network right now.
+     *
+     * The cellular switch covers every animated source, not just BitChord's
+     * highlight: all of them are a looping video, so "do not stream canvas on
+     * mobile data" reads the same whichever provider would have answered.
+     * Data Saver refuses a fetch even when the cellular allowance is on.
+     */
+    fun networkAllowed(): Boolean = CanvasPolicy.allowsNetwork(
+        CanvasPolicyInput(
+            canvasEnabled = AppSettings.animatedCanvas.value || AppSettings.canvasEnabled.value,
+            online = AppSettings.meteredConnection.value != null,
+            unmetered = AppSettings.meteredConnection.value != true,
+            mobileDataOptIn = AppSettings.canvasOverCellular.value,
+            dataSaver = AppSettings.dataSaverEnabled.value,
+        ),
+    )
+
     fun cached(song: Song): CanvasArtwork? {
         val key = cacheKey(
             base = "song|${song.videoId}",

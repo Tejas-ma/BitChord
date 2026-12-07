@@ -664,8 +664,18 @@ object AppSettings {
      * flat video cost, it is that cost repeated dozens of times per song.
      * That is the shape of the reported 8GB day: still art costs nothing
      * here and stays up regardless of this setting.
+     *
+     * It covers every animated source, Spotify Canvas included: the player,
+     * the wallpaper and the prefetcher all see a looping video whichever
+     * provider served it, so one cellular rule answers for all of them.
      */
     val canvasOverCellular = MutableStateFlow(false)
+
+    /**
+     * Android's Data Saver is on, read alongside [meteredConnection] so canvas
+     * policy answers without touching ConnectivityManager off the main thread.
+     */
+    val dataSaverEnabled = MutableStateFlow(false)
 
     val disableSpotifyCanvas = MutableStateFlow(false)
 
@@ -1440,6 +1450,10 @@ object AppSettings {
             meteredConnection.value = runCatching {
                 if (manager.activeNetwork == null) null else manager.isActiveNetworkMetered
             }.getOrNull()
+            dataSaverEnabled.value = runCatching {
+                manager.restrictBackgroundStatus ==
+                    ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+            }.getOrDefault(false)
         }
         refresh()
         runCatching {

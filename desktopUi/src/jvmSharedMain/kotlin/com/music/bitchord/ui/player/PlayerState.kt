@@ -51,7 +51,11 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
     // Either switch keeps the feature alive; this is the narrower "not over
     // cellular" case — see [PlayerSettings.canvasOverCellular] for why a clip's
     // own loop makes that worth guarding separately from a still image.
-    val canvasAllowedNow = (animatedCanvas || bitChordCanvas) &&
+    val canvasPlayableNow = animatedCanvas || bitChordCanvas
+    // Fetching is the narrower case: a clip already on disk keeps looping even
+    // when the cellular allowance is off, because the switch is about spending
+    // data, not about taking away what was already downloaded.
+    val canvasFetchableNow = canvasPlayableNow &&
         (meteredConnection != true || canvasOverCellular)
     // A clip from a catalogue provider answers to the animated-artwork switch;
     // BitChord's own highlight answers to its own.
@@ -70,13 +74,15 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
     LaunchedEffect(
         song.videoId,
         song.albumName,
-        canvasAllowedNow,
+        canvasFetchableNow,
         animatedCanvas,
         bitChordCanvas,
         prioritizeSpotifyCanvas,
     ) {
-        if (!canvasAllowedNow) {
-            canvas = null
+        if (!canvasFetchableNow) {
+            // Offline / cellular-off: play only what is already settled.
+            canvas = PlayerPlatform.host.cachedCanvas(song)
+                ?.takeIf { it.allowedNow() && it.matches(song.title, song.artist, song.albumName) }
             return@LaunchedEffect
         }
         // Anything already settled for this track paints immediately: a
@@ -104,7 +110,7 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
         canvas = PlayerPlatform.host.canvasFor(song) ?: canvas
     }
 
-    return canvas?.takeIf { canvasAllowedNow && it.allowedNow() }
+    return canvas?.takeIf { canvasPlayableNow && it.allowedNow() }
 }
 
 /**

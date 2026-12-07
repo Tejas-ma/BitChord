@@ -501,14 +501,15 @@ fun LiveMediaCoverWallpaperEffect(
     // source leaves this null and the wallpaper stays on its still cover.
     LaunchedEffect(enabled, animated, song?.videoId) {
         val current = song
-        val metered = AppSettings.meteredConnection.value == true
-        if (!enabled || !animated || current == null ||
-            (metered && !AppSettings.canvasOverCellular.value)
-        ) {
+        if (!enabled || !animated || current == null) {
             LiveWallpaperBridge.canvasUrl.value = null
             return@LaunchedEffect
         }
-        val clip = CanvasRepository.cached(current) ?: CanvasRepository.canvasFor(current)
+        // A loop already on disk plays wherever it is: the cellular switch only
+        // governs new fetches, which [CanvasRepository] makes as one decision
+        // for every provider.
+        val clip = CanvasRepository.cached(current)
+            ?: if (CanvasRepository.networkAllowed()) CanvasRepository.canvasFor(current) else null
         val url = clip?.portraitUrl ?: clip?.url
         LiveWallpaperBridge.canvasUrl.value = url?.takeIf { it.isNotBlank() }
     }
