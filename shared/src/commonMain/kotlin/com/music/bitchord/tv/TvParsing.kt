@@ -28,7 +28,12 @@ object TvParsing {
             ?.obj("title")
             ?.text()
             ?.takeIf { it.isNotBlank() }
-        return TvShelf(title = header ?: fallbackTitle, items = itemsIn(root))
+        return TvShelf(
+            title = header ?: fallbackTitle,
+            items = itemsIn(root),
+            artworkUrl = headerRenderer(root)?.firstArtwork(),
+            logoUrl = headerRenderer(root)?.firstLogo(),
+        )
     }
 
     /** Every card in [root], classified by what it points at. */
@@ -195,6 +200,31 @@ object TvParsing {
     private fun JsonObject.firstBrowseId(): String? = walk()
         .mapNotNull { it.obj("browseEndpoint")?.str("browseId") }
         .firstOrNull()
+
+    /**
+     * The header of a release or playlist page, whichever renderer names it.
+     *
+     * An album page answers with `musicDetailHeaderRenderer`, a playlist with
+     * `musicResponsiveHeaderRenderer`, and a curated mix with
+     * `musicVisualHeaderRenderer`; all three carry the artwork the TV header
+     * wants, and a plain shelf carries none of them.
+     */
+    private fun headerRenderer(root: JsonObject): JsonObject? = root.walk()
+        .firstNotNullOfOrNull { node ->
+            HEADER_RENDERERS.firstNotNullOfOrNull { key -> node.obj(key) }
+        }
+
+    /** A title drawn as artwork, when the header has one instead of text. */
+    private fun JsonObject.firstLogo(): String? = walk()
+        .mapNotNull { it.obj("logo") }
+        .mapNotNull { logo -> logo.firstArtwork() }
+        .firstOrNull()
+
+    private val HEADER_RENDERERS = listOf(
+        "musicDetailHeaderRenderer",
+        "musicResponsiveHeaderRenderer",
+        "musicVisualHeaderRenderer",
+    )
 
     private fun JsonObject.firstArtwork(): String? = walk()
         .mapNotNull { node ->

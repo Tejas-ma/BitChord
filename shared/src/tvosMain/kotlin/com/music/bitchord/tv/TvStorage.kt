@@ -17,6 +17,7 @@ internal object TvStorage {
 
     private const val GROUP = "group.com.bitchord.tv"
     private const val SHELF_KEY = "top-shelf.snapshot"
+    private const val ITEMS_KEY = "top-shelf.items"
     private const val SETTINGS_PREFIX = "bitchord."
 
     private val defaults: NSUserDefaults
@@ -38,6 +39,19 @@ internal object TvStorage {
 
     fun saveShelfSnapshot(json: String) {
         defaults.setObject(json, forKey = SHELF_KEY)
+    }
+
+    /**
+     * The handful of cards the Top Shelf draws, JSON-encoded.
+     *
+     * Separate from the whole-shelf snapshot above: the extension only ever
+     * paints a dozen cards, and keeping them apart means a large home response
+     * never has to be decoded in the extension's short launch window.
+     */
+    fun itemsSnapshot(): String? = defaults.stringForKey(ITEMS_KEY)
+
+    fun saveItemsSnapshot(json: String) {
+        defaults.setObject(json, forKey = ITEMS_KEY)
     }
 
     /**

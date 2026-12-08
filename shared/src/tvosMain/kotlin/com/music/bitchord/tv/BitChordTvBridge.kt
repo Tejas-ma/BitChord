@@ -26,6 +26,16 @@ class BitChordTvBridge {
     suspend fun page(browseId: String, title: String): TvShelf =
         client.browse(browseId, title)
 
+    /** Saved music: the listener's own library, as the phone's Library tab shows it. */
+    suspend fun library(): TvShelf = client.browse("FEmusic_library_landing", "Library")
+
+    /**
+     * An album or playlist page: header cover art, title logo when there is
+     * one, and the release's or list's rows.
+     */
+    suspend fun detail(browseId: String, title: String): TvShelf =
+        client.browse(browseId, title)
+
     suspend fun search(query: String): TvSearchResults = client.search(query)
 
     /** A playable audio URL, or null when the format is cipher-only. */
@@ -41,6 +51,21 @@ class BitChordTvBridge {
     fun publishShelf(shelves: List<TvShelf>) {
         runCatching { TvStorage.saveShelfSnapshot(json.encodeToString(shelves)) }
     }
+
+    /**
+     * Publishes the cards the Top Shelf draws, and nothing else.
+     *
+     * The extension gets a short launch window and no network, so it is handed
+     * exactly the five fields a card needs rather than the shelves behind them.
+     */
+    fun publishTopShelf(items: List<TvItem>) {
+        runCatching { TvStorage.saveItemsSnapshot(json.encodeToString(items)) }
+    }
+
+    /** The Top Shelf cards the app last published; empty until it publishes once. */
+    fun topShelfItems(): List<TvItem> = TvStorage.itemsSnapshot()
+        ?.let { stored -> runCatching { json.decodeFromString<List<TvItem>>(stored) }.getOrNull() }
+        .orEmpty()
 
     /** The snapshot the app last published; empty until it publishes once. */
     fun shelfSnapshot(): List<TvShelf> = TvStorage.shelfSnapshot()

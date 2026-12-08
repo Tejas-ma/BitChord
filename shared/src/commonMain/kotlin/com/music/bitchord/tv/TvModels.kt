@@ -33,6 +33,17 @@ data class TvItem(
 data class TvShelf(
     val title: String,
     val items: List<TvItem> = emptyList(),
+    /**
+     * The page's own cover art, when the response carries one: an album or a
+     * playlist header has it, a plain shelf of cards does not. The TV header
+     * paints it behind the title.
+     */
+    val artworkUrl: String? = null,
+    /**
+     * A title logo, when the header draws the name as artwork instead of text.
+     * Null is the common case; [title] is always set either way.
+     */
+    val logoUrl: String? = null,
 )
 
 @Serializable

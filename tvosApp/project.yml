@@ -1,0 +1,120 @@
+# The Apple TV frontend, generated rather than checked in.
+#
+#   xcodegen generate --spec tvosApp/project.yml
+#
+# Both targets link the same static `Shared.xcframework` that
+# `:shared:assembleSharedXCFramework` produces, so the Swift side and the Kotlin
+# data layer can never drift: a change to the facade is a compile error here,
+# not a runtime surprise. Nothing is embedded — a static framework is linked,
+# not copied, and embedding one makes the Top Shelf extension carry a second
+# copy of the Kotlin runtime.
+name: BitChordTV
+
+options:
+  deploymentTarget:
+    tvOS: "17.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    # No team is configured: CI builds with CODE_SIGNING_ALLOWED=NO, and a
+    # developer machine picks its own team in Xcode.
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+
+targets:
+  BitChordTV:
+    type: application
+    platform: tvOS
+    sources:
+      - path: BitChordTV
+    dependencies:
+      - framework: ../shared/build/XCFrameworks/release/Shared.xcframework
+        embed: false
+        link: true
+      - sdk: AVFoundation.framework
+      - sdk: AVKit.framework
+      - sdk: MediaPlayer.framework
+      # The Top Shelf extension ships inside the app bundle; the system only
+      # loads it from there.
+      - target: BitChordTopShelf
+        embed: true
+    info:
+      path: BitChordTV/Info.plist
+      properties:
+        CFBundleDisplayName: BitChord
+        CFBundleName: BitChord
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        # Audio keeps playing when the listener leaves the app for the TV's
+        # home screen, which is the whole point of a music app on a TV.
+        UIBackgroundModes:
+          - audio
+        # `bitchord://play/<type>/<id>` and `bitchord://open/<type>/<id>`:
+        # what the Top Shelf cards and the Siri Remote's open action use.
+        CFBundleURLTypes:
+          - CFBundleURLName: group.com.bitchord.tv
+            CFBundleURLSchemes:
+              - bitchord
+        UIUserInterfaceStyle: Dark
+    entitlements:
+      path: BitChordTV/BitChordTV.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.bitchord.tv
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: group.com.bitchord.tv
+        PRODUCT_NAME: BitChordTV
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        TARGETED_DEVICE_FAMILY: "3"
+
+  BitChordTopShelf:
+    type: app-extension
+    platform: tvOS
+    sources:
+      - path: BitChordTopShelf
+    dependencies:
+      - framework: ../shared/build/XCFrameworks/release/Shared.xcframework
+        embed: false
+        link: true
+      - sdk: TVServices.framework
+    info:
+      path: BitChordTopShelf/Info.plist
+      properties:
+        CFBundleDisplayName: BitChord Top Shelf
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.tv-top-shelf
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).TopShelfContentProvider
+    entitlements:
+      path: BitChordTopShelf/BitChordTopShelf.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.bitchord.tv
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: group.com.bitchord.tv.topshelf
+        PRODUCT_NAME: BitChordTopShelf
+        APPLICATION_EXTENSION_API_ONLY: YES
+        TARGETED_DEVICE_FAMILY: "3"
+
+schemes:
+  BitChordTV:
+    build:
+      targets:
+        BitChordTV: all
+        BitChordTopShelf: all
+    run:
+      config: Debug
+    archive:
+      config: Release

@@ -13,6 +13,7 @@ on:
       - "shared/src/commonTest/**"
       - "shared/build.gradle.kts"
       - "gradle/**"
+      - "tvosApp/**"
       - ".github/workflows/tvos.yml"
   pull_request:
     paths:
@@ -21,6 +22,7 @@ on:
       - "shared/src/commonTest/**"
       - "shared/build.gradle.kts"
       - "gradle/**"
+      - "tvosApp/**"
       - ".github/workflows/tvos.yml"
 
 concurrency:
@@ -64,5 +66,49 @@ jobs:
         with:
           name: Shared.xcframework
           path: shared/build/XCFrameworks/**/*.xcframework
+          if-no-files-found: error
+          retention-days: 14
+
+      # The SwiftUI app is generated from tvosApp/project.yml rather than
+      # checked in, so the project file can never disagree with the targets it
+      # is supposed to have.
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate --spec tvosApp/project.yml
+
+      - name: Build BitChordTV and BitChordTopShelf
+        run: |
+          xcodebuild \
+            -project tvosApp/BitChordTV.xcodeproj \
+            -scheme BitChordTV \
+            -configuration Release \
+            -destination 'generic/platform=tvOS Simulator' \
+            -derivedDataPath build/tvos \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package the unsigned tvOS app
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        run: |
+          APP=$(find build/tvos/Build/Products -maxdepth 3 -name 'BitChordTV.app' -print -quit)
+          [ -n "$APP" ] || { echo "::error::the tvOS app was not built"; exit 1; }
+          # The extension only loads from inside the app bundle.
+          EXT="$APP/PlugIns/BitChordTopShelf.appex"
+          [ -d "$EXT" ] || { echo "::error::the Top Shelf extension is missing from the bundle"; exit 1; }
+          mkdir -p build/ipa/Payload
+          cp -R "$APP" build/ipa/Payload/
+          (cd build/ipa && zip -qry ../BitChord-tvOS.ipa Payload)
+          ls -lh build/BitChord-tvOS.ipa
+
+      - name: Upload the unsigned tvOS app
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: BitChord-tvOS.ipa
+          path: build/BitChord-tvOS.ipa
           if-no-files-found: error
           retention-days: 14
