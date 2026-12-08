@@ -7508,6 +7508,7 @@ class PlaybackService : MediaLibraryService() {
                         positionMs = player.currentPosition,
                         sampledAtNanos = System.nanoTime(),
                         playing = player.isPlaying,
+                        speed = player.playbackParameters.speed,
                     )
                 }
                 if (player != null && player.isPlaying) {
@@ -7586,6 +7587,10 @@ class PlaybackService : MediaLibraryService() {
                         positionMs = player.currentPosition,
                         sampledAtNanos = System.nanoTime(),
                         playing = player.isPlaying,
+                        // The engine multiplies its own elapsed time by this,
+                        // so a pitched or sped-up track still lands its words
+                        // on the voice.
+                        speed = player.playbackParameters.speed,
                     )
                     delay(if (player.isPlaying) LIVE_LYRICS_SAMPLE_MS else LIVE_LYRICS_IDLE_MS)
                 } else {

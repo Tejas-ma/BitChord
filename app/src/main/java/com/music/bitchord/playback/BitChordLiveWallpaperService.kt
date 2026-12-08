@@ -15,6 +15,7 @@ import android.os.PowerManager
 import android.service.wallpaper.WallpaperService
 import android.text.TextPaint
 import android.text.TextUtils
+import android.view.Choreographer
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -29,6 +30,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -57,13 +59,19 @@ class BitChordLiveWallpaperService : WallpaperService() {
         var isActive = false
             private set
 
+        /** Animated mode breathes at 30 fps; a fade runs on every refresh. */
         private const val FRAME_MS = 33L
+        private const val BREATH_FRAME_NANOS = 33_000_000L
 
         /**
-         * The step while a line or the cover is fading: 170 ms is only a few
-         * frames at 30 Hz, and the fade is the one thing worth the extra.
+         * A report this far from where the engine's own clock says the track
+         * should be is a seek, a track change or a resume, not jitter: the
+         * scheduled line and the frame on screen are both stale.
          */
-        private const val FADE_FRAME_MS = 16L
+        private const val SEEK_DRIFT_MS = 150L
+
+        /** Lines kept ellipsised: a track's worth, so a fade always hits one. */
+        private const val MAX_CACHED_LINES = 48
         private const val BREATH_MS = 9_000.0
         private const val DRIFT_MS = 17_000.0
         /** One phrase replacing another: a 170 ms fade with a small upward slide. */
@@ -92,6 +100,17 @@ class BitChordLiveWallpaperService : WallpaperService() {
 
     override fun onCreateEngine(): Engine = CoverEngine()
 
+    /** A playhead reading, with everything needed to compare it with the last. */
+    private data class PlayheadSample(
+        val ms: Long,
+        val at: Long,
+        val playing: Boolean,
+        val speed: Float,
+    )
+
+    /** A cached line, keyed by its text and the box it was fitted into. */
+    private data class LineLayoutKey(val text: String, val size: Int, val width: Int)
+
     private inner class CoverEngine : Engine() {
 
         private val handler = Handler(Looper.getMainLooper())
@@ -106,13 +125,32 @@ class BitChordLiveWallpaperService : WallpaperService() {
         private var clockMs = 0.0
         private var lastFrameNanos = 0L
 
-        /** When the frame loop wants its next frame, in [System.nanoTime] terms. */
-        private var nextFrameNanos = 0L
-
+        /**
+         * When the current line began arriving, on the wall clock.
+         *
+         * Measured from [System.nanoTime] rather than from [clockMs], which
+         * only runs while the frame loop does: a one-off repaint that landed
+         * mid-fade used to draw the line at zero progress and leave it there,
+         * so the first frame of every line was its faintest.
+         */
         private var lineText: String? = null
-        private var lineStartedMs = 0.0
+        private var lineStartedNanos = 0L
         private var previousLineText: String? = null
-        private var previousLineStartedMs = 0.0
+        private var previousLineStartedNanos = 0L
+
+        /** The last playhead report, so the next one can be compared with it. */
+        private var lastSample: PlayheadSample? = null
+
+        /** The still card as one bitmap, rebuilt only when its inputs change. */
+        private var stillBitmap: Bitmap? = null
+        private var stillSleeve: Bitmap? = null
+        private var stillShowLine = false
+        private var stillWidth = 0
+        private var stillHeight = 0
+
+        /** The ellipsised form of each line, which only changes with its box. */
+        private val lineLayouts = HashMap<LineLayoutKey, String>()
+        private val boldTypeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
 
         /** The cover currently on screen, and the one it is fading out. */
         private var shownArtwork: Bitmap? = null
@@ -161,41 +199,64 @@ class BitChordLiveWallpaperService : WallpaperService() {
         private val source = Rect()
         private val rounded = Path()
 
-        private val ticker = object : Runnable {
-            override fun run() {
+        private val choreographer: Choreographer by lazy { Choreographer.getInstance() }
+
+        /** True while a vsync callback is queued, so it is never queued twice. */
+        private var frameScheduled = false
+
+        /** The vsync the last frame was drawn on, for the 30 fps breathing cap. */
+        private var lastFrameVsyncNanos = 0L
+
+        /**
+         * The frame loop runs on the display's own vsync.
+         *
+         * `postDelayed(FRAME_MS)` could only land between refreshes, and its
+         * drift was added to whatever the draw cost: a 170 ms fade came out as
+         * three or four uneven steps. A [Choreographer] callback is the panel's
+         * heartbeat, so a fade is drawn on every refresh for as long as it
+         * lasts. Breathing does not need that and is still capped at 30 fps,
+         * measured against the vsync time rather than the end of the last draw.
+         * The loop stops itself the moment nothing is moving; the next line
+         * boundary, playhead jump or repaint starts it again.
+         */
+        private val frameTick = object : Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
+                frameScheduled = false
+                // Hidden, or the surface belongs to the video renderer: the
+                // software loop has nothing it may draw on.
+                if (!visible || videoActive) {
+                    ticking = false
+                    return
+                }
+                val midFade = fading()
+                if (!midFade && frameTimeNanos - lastFrameVsyncNanos < BREATH_FRAME_NANOS) {
+                    scheduleFrame()
+                    return
+                }
+                lastFrameVsyncNanos = frameTimeNanos
                 drawFrame()
                 // A lyric-only wallpaper has nothing moving between lines: the
                 // loop stops the moment the line has settled and the next line
                 // (or a cover change) repaints and restarts it. Animated mode
                 // breathes continuously and keeps the loop alive.
                 if (visible && LiveWallpaperBridge.playing.value && needsFrames()) {
-                    scheduleNextFrame()
+                    scheduleFrame()
                 } else {
                     ticking = false
                 }
             }
         }
 
-        /**
-         * Posts the next frame against a fixed deadline, not from the end of
-         * the last draw.
-         *
-         * `postDelayed(FRAME_MS)` after drawing makes the real period the step
-         * plus however long the draw took, so on a busy phone a 170 ms fade
-         * gets three or four frames and reads as a stutter. Advancing the
-         * deadline by the step instead lets a slow frame be made up for by the
-         * next one. The step is halved while something is fading.
-         */
-        private fun scheduleNextFrame() {
-            val stepMs = if (fading()) FADE_FRAME_MS else FRAME_MS
-            val now = System.nanoTime()
-            // Starting, or so far behind that catching up would burst frames.
-            if (nextFrameNanos == 0L || nextFrameNanos < now - 3 * stepMs * 1_000_000L) {
-                nextFrameNanos = now
-            }
-            nextFrameNanos += stepMs * 1_000_000L
-            val waitMs = ((nextFrameNanos - now) / 1_000_000L).coerceAtLeast(0L)
-            handler.postDelayed(ticker, waitMs)
+        private fun scheduleFrame() {
+            if (frameScheduled) return
+            frameScheduled = true
+            choreographer.postFrameCallback(frameTick)
+        }
+
+        private fun stopFrames() {
+            frameScheduled = false
+            lastFrameVsyncNanos = 0L
+            choreographer.removeFrameCallback(frameTick)
         }
 
         private val repaint = object : Runnable {
@@ -219,13 +280,17 @@ class BitChordLiveWallpaperService : WallpaperService() {
             handler.removeCallbacks(lineDue)
             if (!visible || !LiveWallpaperBridge.lyrics.value || !LiveWallpaperBridge.playing.value) return
             val now = LiveWallpaperBridge.interpolatedPositionMs()
+            // A line is shown [LiveWallpaperBridge.LINE_LEAD_MS] before its own
+            // timestamp, so the boundary to wake up for is that much earlier
+            // too — including the offset, which is already folded into [now].
+            val lead = LiveWallpaperBridge.LINE_LEAD_MS
             val next = LiveWallpaperBridge.lyricsLines.value
                 .orEmpty()
-                .filter { it.text.isNotBlank() && it.timeMs > now }
+                .filter { it.text.isNotBlank() && it.timeMs > now + lead }
                 .minOfOrNull { it.timeMs } ?: return
             handler.postDelayed(
                 lineDue,
-                (next - now).coerceIn(MIN_LINE_WAIT_MS, MAX_LINE_WAIT_MS),
+                (next - lead - now).coerceIn(MIN_LINE_WAIT_MS, MAX_LINE_WAIT_MS),
             )
         }
 
@@ -318,11 +383,45 @@ class BitChordLiveWallpaperService : WallpaperService() {
                     LiveWallpaperBridge.artwork,
                 ) { _, _, _, _, _ -> Unit }.collect { handler.post(repaint) }
             }
-            // Deliberately not repainting on [LiveWallpaperBridge.sampledAtNanos]:
-            // the player now reports the playhead every 50 ms, and a frame per
-            // report would be a redraw loop of its own while a stopped lyric-only
-            // wallpaper sits on a still cover. A seek that changes the line
-            // re-emits [LiveWallpaperBridge.line], which is what repaints.
+            // Deliberately not repainting on every [LiveWallpaperBridge.sampledAtNanos]:
+            // the player reports the playhead every 50 ms, and a frame per
+            // report would be a redraw loop of its own while a stopped
+            // lyric-only wallpaper sits on a still cover. Only a reading that
+            // disagrees with the engine's own clock by [SEEK_DRIFT_MS] is a
+            // seek, a track change or a resume, and that one is acted on.
+            scope.launch {
+                combine(
+                    LiveWallpaperBridge.positionMs,
+                    LiveWallpaperBridge.sampledAtNanos,
+                    LiveWallpaperBridge.playing,
+                    LiveWallpaperBridge.speed,
+                ) { ms, at, playing, speed -> PlayheadSample(ms, at, playing, speed) }
+                    .collect { sample -> handler.post { onPlayheadSample(sample) } }
+            }
+        }
+
+        /**
+         * A new playhead reading: the one thing a scheduled line cannot see.
+         *
+         * Seeking moves the words without changing [LiveWallpaperBridge.line],
+         * and leaves the pending boundary pointing at a timestamp the track has
+         * already passed. Comparing the reading with where the clock had got to
+         * catches that, and the line on screen and the wake-up are both redone
+         * at once instead of at the next report.
+         */
+        private fun onPlayheadSample(sample: PlayheadSample) {
+            val previous = lastSample
+            lastSample = sample
+            if (previous == null) return
+            val elapsed = if (previous.playing && sample.at > previous.at) {
+                (sample.at - previous.at).toDouble() * previous.speed / 1_000_000.0
+            } else {
+                0.0
+            }
+            if (abs(sample.ms - (previous.ms + elapsed)) <= SEEK_DRIFT_MS) return
+            if (!visible) return
+            scheduleNextLine()
+            if (!ticking) drawFrame()
         }
 
         override fun onVisibilityChanged(visible: Boolean) {
@@ -373,15 +472,18 @@ class BitChordLiveWallpaperService : WallpaperService() {
 
         override fun onDestroy() {
             scope.cancel()
-            handler.removeCallbacks(ticker)
+            stopFrames()
             handler.removeCallbacks(repaint)
             handler.removeCallbacks(lineDue)
             handler.removeCallbacks(pauseRelease)
             exitVideo(drawStill = false)
             videoPlayer?.release()
             videoPlayer = null
-            // Left to the collector: the GL renderer may still be uploading it.
+            // Left to the collector: the GL renderer may still be uploading it,
+            // and a hardware canvas may still be uploading the still card.
             lyricOverlay = null
+            stillBitmap = null
+            stillSleeve = null
             isActive = false
             super.onDestroy()
         }
@@ -393,12 +495,12 @@ class BitChordLiveWallpaperService : WallpaperService() {
             if (ticking || !visible) return
             ticking = true
             lastFrameNanos = System.nanoTime()
-            nextFrameNanos = 0L
-            handler.post(ticker)
+            lastFrameVsyncNanos = 0L
+            scheduleFrame()
         }
 
         private fun stop(drawStill: Boolean) {
-            handler.removeCallbacks(ticker)
+            stopFrames()
             ticking = false
             if (drawStill) drawFrame()
         }
@@ -444,9 +546,9 @@ class BitChordLiveWallpaperService : WallpaperService() {
                 renderer.release()
                 return
             }
-            // The still painter hands the surface over: no ticker, no lyric
+            // The still painter hands the surface over: no frame loop, no lyric
             // boundary wake-up, and it may not lock a canvas from here on.
-            handler.removeCallbacks(ticker)
+            stopFrames()
             handler.removeCallbacks(lineDue)
             ticking = false
             renderer.setPoster(LiveWallpaperBridge.artwork.value?.let { washOf(it, outgoing = false) })
@@ -611,7 +713,7 @@ class BitChordLiveWallpaperService : WallpaperService() {
 
             val glyphSize = stripHeight * 0.38f
             textPaint.textSize = glyphSize
-            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textPaint.typeface = boldTypeface
             textPaint.textAlign = Paint.Align.LEFT
             textPaint.color = Color.argb(190, 255, 255, 255)
             textPaint.clearShadowLayer()
@@ -647,7 +749,7 @@ class BitChordLiveWallpaperService : WallpaperService() {
             if (videoActive) return
             var canvas: Canvas? = null
             try {
-                canvas = surfaceHolder.lockCanvas() ?: return
+                canvas = lockSurface() ?: return
                 advanceClock()
                 draw(canvas)
             } catch (_: Exception) {
@@ -663,6 +765,22 @@ class BitChordLiveWallpaperService : WallpaperService() {
             // loop was stopped has to hand the loop back to itself if what it
             // drew is still moving.
             if (!ticking && visible && LiveWallpaperBridge.playing.value && needsFrames()) start()
+        }
+
+        /**
+         * A hardware canvas on API 26 and up.
+         *
+         * The frame becomes a display list handed to the GPU instead of being
+         * rasterised on the CPU, which is the difference between a fade at the
+         * panel's refresh rate and one the device can only just keep up with.
+         * A surface that refuses it — some vendor implementations do — falls
+         * back to the software canvas rather than dropping the frame.
+         */
+        private fun lockSurface(): Canvas? {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                runCatching { surfaceHolder.lockHardwareCanvas() }.getOrNull()?.let { return it }
+            }
+            return surfaceHolder.lockCanvas()
         }
 
         /**
@@ -685,10 +803,21 @@ class BitChordLiveWallpaperService : WallpaperService() {
             if (reduceMotion) return false
             val coverFading = outgoingArtwork != null &&
                 clockMs - transitionStartedMs < TRANSITION_MS
-            val lineArriving = clockMs - lineStartedMs < ARRIVAL_MS
-            val lineLeaving = previousLineText != null &&
-                clockMs - previousLineStartedMs < DEPART_MS
-            return coverFading || lineArriving || lineLeaving
+            return coverFading || lineAgeMs() < ARRIVAL_MS || leavingAgeMs() < DEPART_MS
+        }
+
+        /** How long the current line has been on screen, in wall-clock ms. */
+        private fun lineAgeMs(): Double = if (lineStartedNanos == 0L) {
+            Double.MAX_VALUE
+        } else {
+            (System.nanoTime() - lineStartedNanos) / 1_000_000.0
+        }
+
+        /** How long the outgoing line has been leaving, in wall-clock ms. */
+        private fun leavingAgeMs(): Double = if (previousLineText == null || previousLineStartedNanos == 0L) {
+            Double.MAX_VALUE
+        } else {
+            (System.nanoTime() - previousLineStartedNanos) / 1_000_000.0
         }
 
         /**
@@ -718,32 +847,52 @@ class BitChordLiveWallpaperService : WallpaperService() {
             beginTransitionIfNeeded(sleeve)
 
             val transition = transitionState()
-            val oldArtwork = transition?.first
-            val oldAlpha = transition?.second ?: 0f
-
-            drawBackdrop(canvas, sleeve, oldArtwork, oldAlpha)
-
             val animated = LiveWallpaperBridge.animated.value &&
                 !LiveWallpaperBridge.lyrics.value &&
                 !reduceMotion
-            val breath = if (animated) {
-                ((1.0 - cos(clockMs / BREATH_MS * 2.0 * PI)) / 2.0).toFloat()
-            } else {
-                0.35f
-            }
-            val drift = if (animated) {
-                (sin(clockMs / DRIFT_MS * 2.0 * PI) * 0.018).toFloat()
-            } else {
-                0f
-            }
             // The playhead is interpolated on this frame, from the last report
-            // plus the monotonic time since it was taken. Seeking or skipping
-            // changes that reading at once; the offset is already folded in.
-            val line = LiveWallpaperBridge.lyrics.value
-                .let { if (it) LiveWallpaperBridge.lineAt() else null }
-                ?.takeIf { it.isNotBlank() }
-            val showLine = line != null
+            // plus the monotonic time since it was taken, scaled by the player's
+            // speed and read one lead ahead. Seeking or skipping changes that
+            // reading at once; the listener's offset is already folded in.
+            val line = if (LiveWallpaperBridge.lyrics.value) {
+                LiveWallpaperBridge.lineAt()?.takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
+            layoutCard(line != null, animated)
 
+            // Between lines nothing on screen moves, so the whole card is one
+            // cached bitmap and a frame is a single blit plus the words. A
+            // breathing cover or a cover crossfade still has to be drawn per
+            // frame.
+            val still = if (animated || transition != null) {
+                null
+            } else {
+                stillBackdrop(sleeve, line != null)
+            }
+            if (still != null) {
+                paint.alpha = 255
+                paint.style = Paint.Style.FILL
+                canvas.drawBitmap(still, 0f, 0f, paint)
+            } else {
+                val oldArtwork = transition?.first
+                val oldAlpha = transition?.second ?: 0f
+                drawBackdrop(canvas, sleeve, oldArtwork, oldAlpha)
+                drawCard(canvas, sleeve, oldArtwork, oldAlpha)
+                if (line != null) drawLyricsChrome(canvas)
+            }
+            if (line != null) drawLyricsText(canvas, line)
+        }
+
+        /**
+         * Places the card, and the strip under it when a line is drawn.
+         *
+         * Everything else is drawn relative to these two rectangles, so the
+         * cached bitmap and a per-frame draw agree pixel for pixel.
+         */
+        private fun layoutCard(showLine: Boolean, animated: Boolean) {
+            val breath = if (animated) breathing() else 0.35f
+            val drift = if (animated) drifting() else 0f
             val side = min(width, height) * if (showLine) 0.72f else 0.78f
             val settledSide = side * (if (animated) 1f + 0.028f * breath else 1f)
             val centerX = width / 2f + width * drift
@@ -752,15 +901,35 @@ class BitChordLiveWallpaperService : WallpaperService() {
             val left = centerX - settledSide / 2f
             val top = centerY - settledSide / 2f
             card.set(left, top, left + settledSide, top + settledSide)
+            if (!showLine) {
+                lyricBox.setEmpty()
+                return
+            }
+            val stripHeight = (side * 0.105f).coerceAtLeast(28f)
+            val inset = side * 0.10f
+            val stripTop = card.bottom + side * 0.055f
+            lyricBox.set(card.left + inset, stripTop, card.right - inset, stripTop + stripHeight)
+        }
 
-            // A slow Ken Burns crop inside the card: the sleeve drifts rather
-            // than sitting as a printed square.
-            val zoom = 1.04f + 0.03f * breath
-            sourceRect(sleeve, zoom, drift, source)
+        private fun breathing(): Float =
+            ((1.0 - cos(clockMs / BREATH_MS * 2.0 * PI)) / 2.0).toFloat()
 
-            val radius = settledSide * 0.055f
+        private fun drifting(): Float =
+            (sin(clockMs / DRIFT_MS * 2.0 * PI) * 0.018).toFloat()
+
+        /** The cover itself: a rounded card with a slow Ken Burns crop inside it. */
+        private fun drawCard(canvas: Canvas, sleeve: Bitmap, oldArtwork: Bitmap?, oldAlpha: Float) {
+            val animated = LiveWallpaperBridge.animated.value &&
+                !LiveWallpaperBridge.lyrics.value &&
+                !reduceMotion
+            val breath = if (animated) breathing() else 0.35f
+            val drift = if (animated) drifting() else 0f
+            sourceRect(sleeve, 1.04f + 0.03f * breath, drift, source)
+            val radius = card.width() * 0.055f
             rounded.reset()
             rounded.addRoundRect(card, radius, radius, Path.Direction.CW)
+            paint.alpha = 255
+            paint.style = Paint.Style.FILL
             canvas.save()
             canvas.clipPath(rounded)
             canvas.drawBitmap(sleeve, source, card, paint)
@@ -777,8 +946,43 @@ class BitChordLiveWallpaperService : WallpaperService() {
             paint.color = 0x33FFFFFF
             canvas.drawRoundRect(card, radius, radius, paint)
             paint.style = Paint.Style.FILL
+            // paint.color carries its own alpha; a bitmap drawn with it next
+            // would be drawn almost transparent.
+            paint.alpha = 255
+        }
 
-            if (showLine) drawLyricsBox(canvas, line, card, side)
+        /**
+         * The still card as one bitmap: blurred wash, scrim, cover, hairline and
+         * the strip's chrome.
+         *
+         * Rebuilt only when the sleeve, the surface size or the presence of the
+         * strip changes — once per track, rather than a clip-path'd cover blit
+         * and two measured strings on every frame of a fade.
+         */
+        private fun stillBackdrop(sleeve: Bitmap, showLine: Boolean): Bitmap? {
+            val cached = stillBitmap
+            if (cached != null && !cached.isRecycled && stillSleeve === sleeve &&
+                stillShowLine == showLine && stillWidth == width && stillHeight == height
+            ) {
+                return cached
+            }
+            // The replaced bitmap is not recycled: a hardware canvas may still
+            // be uploading the copy the previous frame drew.
+            val bitmap = runCatching {
+                Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            }.getOrNull() ?: return null
+            val target = Canvas(bitmap)
+            drawBackdrop(target, sleeve, null, 0f)
+            drawCard(target, sleeve, null, 0f)
+            if (showLine) drawLyricsChrome(target)
+            paint.alpha = 255
+            paint.style = Paint.Style.FILL
+            stillBitmap = bitmap
+            stillSleeve = sleeve
+            stillShowLine = showLine
+            stillWidth = width
+            stillHeight = height
+            return bitmap
         }
 
         private fun beginTransitionIfNeeded(sleeve: Bitmap) {
@@ -822,6 +1026,10 @@ class BitChordLiveWallpaperService : WallpaperService() {
             oldArtwork: Bitmap?,
             oldAlpha: Float,
         ) {
+            // A stroke earlier in the frame leaves its own alpha on the paint,
+            // and a bitmap drawn with it would be almost transparent.
+            paint.alpha = 255
+            paint.style = Paint.Style.FILL
             val wash = washOf(sleeve, outgoing = false) ?: return
             canvas.drawBitmap(wash, null, Rect(0, 0, width, height), paint)
             if (oldArtwork != null && oldAlpha > 0f) {
@@ -859,13 +1067,16 @@ class BitChordLiveWallpaperService : WallpaperService() {
          * player's strip — `♪`, the active line, `›` — and is simply absent
          * when the track has no line for this moment (a gap, or no synced
          * lyrics at all).
+         *
+         * The box and its glyphs never move between lines, so they are painted
+         * once into [stillBackdrop]; only the words themselves are drawn per
+         * frame, inside this clip, and so can never repaint or flash the cover
+         * or the wallpaper behind it.
          */
-        private fun drawLyricsBox(canvas: Canvas, line: String, card: RectF, side: Float) {
-            val height = (side * 0.105f).coerceAtLeast(28f)
-            val inset = side * 0.10f
-            val top = card.bottom + side * 0.055f
-            lyricBox.set(card.left + inset, top, card.right - inset, top + height)
-            val radius = height * 0.42f
+        private fun drawLyricsChrome(canvas: Canvas) {
+            val stripHeight = lyricBox.height()
+            val radius = stripHeight * 0.42f
+            paint.alpha = 255
             paint.style = Paint.Style.FILL
             paint.color = 0x59101014
             canvas.drawRoundRect(lyricBox, radius, radius, paint)
@@ -874,29 +1085,42 @@ class BitChordLiveWallpaperService : WallpaperService() {
             paint.color = 0x2EFFFFFF
             canvas.drawRoundRect(lyricBox, radius, radius, paint)
             paint.style = Paint.Style.FILL
+            paint.alpha = 255
 
-            // Everything animated stays inside this clip, so a lyric arrival can
-            // never repaint or flash the cover or the wallpaper behind it.
+            val glyphSize = stripHeight * 0.38f
+            textPaint.textSize = glyphSize
+            textPaint.typeface = boldTypeface
+            textPaint.textAlign = Paint.Align.LEFT
+            textPaint.color = Color.argb(190, 255, 255, 255)
+            textPaint.clearShadowLayer()
+            canvas.drawText(
+                "\u266A",
+                lyricBox.left + stripHeight * 0.26f,
+                lyricBox.centerY() + glyphSize * 0.36f,
+                textPaint,
+            )
+            textPaint.textAlign = Paint.Align.RIGHT
+            canvas.drawText(
+                "\u203A",
+                lyricBox.right - stripHeight * 0.24f,
+                lyricBox.centerY() + glyphSize * 0.36f,
+                textPaint,
+            )
+        }
+
+        /** The arriving and departing words, clipped to the strip. */
+        private fun drawLyricsText(canvas: Canvas, line: String) {
+            val stripHeight = lyricBox.height()
             canvas.save()
             canvas.clipRect(lyricBox)
             drawLine(
                 canvas = canvas,
                 text = line,
                 centerX = lyricBox.centerX(),
-                gapTop = lyricBox.top + height * 0.22f,
-                size = height * 0.44f,
+                gapTop = lyricBox.top + stripHeight * 0.22f,
+                size = stripHeight * 0.44f,
             )
             canvas.restore()
-
-            val glyphSize = height * 0.38f
-            textPaint.textSize = glyphSize
-            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textPaint.textAlign = Paint.Align.LEFT
-            textPaint.color = Color.argb(190, 255, 255, 255)
-            textPaint.clearShadowLayer()
-            canvas.drawText("\u266A", lyricBox.left + height * 0.26f, lyricBox.centerY() + glyphSize * 0.36f, textPaint)
-            textPaint.textAlign = Paint.Align.RIGHT
-            canvas.drawText("\u203A", lyricBox.right - height * 0.24f, lyricBox.centerY() + glyphSize * 0.36f, textPaint)
         }
 
         /**
@@ -911,14 +1135,17 @@ class BitChordLiveWallpaperService : WallpaperService() {
          */
         private fun drawLine(canvas: Canvas, text: String, centerX: Float, gapTop: Float, size: Float) {
             if (text != lineText) {
+                // Both fades start on the wall clock, so a repaint that lands a
+                // moment after the change draws a fade that has really moved —
+                // the engine's own clock may not have run at all.
+                val now = System.nanoTime()
                 previousLineText = if (reduceMotion) null else lineText
-                previousLineStartedMs = clockMs
+                previousLineStartedNanos = now
                 lineText = text
-                lineStartedMs = clockMs
+                lineStartedNanos = now
             }
             previousLineText?.takeIf { LiveWallpaperBridge.playing.value && !reduceMotion }?.let { old ->
-                val age = (clockMs - previousLineStartedMs).coerceIn(0.0, DEPART_MS)
-                val progress = (age / DEPART_MS).toFloat()
+                val progress = (leavingAgeMs() / DEPART_MS).coerceIn(0.0, 1.0).toFloat()
                 if (progress < 1f) {
                     drawOneLine(
                         canvas = canvas,
@@ -932,8 +1159,11 @@ class BitChordLiveWallpaperService : WallpaperService() {
                 }
             }
 
-            val age = (clockMs - lineStartedMs).coerceIn(0.0, ARRIVAL_MS)
-            val progress = if (reduceMotion) 1f else (age / ARRIVAL_MS).toFloat()
+            val progress = if (reduceMotion) {
+                1f
+            } else {
+                (lineAgeMs() / ARRIVAL_MS).coerceIn(0.0, 1.0).toFloat()
+            }
             val eased = 1f - (1f - progress) * (1f - progress) * (1f - progress)
             // A slow lateral float keeps the words alive on a long line without
             // making them hard to read; the rise is the arrival, not a loop.
@@ -966,21 +1196,38 @@ class BitChordLiveWallpaperService : WallpaperService() {
                 255,
             )
             textPaint.textSize = size.coerceAtLeast(14f)
-            textPaint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textPaint.typeface = boldTypeface
             textPaint.textAlign = Paint.Align.CENTER
             textPaint.setShadowLayer(size * 0.14f, 0f, size * 0.05f, 0x99000000.toInt())
 
-            val maxWidth = width * 0.86f
+            val fitted = fittedLine(text, textPaint.textSize, width * 0.86f)
+            canvas.save()
+            canvas.scale(scale, scale, centerX, baseline)
+            canvas.drawText(fitted, centerX, baseline, textPaint)
+            canvas.restore()
+        }
+
+        /**
+         * The ellipsised form of [text] at [size], remembered per line.
+         *
+         * [TextUtils.ellipsize] measures the whole string on every call, and a
+         * fade asks for the same two phrases twice a frame. The fitted string
+         * only depends on the text, the size and the width of the box.
+         */
+        private fun fittedLine(text: String, size: Float, maxWidth: Float): String {
+            val key = LineLayoutKey(text, (size * 4f).toInt(), (maxWidth * 4f).toInt())
+            lineLayouts[key]?.let { return it }
+            textPaint.textSize = size
+            textPaint.typeface = boldTypeface
             val fitted = TextUtils.ellipsize(
                 text,
                 textPaint,
                 maxWidth,
                 TextUtils.TruncateAt.END,
             ).toString()
-            canvas.save()
-            canvas.scale(scale, scale, centerX, baseline)
-            canvas.drawText(fitted, centerX, baseline, textPaint)
-            canvas.restore()
+            if (lineLayouts.size >= MAX_CACHED_LINES) lineLayouts.clear()
+            lineLayouts[key] = fitted
+            return fitted
         }
     }
 }

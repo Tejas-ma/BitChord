@@ -56,6 +56,9 @@ object LiveWallpaperBridge {
     /** When [positionMs] was read, on the [System.nanoTime] clock. */
     val sampledAtNanos = MutableStateFlow(0L)
 
+    /** The rate playback is running at, so the clock follows a speed change. */
+    val speed = MutableStateFlow(1f)
+
     /** Positive values delay the words; negative bring them forward. */
     val offsetMs = MutableStateFlow(0)
 
@@ -74,7 +77,42 @@ object LiveWallpaperBridge {
      */
     val canvasUrl = MutableStateFlow<String?>(null)
 
+    /**
+     * How early a line is shown, so it is fully there on its own timestamp.
+     *
+     * A line that starts fading in at its timestamp is unreadable for the
+     * first tenth of a second, which is exactly the moment a listener is
+     * waiting for it. Starting the fade this much earlier puts the settled
+     * line on screen when the words are actually sung; [offsetMs] still moves
+     * everything on top of it.
+     */
+    const val LINE_LEAD_MS = 100L
+
+    /**
+     * A report this close to the clock's own reading is the player's 50 ms tick
+     * jittering, not the playhead moving: re-anchoring on it would make the
+     * lyric line wobble between two readings of the same moment.
+     */
+    private const val REANCHOR_MS = 40L
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * The clock's anchor: a playhead reading, when it was taken, whether the
+     * player was running and how fast. Kept apart from the published sample so
+     * that a report which merely agrees with the clock leaves it alone.
+     */
+    @Volatile
+    private var anchorMs = 0L
+
+    @Volatile
+    private var anchorNanos = 0L
+
+    @Volatile
+    private var anchorPlaying = false
+
+    @Volatile
+    private var anchorSpeed = 1f
 
     @Volatile
     private var loadedKey: String? = null
@@ -88,9 +126,33 @@ object LiveWallpaperBridge {
      * engine interpolates from here rather than waiting for the next report,
      * which is what lets a line land on its timestamp instead of its tick.
      */
-    fun publishPlayback(positionMs: Long, sampledAtNanos: Long, playing: Boolean) {
-        this.positionMs.value = positionMs.coerceAtLeast(0L)
+    fun publishPlayback(
+        positionMs: Long,
+        sampledAtNanos: Long,
+        playing: Boolean,
+        speed: Float = 1f,
+    ) {
+        val sample = positionMs.coerceAtLeast(0L)
+        val rate = if (speed.isFinite() && speed > 0f) speed else 1f
+        this.positionMs.value = sample
         this.sampledAtNanos.value = sampledAtNanos
+        this.speed.value = rate
+        // Re-anchor only when the clock and the player actually disagree: the
+        // player reports every 50 ms and every one of those reports is a
+        // fraction of a frame off, so anchoring on each of them would saw the
+        // playhead back and forth by a few tens of milliseconds.
+        val expected = anchoredMs(sampledAtNanos)
+        val reanchor = anchorNanos == 0L ||
+            !playing ||
+            playing != anchorPlaying ||
+            rate != anchorSpeed ||
+            kotlin.math.abs(sample - expected) > REANCHOR_MS
+        if (reanchor) {
+            anchorMs = sample
+            anchorNanos = sampledAtNanos
+            anchorPlaying = playing
+            anchorSpeed = rate
+        }
         this.playing.value = playing
     }
 
@@ -99,20 +161,40 @@ object LiveWallpaperBridge {
      * however long playback has actually run since, shifted by the listener's
      * lyric offset. A paused player keeps the last position. Always >= 0.
      */
-    fun interpolatedPositionMs(nowNanos: Long = System.nanoTime()): Long {
-        val sampled = sampledAtNanos.value
-        val elapsed = if (playing.value && sampled > 0L && nowNanos > sampled) {
-            (nowNanos - sampled) / 1_000_000L
+    fun interpolatedPositionMs(nowNanos: Long = System.nanoTime()): Long =
+        (anchoredMs(nowNanos) - offsetMs.value).coerceAtLeast(0L)
+
+    /**
+     * The anchored playhead without the listener's lyric offset, at [nowNanos].
+     *
+     * Elapsed wall time is scaled by the anchor's speed, so a track played at
+     * 1.25x keeps its words on the voice instead of falling behind it by a
+     * quarter of a second per second.
+     */
+    private fun anchoredMs(nowNanos: Long): Long {
+        val anchor = anchorNanos
+        if (anchor == 0L) return positionMs.value
+        val elapsed = if (anchorPlaying && nowNanos > anchor) {
+            ((nowNanos - anchor).toDouble() * anchorSpeed / 1_000_000.0).toLong()
         } else {
             0L
         }
-        return (positionMs.value + elapsed - offsetMs.value).coerceAtLeast(0L)
+        return anchorMs + elapsed
     }
 
-    /** The line due at [nowNanos], with the track's own credits as the fallback. */
+    /**
+     * The line due at [nowNanos], with the track's own credits as the fallback.
+     *
+     * The playhead is read [LINE_LEAD_MS] ahead of where it is, so the line is
+     * already arriving over its timestamp rather than starting there.
+     */
     fun lineAt(nowNanos: Long = System.nanoTime()): String? {
         val track = song.value ?: return null
-        return displayedLiveLine(track, lyricsLines.value, interpolatedPositionMs(nowNanos))
+        return displayedLiveLine(
+            track,
+            lyricsLines.value,
+            interpolatedPositionMs(nowNanos) + LINE_LEAD_MS,
+        )
     }
 
     fun publishSong(context: Context, value: Song?) {
