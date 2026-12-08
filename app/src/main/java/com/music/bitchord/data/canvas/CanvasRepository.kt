@@ -321,7 +321,13 @@ object CanvasRepository {
                 .onFailure { Log.d(TAG, "source failed: ${it.message}") }
                 .getOrNull()
                 ?: continue
-            if (!accept(found)) {
+            // BitChord's own highlight is already the track that is playing: the
+            // loop was found by video id, and its metadata is the raw YouTube
+            // Music title that [String.cleaned] strips tags from before the
+            // comparison — so asking [matches] here rejects our own clip.
+            // Every other provider still has to match, because they answer a
+            // free-text search and will happily hand back the wrong record.
+            if (found.source != CanvasSource.BITCHORD && !accept(found)) {
                 Log.d(TAG, "rejected '${found.title}' by '${found.artist}'")
                 continue
             }

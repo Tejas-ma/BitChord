@@ -166,13 +166,27 @@ internal class LiveWallpaperVideoRenderer(
             release()
             return false
         }
+        // Ask for the panel's previous contents to survive a swap. Without it
+        // a frame that covers only part of the surface — or one the compositor
+        // reads late — shows whatever was in the buffer, which several Samsung
+        // panels render as a black flash. Not every driver accepts the hint,
+        // so a plain surface is the fallback rather than a failure.
         eglSurface = EGL14.eglCreateWindowSurface(
             display,
             config,
             holder.surface,
-            intArrayOf(EGL14.EGL_NONE),
+            intArrayOf(EGL_SWAP_BEHAVIOR, EGL_BUFFER_PRESERVED, EGL14.EGL_NONE),
             0,
         )
+        if (eglSurface == EGL14.EGL_NO_SURFACE) {
+            eglSurface = EGL14.eglCreateWindowSurface(
+                display,
+                config,
+                holder.surface,
+                intArrayOf(EGL14.EGL_NONE),
+                0,
+            )
+        }
         if (eglSurface == EGL14.EGL_NO_SURFACE ||
             !EGL14.eglMakeCurrent(display, eglSurface, eglSurface, eglContext)
         ) {
@@ -262,6 +276,11 @@ internal class LiveWallpaperVideoRenderer(
     /** Draws the current decoder frame full-bleed, plus [overlay] if given. */
     fun draw(overlay: Bitmap?) {
         if (!started) return
+        // Nothing has arrived to draw — no decoder frame and no still to stand
+        // in for it. Clearing and swapping here paints the panel black, which
+        // is the one thing this path exists to avoid; leaving the last frame
+        // alone is what the preserved swap above makes possible.
+        if (videoWidth <= 0 && poster == null) return
         val texture = surfaceTexture ?: return
         EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
 
@@ -465,6 +484,10 @@ internal class LiveWallpaperVideoRenderer(
 
     private companion object {
         private const val TAG = "LiveWallpaperVideo"
+
+        /** EGL 1.4's `EGL_SWAP_BEHAVIOR` and `EGL_BUFFER_PRESERVED`. */
+        private const val EGL_SWAP_BEHAVIOR = 0x3093
+        private const val EGL_BUFFER_PRESERVED = 0x3094
 
         private val QUAD_TEX = buffer(
             floatArrayOf(

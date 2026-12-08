@@ -58,6 +58,12 @@ class BitChordLiveWallpaperService : WallpaperService() {
             private set
 
         private const val FRAME_MS = 33L
+
+        /**
+         * The step while a line or the cover is fading: 170 ms is only a few
+         * frames at 30 Hz, and the fade is the one thing worth the extra.
+         */
+        private const val FADE_FRAME_MS = 16L
         private const val BREATH_MS = 9_000.0
         private const val DRIFT_MS = 17_000.0
         /** One phrase replacing another: a 170 ms fade with a small upward slide. */
@@ -99,6 +105,9 @@ class BitChordLiveWallpaperService : WallpaperService() {
         /** Only advances while playback does, so a pause freezes the frame. */
         private var clockMs = 0.0
         private var lastFrameNanos = 0L
+
+        /** When the frame loop wants its next frame, in [System.nanoTime] terms. */
+        private var nextFrameNanos = 0L
 
         private var lineText: String? = null
         private var lineStartedMs = 0.0
@@ -160,11 +169,33 @@ class BitChordLiveWallpaperService : WallpaperService() {
                 // (or a cover change) repaints and restarts it. Animated mode
                 // breathes continuously and keeps the loop alive.
                 if (visible && LiveWallpaperBridge.playing.value && needsFrames()) {
-                    handler.postDelayed(this, FRAME_MS)
+                    scheduleNextFrame()
                 } else {
                     ticking = false
                 }
             }
+        }
+
+        /**
+         * Posts the next frame against a fixed deadline, not from the end of
+         * the last draw.
+         *
+         * `postDelayed(FRAME_MS)` after drawing makes the real period the step
+         * plus however long the draw took, so on a busy phone a 170 ms fade
+         * gets three or four frames and reads as a stutter. Advancing the
+         * deadline by the step instead lets a slow frame be made up for by the
+         * next one. The step is halved while something is fading.
+         */
+        private fun scheduleNextFrame() {
+            val stepMs = if (fading()) FADE_FRAME_MS else FRAME_MS
+            val now = System.nanoTime()
+            // Starting, or so far behind that catching up would burst frames.
+            if (nextFrameNanos == 0L || nextFrameNanos < now - 3 * stepMs * 1_000_000L) {
+                nextFrameNanos = now
+            }
+            nextFrameNanos += stepMs * 1_000_000L
+            val waitMs = ((nextFrameNanos - now) / 1_000_000L).coerceAtLeast(0L)
+            handler.postDelayed(ticker, waitMs)
         }
 
         private val repaint = object : Runnable {
@@ -349,7 +380,7 @@ class BitChordLiveWallpaperService : WallpaperService() {
             exitVideo(drawStill = false)
             videoPlayer?.release()
             videoPlayer = null
-            lyricOverlay?.recycle()
+            // Left to the collector: the GL renderer may still be uploading it.
             lyricOverlay = null
             isActive = false
             super.onDestroy()
@@ -362,6 +393,7 @@ class BitChordLiveWallpaperService : WallpaperService() {
             if (ticking || !visible) return
             ticking = true
             lastFrameNanos = System.nanoTime()
+            nextFrameNanos = 0L
             handler.post(ticker)
         }
 
@@ -445,7 +477,9 @@ class BitChordLiveWallpaperService : WallpaperService() {
             }
             videoRenderer?.release()
             videoRenderer = null
-            lyricOverlay?.recycle()
+            // Left to the collector: the renderer may still be uploading this
+            // strip, and a recycled bitmap fails the upload rather than the
+            // lyric quietly disappearing.
             lyricOverlay = null
             lyricOverlayText = null
             if (drawStill) drawFrame()
@@ -549,7 +583,6 @@ class BitChordLiveWallpaperService : WallpaperService() {
             if (!LiveWallpaperBridge.lyrics.value) return null
             val text = LiveWallpaperBridge.lineAt()?.takeIf { it.isNotBlank() } ?: return null
             if (text == lyricOverlayText) return lyricOverlay
-            lyricOverlay?.recycle()
             lyricOverlay = runCatching { lyricStrip(text) }.getOrNull()
             lyricOverlayText = if (lyricOverlay != null) text else null
             return lyricOverlay
@@ -644,6 +677,12 @@ class BitChordLiveWallpaperService : WallpaperService() {
         private fun needsFrames(): Boolean {
             if (reduceMotion) return false
             if (LiveWallpaperBridge.animated.value) return true
+            return fading()
+        }
+
+        /** Whether a line or the cover is mid-fade, which needs the finer step. */
+        private fun fading(): Boolean {
+            if (reduceMotion) return false
             val coverFading = outgoingArtwork != null &&
                 clockMs - transitionStartedMs < TRANSITION_MS
             val lineArriving = clockMs - lineStartedMs < ARRIVAL_MS
@@ -652,17 +691,21 @@ class BitChordLiveWallpaperService : WallpaperService() {
             return coverFading || lineArriving || lineLeaving
         }
 
-        /** Advances for the frame just drawn, and only while playback is running. */
+        /**
+         * Advances for the frame just drawn.
+         *
+         * The clock only runs while playback does, so a pause freezes the
+         * frame. A one-off repaint that arrives mid-fade — a new lyric line, a
+         * new cover — is drawn while the loop is stopped, and it still has to
+         * move the clock: otherwise the fade it landed in is stuck at whatever
+         * fraction it had reached when the loop stopped.
+         */
         private fun advanceClock() {
             val now = System.nanoTime()
-            if (!ticking) {
-                lastFrameNanos = now
-                return
-            }
-            if (lastFrameNanos != 0L) {
-                clockMs += (now - lastFrameNanos) / 1_000_000.0
-            }
+            val elapsed = if (lastFrameNanos == 0L) 0.0 else (now - lastFrameNanos) / 1_000_000.0
             lastFrameNanos = now
+            if (!ticking && !fading()) return
+            clockMs += elapsed
         }
 
         private fun draw(canvas: Canvas) {

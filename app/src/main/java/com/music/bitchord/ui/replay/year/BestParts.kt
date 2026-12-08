@@ -77,12 +77,24 @@ object BestParts {
 
     // ── The curve ───────────────────────────────────────────────────────────
 
-    private suspend fun heatmapFor(song: Song): Heatmap? {
+    internal suspend fun heatmapFor(song: Song): Heatmap? {
         // A file on the phone, or a row from an addon, has no YouTube video and
         // so no curve. The listening files keep such tracks under a content
         // URI or an addon key rather than an 11-character video id.
-        val id = song.videoId
-        if (song.localUri != null || !isYouTubeId(id)) return null
+        if (song.localUri != null) return null
+        return heatmapForId(song.videoId)
+    }
+
+    /**
+     * The curve for [videoId] alone, filed under that id.
+     *
+     * The same fetch and disk cache as [heatmapFor], for callers that have a
+     * video id rather than a track — Canvas resolving a music video, whose id
+     * is not the one the queue knows.
+     */
+    internal suspend fun heatmapForId(videoId: String): Heatmap? {
+        val id = videoId
+        if (!isYouTubeId(id)) return null
         val now = System.currentTimeMillis()
         stored[id]?.let { kept ->
             val heat = kept.heatmap()
@@ -151,7 +163,7 @@ object BestParts {
 
     // ── Disk ────────────────────────────────────────────────────────────────
 
-    private suspend fun ensureLoaded(context: Context) = lock.withLock {
+    internal suspend fun ensureLoaded(context: Context) = lock.withLock {
         if (file != null) return@withLock
         val target = File(context.applicationContext.filesDir, FILE_NAME)
         file = target

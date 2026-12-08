@@ -109,6 +109,10 @@ object LiveMediaCoverWallpaper {
     @Volatile
     private var lastArtwork: String? = null
 
+    /** True while [crossfade] is drawing from [lastComposite]. */
+    @Volatile
+    private var crossfading = false
+
     /** Set once the original lock wallpaper has been saved (or found absent). */
     @Volatile
     private var backupChecked = false
@@ -151,8 +155,11 @@ object LiveMediaCoverWallpaper {
         lastComposite = null
         lastArtwork = null
         scope.launch {
+            // The live engine owns the lock screen while it is up: writing the
+            // saved wallpaper back behind it would undo what it is drawing.
+            if (BitChordLiveWallpaperService.isActive) return@launch
             restoreBackup(context.applicationContext)
-            if (composed != null && !composed.isRecycled) composed.recycle()
+            if (composed != null && !crossfading && !composed.isRecycled) composed.recycle()
         }
     }
 
@@ -175,7 +182,12 @@ object LiveMediaCoverWallpaper {
             previous.width == next.width &&
             previous.height == next.height
         val written = if (blend) {
-            crossfade(manager, previous, next)
+            crossfading = true
+            try {
+                crossfade(manager, previous, next)
+            } finally {
+                crossfading = false
+            }
         } else {
             setLockWallpaper(manager, next)
         }
@@ -188,7 +200,9 @@ object LiveMediaCoverWallpaper {
         val old = lastComposite
         lastComposite = next
         lastArtwork = artwork
-        if (old != null && old !== next && !old.isRecycled) old.recycle()
+        // Only once the new panel is in place and nothing is drawing from the
+        // old one: a crossfade reads it, and a cancelled one never got here.
+        if (old != null && old !== next && !crossfading && !old.isRecycled) old.recycle()
     }
 
     private fun setLockWallpaper(manager: WallpaperManager, bitmap: Bitmap): Boolean = try {
@@ -266,10 +280,12 @@ object LiveMediaCoverWallpaper {
             ?.image
             ?.toBitmap()
             ?: return null
-        val previous = cachedSource
+        // The old sleeve is left to the collector rather than recycled: it
+        // came out of Coil, and Coil may still be holding it as its own cached
+        // bitmap, so recycling it here pulls the pixels out from under a decode
+        // that is not ours.
         cachedSource = source
         cachedArtwork = artwork
-        if (previous != null && previous !== source && !previous.isRecycled) previous.recycle()
         return source
     }
 
@@ -413,6 +429,8 @@ object LiveMediaCoverWallpaper {
     }
 
     private fun restoreBackup(context: Context) {
+        // Same guard as [apply]: the live wallpaper is the lock screen now.
+        if (BitChordLiveWallpaperService.isActive) return
         val marker = backupMarker(context)
         if (!marker.exists()) return
         val manager = runCatching { WallpaperManager.getInstance(context) }.getOrNull() ?: return

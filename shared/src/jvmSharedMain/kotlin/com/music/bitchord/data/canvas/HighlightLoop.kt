@@ -33,11 +33,22 @@ class HighlightLoop(
     private val decoder: StoryboardDecoder,
     private val http: ClipHttp = OkHttpClipHttp,
     private val streamFor: suspend (String) -> ClipFetcher.VideoSource?,
+    /**
+     * Where YouTube's "Most replayed" bump begins for a video, or null when it
+     * has no curve. Supplied by the platform: the curve is parsed in the app,
+     * and nothing here may depend on it.
+     */
+    private val hintStartMs: suspend (String) -> Long? = { null },
     private val log: (String) -> Unit = {},
 ) {
 
     private val finder = ClipFinder(http)
     private val fetcher = ClipFetcher(http)
+
+    private companion object {
+        /** A highlight is about a chorus long; the same length the scored path targets. */
+        const val CURVE_WINDOW_MS = 15_000L
+    }
 
     /** The clip for [videoId], or null when it has none. Never throws. */
     suspend fun find(videoId: String): StoredClip? {
@@ -46,6 +57,15 @@ class HighlightLoop(
             return if (cached.found) cached else null
         }
         return try {
+            // YouTube already knows which part of a music video people listen
+            // to: its "Most replayed" curve marks the chorus, so a window cut
+            // there needs no storyboard, no flash scoring and no refinement —
+            // and, unlike them, it cannot land on a still. An art track has a
+            // storyboard and a curve but nothing that moves in either; the
+            // caller resolving the music video's id is what fixes that. When
+            // there is no curve, or the cut fails, the pipeline below is
+            // exactly as it was.
+            findFromCurve(videoId)?.let { return it }
             val candidate = finder.find(videoId) ?: run {
                 log("highlight: no storyboard for $videoId")
                 repository.saveMiss(videoId)
@@ -94,6 +114,51 @@ class HighlightLoop(
     /** Prefetch entry point; identical work, named for the scheduler's call site. */
     suspend fun prefetch(videoId: String) {
         find(videoId)
+    }
+
+    /**
+     * The clip cut at [videoId]'s most-replayed window, or null.
+     *
+     * Deliberately writes no negative answer: an absent curve is a statement
+     * about the request, not about the video — it can time out, or come back
+     * empty because the upload is new — and the scored pipeline that follows
+     * is the one that decides what is worth remembering. A failed cut falls
+     * through the same way, once, which is why this returns rather than retries.
+     */
+    private suspend fun findFromCurve(videoId: String): StoredClip? {
+        val start = try {
+            hintStartMs(videoId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            log("highlight: curve lookup failed for $videoId — ${failure.message}")
+            null
+        }
+        if (start == null) {
+            log("canvas: no curve, scoring")
+            return null
+        }
+        val source = try {
+            streamFor(videoId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            log("highlight: curve stream failed for $videoId — ${failure.message}")
+            null
+        } ?: return null
+        val clip = fetcher.fetch(source, start, start + CURVE_WINDOW_MS) ?: run {
+            log("highlight: curve cut at ${start / 1000}s failed for $videoId; scoring instead")
+            return null
+        }
+        val file = repository.saveHit(videoId, clip.bytes, clip.startMs, clip.endMs) ?: return null
+        log("canvas: heatmap window ${clip.startMs / 1000}s-${clip.endMs / 1000}s (skipped scoring)")
+        return StoredClip(
+            videoId = videoId,
+            file = file,
+            startMs = clip.startMs,
+            endMs = clip.endMs,
+            found = true,
+        )
     }
 
     /**

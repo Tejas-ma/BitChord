@@ -12,17 +12,20 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets
-import java.net.HttpURLConnection
+import java.io.IOException
 import java.net.Inet4Address
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
-import java.net.URL
+import java.net.Socket
+import java.net.SocketTimeoutException
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,6 +58,21 @@ private data class BlendPairRequest(
     val token: String,
     val profile: BlendProfile,
 )
+
+/** What one address answered. */
+private sealed interface PairAnswer {
+
+    data class Paired(val profile: BlendProfile) : PairAnswer
+
+    /** The host answered and refused the token: a stale or wrong code. */
+    data object WrongCode : PairAnswer
+
+    /** Nothing accepted the connection in time. */
+    data object Unreachable : PairAnswer
+
+    /** Something else went wrong; the exception's class is the interesting part. */
+    data class Failed(val detail: String) : PairAnswer
+}
 
 /**
  * Pairing over the room's own network, with nothing to sign into.
@@ -149,7 +167,7 @@ class BlendNetworkPairer(
                 embeddedServer(CIO, host = PAIRING_HOST, port = candidate) {
                     install(WebSockets) {}
                     routing {
-                        post("/bitchord/blend/pair") {
+                        post(PAIR_PATH) {
                             val body = runCatching { call.receiveText() }.getOrNull()
                             val request = body?.let {
                                 runCatching {
@@ -245,10 +263,14 @@ class BlendNetworkPairer(
         _joining.value = true
         _message.value = null
         try {
-            val host = probe(payload)
+            val answer = probe(payload)
+            val host = (answer as? PairAnswer.Paired)?.profile
             if (qrOnly && host == null) {
-                _message.value =
+                _message.value = if (answer is PairAnswer.WrongCode) {
+                    "That code is for a different Blend, or it has expired. Ask for a fresh one."
+                } else {
                     "That QR code only pairs while both devices are on the same Wi-Fi, LAN or hotspot."
+                }
                 return null
             }
             val playlist = if (host != null) {
@@ -256,10 +278,16 @@ class BlendNetworkPairer(
             } else {
                 repository.saveFromCode(profile, payload.profile)
             }
-            _message.value = if (host != null) {
-                "On both devices: you and ${playlist.peerName} have the same Blend."
-            } else {
-                "Saved. Tap Send my code back so ${playlist.peerName} can finish the Blend."
+            _message.value = when {
+                host != null -> "On both devices: you and ${playlist.peerName} have the same Blend."
+                answer is PairAnswer.WrongCode -> "Saved here. The other device refused the code: " +
+                    "it is wrong or has expired — ask for a new one."
+                answer is PairAnswer.Unreachable -> "Saved here. The other device did not answer — " +
+                    "same Wi-Fi? guest networks and AP isolation block this. " +
+                    "Tap Send my code back to finish it."
+                answer is PairAnswer.Failed -> "Saved here. Pairing failed: ${answer.detail}. " +
+                    "Tap Send my code back to finish it."
+                else -> "Saved. Tap Send my code back so ${playlist.peerName} can finish the Blend."
             }
             return BlendJoinResult(playlist, host != null)
         } finally {
@@ -280,40 +308,118 @@ class BlendNetworkPairer(
         profile = localProfile,
     )
 
-    private suspend fun probe(payload: BlendCodePayload): BlendProfile? {
-        if (payload.ips.isEmpty() || payload.port <= 0 || payload.token.isBlank()) return null
+    /**
+     * The first address that answers with a profile, and the rest cancelled.
+     *
+     * Not `awaitAll`: the addresses are one phone seen from several interfaces,
+     * so the moment one of them pairs, the others have nothing left to say —
+     * waiting for them only delays the answer by the slowest timeout. The most
+     * informative failure is kept for the case where none of them pair.
+     */
+    private suspend fun probe(payload: BlendCodePayload): PairAnswer {
+        if (payload.ips.isEmpty() || payload.port <= 0 || payload.token.isBlank()) {
+            return PairAnswer.Unreachable
+        }
         return coroutineScope {
-            payload.ips
+            val pending = payload.ips
                 .distinct()
                 .map { ip -> async(Dispatchers.IO) { post(ip, payload) } }
-                .awaitAll()
-                .firstOrNull { it != null }
+                .toMutableList()
+            var failure: PairAnswer = PairAnswer.Unreachable
+            try {
+                while (pending.isNotEmpty()) {
+                    val answer = select<PairAnswer> { pending.forEach { it.onAwait { a -> a } } }
+                    if (answer is PairAnswer.Paired) {
+                        pending.forEach { it.cancel() }
+                        return@coroutineScope answer
+                    }
+                    if (answer !is PairAnswer.Unreachable) failure = answer
+                    // A settled address must not be selected a second time.
+                    pending.removeAll { it.isCompleted }
+                }
+                failure
+            } finally {
+                pending.forEach { it.cancel() }
+            }
         }
     }
 
-    private suspend fun post(ip: String, payload: BlendCodePayload): BlendProfile? =
+    /**
+     * The pair request, over a bare socket.
+     *
+     * Deliberately not `HttpURLConnection`. The manifest sets
+     * `usesCleartextTraffic="false"` and declares no network security config,
+     * so Android's HTTP stacks refuse plain HTTP to a LAN address outright:
+     * that throw is a policy decision, not a network failure, and it was being
+     * swallowed, which is why a phone on the right Wi-Fi was told it could not
+     * reach the other device. The policy lives in the HTTP stacks, not in TCP,
+     * so the one thing this needs — a few hundred bytes of JSON posted to a
+     * local address — is written directly. Same route, same body, same reply.
+     */
+    private suspend fun post(ip: String, payload: BlendCodePayload): PairAnswer =
         withContext(Dispatchers.IO) {
-            runCatching {
-                val connection = URL("http://$ip:${payload.port}/bitchord/blend/pair")
-                    .openConnection() as HttpURLConnection
-                try {
-                    connection.requestMethod = "POST"
-                    connection.connectTimeout = PROBE_TIMEOUT_MS
-                    connection.readTimeout = PROBE_TIMEOUT_MS
-                    connection.doOutput = true
-                    connection.setRequestProperty("Content-Type", "application/json")
-                    val request = json.encodeToString(
-                        BlendPairRequest.serializer(),
-                        BlendPairRequest(payload.token, localProfile),
-                    )
-                    connection.outputStream.use { it.write(request.encodeToByteArray()) }
-                    if (connection.responseCode != HttpURLConnection.HTTP_OK) return@runCatching null
-                    val text = connection.inputStream.bufferedReader().use { it.readText() }
-                    json.decodeFromString(BlendProfile.serializer(), text)
-                } finally {
-                    connection.disconnect()
+            try {
+                val body = json.encodeToString(
+                    BlendPairRequest.serializer(),
+                    BlendPairRequest(payload.token, localProfile),
+                ).encodeToByteArray()
+                val head = buildString {
+                    append("POST $PAIR_PATH HTTP/1.1\r\n")
+                    append("Host: $ip:${payload.port}\r\n")
+                    append("Content-Type: application/json\r\n")
+                    append("Content-Length: ${body.size}\r\n")
+                    append("Connection: close\r\n")
+                    append("\r\n")
                 }
-            }.getOrNull()
+                Socket().use { socket ->
+                    socket.connect(InetSocketAddress(ip, payload.port), PROBE_TIMEOUT_MS)
+                    socket.soTimeout = PROBE_TIMEOUT_MS
+                    socket.getOutputStream().apply {
+                        write(head.encodeToByteArray())
+                        write(body)
+                        flush()
+                    }
+                    val raw = socket.getInputStream().readBytes().toString(Charsets.ISO_8859_1)
+                    val status = raw.substringBefore("\r\n")
+                        .split(' ')
+                        .getOrNull(1)
+                        ?.toIntOrNull()
+                        ?: 0
+                    when {
+                        status == 403 -> {
+                            Log.d(TAG, "pair $ip:${payload.port} refused the code (403)")
+                            PairAnswer.WrongCode
+                        }
+                        status != 200 -> {
+                            Log.d(TAG, "pair $ip:${payload.port} answered HTTP $status")
+                            PairAnswer.Failed("HTTP $status")
+                        }
+                        else -> {
+                            val text = raw.substringAfter("\r\n\r\n", "").trim()
+                            val profile = runCatching {
+                                json.decodeFromString(BlendProfile.serializer(), text)
+                            }.onFailure {
+                                Log.d(TAG, "pair $ip: unreadable reply: ${it::class.simpleName}: ${it.message}")
+                            }.getOrNull()
+                            if (profile != null) PairAnswer.Paired(profile) else PairAnswer.Failed("unreadable reply")
+                        }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (timeout: SocketTimeoutException) {
+                Log.d(TAG, "pair $ip:${payload.port} timed out after $PROBE_TIMEOUT_MS ms")
+                PairAnswer.Unreachable
+            } catch (failure: IOException) {
+                // The class and message are logged on purpose: an HTTP stack
+                // still in this path would show up here as "CLEARTEXT … not
+                // permitted", and this is the line that proves which it was.
+                Log.d(TAG, "pair $ip:${payload.port} failed: ${failure::class.simpleName}: ${failure.message}")
+                PairAnswer.Failed(failure::class.simpleName ?: "IO error")
+            } catch (failure: Exception) {
+                Log.d(TAG, "pair $ip:${payload.port} failed: ${failure::class.simpleName}: ${failure.message}")
+                PairAnswer.Failed(failure::class.simpleName ?: "error")
+            }
         }
 
     private companion object {
@@ -322,6 +428,9 @@ class BlendNetworkPairer(
         const val PORT_START = 47831
         const val PORT_TRIES = 8
         const val PROBE_TIMEOUT_MS = 1_500
+
+        /** Served by the host and posted to by the joiner: one path, one name. */
+        const val PAIR_PATH = "/bitchord/blend/pair"
     }
 }
 

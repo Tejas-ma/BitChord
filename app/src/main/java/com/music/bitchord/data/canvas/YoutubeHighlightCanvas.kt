@@ -17,7 +17,18 @@ import com.music.bitchord.data.canvas.store.ClipRepository
 import com.music.bitchord.data.innertube.InnerTubeXResolver
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.ui.replay.year.BestPart
+import com.music.bitchord.ui.replay.year.BestPartStart
+import com.music.bitchord.ui.replay.year.BestParts
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The last animated-cover provider: a ~15s highlight cut from the track's
@@ -38,6 +49,11 @@ object YoutubeHighlightCanvas {
     private var repository: ClipRepository? = null
     private var loop: com.music.bitchord.data.canvas.HighlightLoop? = null
     private var appContext: Context? = null
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private var idFile: File? = null
+    private val mvIds = ConcurrentHashMap<String, IdEntry>()
+    private val idsLoaded = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private val decoder = object : StoryboardDecoder {
         override fun decode(bytes: ByteArray): DecodedImage? = runCatching {
@@ -67,17 +83,152 @@ object YoutubeHighlightCanvas {
         val dir = File(context.cacheDir, "canvas-highlight")
         val clips = ClipRepository(dir)
         repository = clips
+        idFile = File(dir, "video-ids.json")
+        runCatching { dir.mkdirs() }
         loop = com.music.bitchord.data.canvas.HighlightLoop(
             repository = clips,
             decoder = decoder,
-            streamFor = { videoId ->
-                runCatching { InnerTubeXResolver.extractVideo(videoId, maxHeight = 480) }
-                    .getOrNull()
-                    ?.let { stream -> ClipFetcher.VideoSource(stream.url, stream.headers) }
-            },
+            streamFor = { videoId -> streamFor(videoId) },
+            hintStartMs = { videoId -> heatmapStart(videoId) },
             log = { message -> Log.d(TAG, message) },
         )
     }
+
+    /**
+     * A video-only stream for [videoId].
+     *
+     * Only a fragmented MP4 is offered: [ClipFetcher] cuts by the `sidx` index
+     * such a stream carries, and a WebM has no box to read, so passing one on
+     * would only fail later with nothing said about why. Logged rather than
+     * silent, since a track that keeps missing for this reason is otherwise
+     * indistinguishable from one with no highlight.
+     */
+    private suspend fun streamFor(videoId: String): ClipFetcher.VideoSource? {
+        val stream = try {
+            InnerTubeXResolver.extractVideo(videoId, maxHeight = 480)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Log.d(TAG, "highlight: no stream for $videoId — ${failure.message}")
+            return null
+        } ?: return null
+        if (!MP4_MIME.any { stream.mimeType.contains(it, ignoreCase = true) }) {
+            Log.d(TAG, "highlight: refusing ${stream.mimeType} stream for $videoId")
+            return null
+        }
+        return ClipFetcher.VideoSource(stream.url, stream.headers)
+    }
+
+    /**
+     * Where the music video's most-replayed section begins, or null.
+     *
+     * Only a curve may answer: a start worked out from lyrics, or the fallback
+     * guess, is no better than what the scored pipeline finds, and the point of
+     * asking here is to skip that pipeline altogether. The window is pulled
+     * inside the song's own bounds here because this is the one place that
+     * knows its length without fetching the watch page.
+     */
+    private suspend fun heatmapStart(videoId: String): Long? {
+        val context = appContext ?: return null
+        try {
+            BestParts.ensureLoaded(context)
+            val heat = BestParts.heatmapForId(videoId) ?: return null
+            val picked = BestPart.pick(heat, emptyList(), heat.durationMs)
+            if (picked.source != BestPartStart.Source.HEATMAP) return null
+            return picked.startMs
+                .coerceAtMost(heat.durationMs - BestPart.SKIP_TAIL_MS - CURVE_WINDOW_MS)
+                .coerceAtLeast(BestPart.SKIP_HEAD_MS)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Log.d(TAG, "highlight: no curve for $videoId — ${failure.message}")
+            return null
+        }
+    }
+
+    /**
+     * The music video to cut the highlight from.
+     *
+     * A catalogue id is usually an art track or the audio upload: its
+     * storyboard is a still, which is what the pipeline would otherwise reject
+     * and remember as a miss for a day. The music video is a different upload
+     * with a different id, and pairing the two costs a catalogue search, so the
+     * answer is kept on disk — it does not change, and neither does "this track
+     * has no video", which is kept for a week since a new upload may appear.
+     */
+    private suspend fun mvIdFor(song: Song): String? {
+        if (song.isVideo) return song.videoId
+        val audioId = song.videoId
+        return withContext(Dispatchers.IO) {
+            loadIdsOnce()
+            val kept = mvIds[audioId]
+            if (kept?.videoId != null) {
+                Log.d(TAG, "mv: reused $audioId -> ${kept.videoId}")
+                return@withContext kept.videoId
+            }
+            if (kept != null && System.currentTimeMillis() - kept.atMs < NO_VIDEO_TTL_MS) {
+                Log.d(TAG, "mv: none (remembered) $audioId")
+                return@withContext null
+            }
+            // The player may already have resolved this track's video.
+            val known = YtMusicRepository.cachedVideoVersion(audioId)?.videoId
+            if (known != null) {
+                Log.d(TAG, "mv: reused $audioId -> $known")
+                remember(audioId, known)
+                return@withContext known
+            }
+            var answered = false
+            val matched = withTimeoutOrNull(MV_RESOLVE_TIMEOUT_MS) {
+                val video = runCatching { YtMusicRepository.resolveVideo(song) }
+                    .getOrNull()
+                    ?.videoId
+                answered = true
+                video
+            }
+            // A timeout says nothing about the track, so it is not remembered.
+            if (!answered) {
+                Log.d(TAG, "mv: timeout $audioId")
+                return@withContext null
+            }
+            if (matched == null) Log.d(TAG, "mv: none $audioId")
+            else Log.d(TAG, "mv: resolved $audioId -> $matched")
+            remember(audioId, matched)
+            matched
+        }
+    }
+
+    /** Reads the remembered pairings once, off the main thread, on first use. */
+    private fun loadIdsOnce() {
+        if (!idsLoaded.compareAndSet(false, true)) return
+        val file = idFile ?: return
+        val kept = runCatching { json.decodeFromString(IdBook.serializer(), file.readText()) }
+            .onFailure { Log.d(TAG, "no music video ids to reuse: ${it.message}") }
+            .getOrNull() ?: return
+        mvIds.putAll(kept.ids)
+    }
+
+    /** Files an audio id -> music video id answer (null for none) and persists it. */
+    private suspend fun remember(audioId: String, videoId: String?) {
+        mvIds[audioId] = IdEntry(videoId = videoId, atMs = System.currentTimeMillis())
+        withContext(Dispatchers.IO) { writeIds() }
+    }
+
+    private fun writeIds() {
+        val file = idFile ?: return
+        runCatching {
+            val kept = mvIds.entries
+                .sortedByDescending { it.value.atMs }
+                .take(MAX_REMEMBERED)
+                .associate { it.key to it.value }
+            file.writeText(json.encodeToString(IdBook.serializer(), IdBook(ids = kept)))
+        }.onFailure { Log.w(TAG, "Could not write the music video ids", it) }
+    }
+
+    @Serializable
+    private data class IdEntry(val videoId: String? = null, val atMs: Long = 0L)
+
+    @Serializable
+    private data class IdBook(val version: Int = 1, val ids: Map<String, IdEntry> = emptyMap())
 
     /** True when this provider may spend the network on the track right now. */
     suspend fun allowed(song: Song): Boolean {
@@ -118,7 +269,8 @@ object YoutubeHighlightCanvas {
     suspend fun prefetch(song: Song) {
         if (!YT_VIDEO_ID.matches(song.videoId)) return
         if (!allowed(song)) return
-        loop?.prefetch(song.videoId)
+        val musicVideo = mvIdFor(song) ?: return
+        loop?.prefetch(musicVideo)
     }
 
     /** The highlight loop for [song], or null. Never throws. */
@@ -126,7 +278,8 @@ object YoutubeHighlightCanvas {
         val pipeline = loop ?: return null
         if (!YT_VIDEO_ID.matches(song.videoId)) return null
         if (!allowed(song)) return null
-        val clip = pipeline.find(song.videoId) ?: return null
+        val musicVideo = mvIdFor(song) ?: return null
+        val clip = pipeline.find(musicVideo) ?: return null
         val file = clip.file ?: return null
         return CanvasArtwork(
             url = Uri.fromFile(file).toString(),
@@ -138,4 +291,18 @@ object YoutubeHighlightCanvas {
     }
 
     private val YT_VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
+
+    /** Container types [ClipFetcher] can cut: it reads a fragmented MP4's `sidx`. */
+    private val MP4_MIME = listOf("mp4", "avc1", "av01")
+
+    /** A highlight window, the same length the scored pipeline produces. */
+    private const val CURVE_WINDOW_MS = 15_000L
+
+    /** How long a track's "no music video found" answer stands. */
+    private const val NO_VIDEO_TTL_MS = 7L * 24 * 3600 * 1000
+
+    /** A catalogue pairing is a search; long enough for that, short enough to give up on. */
+    private const val MV_RESOLVE_TIMEOUT_MS = 8_000L
+
+    private const val MAX_REMEMBERED = 300
 }
