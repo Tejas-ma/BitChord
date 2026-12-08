@@ -65,6 +65,12 @@ actual class PcmRecorder actual constructor() {
     ): PcmRecording? =
         withContext(Dispatchers.IO) {
             if (durationMs <= 0) return@withContext null
+            // A cancelled attempt leaves its blocking `read` running on another
+            // IO thread — a coroutine cancellation cannot interrupt it — so its
+            // line is still open when the listener presses Retry. Closing it
+            // first both frees the device for the new line and makes that read
+            // return an error, which is what finally releases it.
+            stop()
             // Every capture-capable mixer, in platform priority order, then every
             // supported PCM format on it. A raw ALSA node that is busy simply
             // falls through to PulseAudio/PipeWire on the next turn of the loop.
@@ -161,7 +167,10 @@ actual class PcmRecorder actual constructor() {
         } catch (unavailable: Exception) {
             return null
         } finally {
-            active = null
+            // Only clear the field if it is still this line: a retry that opened
+            // its own line in the meantime must keep it, or [stop] would go on
+            // looking at a line that has already been closed.
+            if (active === line) active = null
             release(line)
         }
         return if (written <= 0) null else PcmRecording(samples.copyOf(written), rate)
