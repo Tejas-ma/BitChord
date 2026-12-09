@@ -1,5 +1,6 @@
 package com.music.bitchord.data.canvas
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.async
 import com.music.bitchord.data.DebugLog as Log
@@ -44,6 +45,9 @@ object CanvasRepository {
     private const val TAG = "CanvasRepository"
     private const val CACHE_SIZE = 64
 
+    /** How long a "no canvas" answer stands before it is looked up again. */
+    private const val MISS_TTL_MS = 5L * 60 * 1000
+
     /**
      * A settled answer for one track or release.
      *
@@ -52,8 +56,17 @@ object CanvasRepository {
      * the album is what makes the catalogue searches land, and on the player
      * it resolves a beat after the track starts. A miss reached without it is
      * therefore provisional; everything else is final.
+     *
+     * [atMs] is when the answer was reached. A miss is only trusted for
+     * [MISS_TTL_MS]: a failed request is indistinguishable from "this track
+     * has no canvas", and standing on that for the session left tracks with
+     * no canvas that a later attempt would have found. A hit never expires.
      */
-    private class Entry(val artwork: CanvasArtwork?, val withAlbum: Boolean)
+    private class Entry(
+        val artwork: CanvasArtwork?,
+        val withAlbum: Boolean,
+        val atMs: Long = System.currentTimeMillis(),
+    )
 
     private val cache = object : LinkedHashMap<String, Entry>(CACHE_SIZE, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>) =
@@ -273,7 +286,7 @@ object CanvasRepository {
     ): CanvasArtwork? = lock.withLock {
         synchronized(cache) {
             cache[key]?.let {
-                if (it.reusable(withAlbum) &&
+                if (it.reusable() &&
                     !(AppSettings.disableSpotifyCanvas.value && it.artwork?.source == CanvasSource.SPOTIFY)
                 ) return@withLock it.artwork
             }
@@ -295,14 +308,16 @@ object CanvasRepository {
     }
 
     /**
-     * Whether this answer can stand in for a lookup that now knows [withAlbum].
+     * Whether this answer can stand in for a lookup made now.
      *
-     * A hit is a hit — the album could only have confirmed it. A miss stands
-     * too, unless it was reached blind and there is now an album name to try,
-     * which is the one case worth spending a second round of requests on.
+     * A hit is a hit — the album could only have confirmed it. A miss is only
+     * good while it is recent: the lookup may have failed rather than found
+     * nothing, and a track's canvas can appear later.
      */
-    private fun Entry.reusable(withAlbum: Boolean): Boolean =
-        artwork != null || this.withAlbum || !withAlbum
+    private fun Entry.reusable(): Boolean {
+        if (artwork != null) return true
+        return System.currentTimeMillis() - atMs < MISS_TTL_MS
+    }
 
     /**
      * The first source that answers with something that survives [accept].
@@ -317,10 +332,17 @@ object CanvasRepository {
         accept: (CanvasArtwork) -> Boolean,
     ): CanvasArtwork? {
         for (source in sources) {
-            val found = runCatching { source() }
-                .onFailure { Log.d(TAG, "source failed: ${it.message}") }
-                .getOrNull()
-                ?: continue
+            // A failure is treated as an empty answer, but the cancellation of
+            // the lookup is not: a source asked for a track that has been
+            // skipped past must abandon its request, not report one.
+            val found = try {
+                source()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Log.d(TAG, "source failed: ${failure.message}")
+                null
+            } ?: continue
             // BitChord's own highlight is already the track that is playing: the
             // loop was found by video id, and its metadata is the raw YouTube
             // Music title that [String.cleaned] strips tags from before the

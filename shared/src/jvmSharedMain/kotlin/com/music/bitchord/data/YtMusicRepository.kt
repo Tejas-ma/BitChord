@@ -481,6 +481,10 @@ object YtMusicRepository {
      *
      * This is the inverse of [resolveAudio] - it finds the music video
      * for a catalogue track. Returns null when no video version is found.
+     *
+     * As with [resolveAudio], "no video" is only remembered when the searches
+     * actually answered. A failed search says nothing about the track, and
+     * caching that silence left the track without a video for the session.
      */
     suspend fun resolveVideo(song: Song): Song? {
         if (song.isVideo) return null
@@ -490,9 +494,17 @@ object YtMusicRepository {
             return video
         }
         val target = TrackMatcher.targetOf(song)
+        var searchFailed = false
         for (query in TrackMatcher.queries(target)) {
-            val candidates = search(query, SearchFilter.VIDEOS)
-                .getOrNull()
+            val page = try {
+                search(query, SearchFilter.VIDEOS).getOrNull()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                searchFailed = true
+                null
+            }
+            val candidates = page
                 ?.filterIsInstance<SearchResult.Track>()
                 ?.map { it.song }
                 .orEmpty()
@@ -503,7 +515,7 @@ object YtMusicRepository {
             }
         }
         Log.w(TAG, "video switch: no video match for '${song.title}' by '${song.artist}'")
-        videoVersionCache[song.videoId] = null
+        if (!searchFailed) videoVersionCache[song.videoId] = null
         return null
     }
 

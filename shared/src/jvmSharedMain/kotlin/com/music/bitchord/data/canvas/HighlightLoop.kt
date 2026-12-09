@@ -53,10 +53,14 @@ class HighlightLoop(
     /** The clip for [videoId], or null when it has none. Never throws. */
     suspend fun find(videoId: String): StoredClip? {
         if (videoId.isBlank()) return null
-        repository.get(videoId)?.let { cached ->
-            return if (cached.found) cached else null
-        }
+        val stored = repository.get(videoId)
+        if (stored != null && stored.found) return stored
         return try {
+            // A remembered miss is only about the scored pipeline — the curve
+            // path writes no negative answer, and its curve is disk-cached —
+            // so the window it names is still worth one cheap attempt before
+            // standing on the "no".
+            if (stored != null) return findFromCurve(videoId)
             // YouTube already knows which part of a music video people listen
             // to: its "Most replayed" curve marks the chorus, so a window cut
             // there needs no storyboard, no flash scoring and no refinement —

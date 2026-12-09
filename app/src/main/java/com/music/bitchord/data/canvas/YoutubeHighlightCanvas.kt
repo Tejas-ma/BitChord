@@ -85,6 +85,7 @@ object YoutubeHighlightCanvas {
         repository = clips
         idFile = File(dir, "video-ids.json")
         runCatching { dir.mkdirs() }
+        idFile?.let { prunePoisonedIds(it) }
         loop = com.music.bitchord.data.canvas.HighlightLoop(
             repository = clips,
             decoder = decoder,
@@ -156,7 +157,7 @@ object YoutubeHighlightCanvas {
      * answer is kept on disk — it does not change, and neither does "this track
      * has no video", which is kept for a week since a new upload may appear.
      */
-    private suspend fun mvIdFor(song: Song): String? {
+    private suspend fun mvIdFor(song: Song, timeoutMs: Long = MV_RESOLVE_TIMEOUT_MS): String? {
         if (song.isVideo) return song.videoId
         val audioId = song.videoId
         return withContext(Dispatchers.IO) {
@@ -178,16 +179,23 @@ object YoutubeHighlightCanvas {
                 return@withContext known
             }
             var answered = false
-            val matched = withTimeoutOrNull(MV_RESOLVE_TIMEOUT_MS) {
-                val video = runCatching { YtMusicRepository.resolveVideo(song) }
-                    .getOrNull()
-                    ?.videoId
-                answered = true
-                video
+            val matched = withTimeoutOrNull(timeoutMs) {
+                try {
+                    val video = YtMusicRepository.resolveVideo(song)?.videoId
+                    answered = true
+                    video
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    null
+                }
             }
-            // A timeout says nothing about the track, so it is not remembered.
+            // A timeout or a failed lookup says nothing about the track, so
+            // only a real answer — a video id, or a search that came back
+            // empty — is remembered. Caching the silence was leaving every
+            // timed-out track without its highlight for a week.
             if (!answered) {
-                Log.d(TAG, "mv: timeout $audioId")
+                Log.d(TAG, "mv: no answer (timeout or failure) $audioId")
                 return@withContext null
             }
             if (matched == null) Log.d(TAG, "mv: none $audioId")
@@ -195,6 +203,32 @@ object YoutubeHighlightCanvas {
             remember(audioId, matched)
             matched
         }
+    }
+
+    /**
+     * Deletes the remembered "no video" answers in [file], once.
+     *
+     * A resolve that timed out or failed used to be written here as a null,
+     * so it says nothing about the track and only stands in the way of finding
+     * its video for a week. Nothing writes one any more; the marker means a
+     * genuine miss recorded later is not thrown away on every launch.
+     */
+    private fun prunePoisonedIds(file: File) {
+        val marker = File(file.parentFile, "${file.name}.pruned")
+        if (marker.exists()) return
+        runCatching {
+            val book = file.takeIf { it.isFile }
+                ?.readText()
+                ?.let { json.decodeFromString(IdBook.serializer(), it) }
+            if (book != null) {
+                val kept = book.ids.filterValues { it.videoId != null }
+                if (kept.size != book.ids.size) {
+                    file.writeText(json.encodeToString(IdBook.serializer(), book.copy(ids = kept)))
+                    Log.d(TAG, "mv: dropped ${book.ids.size - kept.size} empty ids")
+                }
+            }
+            marker.createNewFile()
+        }.onFailure { Log.w(TAG, "Could not prune the music video ids", it) }
     }
 
     /** Reads the remembered pairings once, off the main thread, on first use. */
@@ -269,7 +303,9 @@ object YoutubeHighlightCanvas {
     suspend fun prefetch(song: Song) {
         if (!YT_VIDEO_ID.matches(song.videoId)) return
         if (!allowed(song)) return
-        val musicVideo = mvIdFor(song) ?: return
+        // A prefetch is out of the listener's way, so it may wait longer for
+        // the catalogue search than the player's own lookup does.
+        val musicVideo = mvIdFor(song, PREFETCH_MV_RESOLVE_TIMEOUT_MS) ?: return
         loop?.prefetch(musicVideo)
     }
 
@@ -303,6 +339,9 @@ object YoutubeHighlightCanvas {
 
     /** A catalogue pairing is a search; long enough for that, short enough to give up on. */
     private const val MV_RESOLVE_TIMEOUT_MS = 8_000L
+
+    /** The same lookup when nothing is waiting on it. */
+    private const val PREFETCH_MV_RESOLVE_TIMEOUT_MS = 20_000L
 
     private const val MAX_REMEMBERED = 300
 }
