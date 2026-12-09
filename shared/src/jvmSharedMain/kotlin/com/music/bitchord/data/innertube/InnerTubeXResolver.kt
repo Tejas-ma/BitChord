@@ -17,6 +17,7 @@ import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
+import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.innertubex.models.YouTubeLocale
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.TrackLog
@@ -24,6 +25,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.statement.bodyAsText
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +39,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -191,6 +199,8 @@ object InnerTubeXResolver {
     }
 
     private val innerTube = InnerTube(http, logger = logger)
+    /** Reads the raw player body for [extractVideoMp4]; that response's shape is not our model. */
+    private val formatJson = Json { ignoreUnknownKeys = true; isLenient = true }
     private val remoteStore = RemotePlayerConfigStore(http, repository, logger)
     private val cipherService = YouTubeCipherService(http, remoteStore, logger)
     private val extractor = InnerTubeExtractor(
@@ -357,6 +367,111 @@ object InnerTubeXResolver {
     }
 
     /**
+     * A direct MP4/avc1 picture for [videoId], chosen from the formats the
+     * VISIONOS player response lists.
+     *
+     * The extractor hands back one already-chosen stream, and its own ranking
+     * treats MP4 and WebM alike, so a track can come back as `video/webm` with
+     * nothing to cut by `sidx`. The player response itself lists every
+     * adaptive format with its codec and frame rate, so asking for the MP4
+     * picture directly is one request instead of a client lottery.
+     *
+     * Any failure — no response, no such format, an unparseable body — is null,
+     * and the caller falls back to [extractVideo].
+     */
+    suspend fun extractVideoMp4(videoId: String, maxHeight: Int): VideoStream? {
+        val client = YouTubeClient.VISIONOS
+        val body = try {
+            innerTube.player(client = client, videoId = videoId).bodyAsText()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            TrackLog.d(TAG, "video: visionos player failed for $videoId — ${failure.message}", about = videoId)
+            return null
+        }
+        val best = selectMp4Format(body, maxHeight) ?: return null
+        TrackLog.d(
+            TAG,
+            "video: itag ${best.itag} ${best.width}x${best.height} avc1 via ${client.clientName}",
+            about = videoId,
+        )
+        return VideoStream(
+            videoId = videoId,
+            url = best.url,
+            width = best.width,
+            height = best.height,
+            mimeType = best.mimeType,
+            headers = mapOf("User-Agent" to client.userAgent),
+            heights = listOf(best.height),
+            profileId = client.clientName,
+        )
+    }
+
+    /** One adaptive format worth cutting: an MP4/avc1 entry with a direct URL. */
+    internal data class Mp4Format(
+        val url: String,
+        val width: Int,
+        val height: Int,
+        val fps: Int,
+        val itag: Int,
+        val mimeType: String,
+    )
+
+    /**
+     * The best MP4/avc1 format in [body], a raw player response, or null.
+     *
+     * MP4 only, because [com.music.bitchord.data.canvas.fetch.ClipFetcher]
+     * cuts by the `sidx` such a stream carries; `avc1` only, because that is
+     * the codec every Android decoder has; at most [maxHeight] tall and no
+     * faster than [MAX_VIDEO_FPS], because the picture is scored for a steady,
+     * loopable window. Of what is left the tallest wins, then the slowest, then
+     * the oldest `itag`, so the same video always resolves to the same format.
+     */
+    internal fun selectMp4Format(body: String, maxHeight: Int): Mp4Format? {
+        val formats = runCatching {
+            formatJson.parseToJsonElement(body)
+                .jsonObject["streamingData"]
+                ?.jsonObject
+                ?.get("adaptiveFormats")
+                ?.jsonArray
+        }.getOrNull() ?: return null
+        return formats.mapNotNull { element ->
+            val item = element as? JsonObject ?: return@mapNotNull null
+            val mime = item.text("mimeType") ?: return@mapNotNull null
+            if (!mime.startsWith("video/mp4", ignoreCase = true)) return@mapNotNull null
+            if (!item.text("codecs").orEmpty().contains("avc1", ignoreCase = true)) {
+                return@mapNotNull null
+            }
+            // Only a direct URL: a ciphered one belongs to the player, and the
+            // extractor can still serve the picture.
+            val url = item.text("url") ?: return@mapNotNull null
+            val height = item.number("height") ?: return@mapNotNull null
+            if (height <= 0 || height > maxHeight) return@mapNotNull null
+            val fps = item.number("fps") ?: MAX_VIDEO_FPS
+            if (fps > MAX_VIDEO_FPS) return@mapNotNull null
+            Mp4Format(
+                url = url,
+                width = item.number("width") ?: 0,
+                height = height,
+                fps = fps,
+                itag = item.number("itag") ?: 0,
+                mimeType = mime,
+            )
+        }.maxWithOrNull(
+            compareBy<Mp4Format> { it.height }
+                .thenByDescending { it.fps }
+                .thenByDescending { it.itag },
+        )
+    }
+
+    private fun JsonObject.text(key: String): String? =
+        runCatching { (get(key) as? JsonPrimitive)?.jsonPrimitive?.contentOrNull }.getOrNull()
+
+    private fun JsonObject.number(key: String): Int? =
+        runCatching { (get(key) as? JsonPrimitive)?.jsonPrimitive?.contentOrNull?.toIntOrNull() }
+            .getOrNull()
+
+    /**
      * A picture's URL was refused mid-playback: the same signal [onRefused]
      * acts on for audio, minus the exclusion — the picture keeps its own, so a
      * video-only refusal doesn't bench a client the audio is fine on.
@@ -417,6 +532,9 @@ object InnerTubeXResolver {
     private const val PREMIUM_OPUS_KBPS = 256
     private const val EXCLUDE_MS = 10 * 60 * 1000L
     private const val MAX_REMEMBERED = 64
+
+    /** Frame rate a direct picture is allowed to have: anything faster is a montage. */
+    private const val MAX_VIDEO_FPS = 30
     /** Off the cold-start path; the first tap on a track is rarely sooner. */
     private const val WARM_DELAY_MS = 2_000L
     private const val KEPT_PLAYERS = 3

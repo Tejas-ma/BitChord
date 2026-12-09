@@ -125,6 +125,20 @@ object YoutubeHighlightCanvas {
      * and the way past it is to ask another one.
      */
     private suspend fun streamFor(videoId: String): ClipFetcher.VideoSource? {
+        // Ask for the picture directly first: the VISIONOS player response
+        // lists every adaptive format, so the MP4/avc1 one can be picked by
+        // codec and frame rate instead of asking clients until one happens to
+        // answer MP4. Anything it cannot answer falls through to the loop below.
+        try {
+            InnerTubeXResolver.extractVideoMp4(videoId, maxHeight = STREAM_MAX_HEIGHT)?.let { stream ->
+                Log.d(TAG, "video: direct mp4 ${stream.width}x${stream.height} for $videoId")
+                return ClipFetcher.VideoSource(stream.url, stream.headers)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Log.d(TAG, "video: direct pick failed for $videoId — ${failure.message}")
+        }
         // What a client answered with is a property of the client, not the
         // track: one that served WebM once will do it again, so later tracks
         // start by excluding every such client rather than rediscovering them.
@@ -133,7 +147,11 @@ object YoutubeHighlightCanvas {
         while (attempt < MAX_STREAM_TRIES) {
             attempt++
             val stream = try {
-                InnerTubeXResolver.extractVideo(videoId, maxHeight = 480, skipClients = skipped)
+                InnerTubeXResolver.extractVideo(
+                    videoId,
+                    maxHeight = STREAM_MAX_HEIGHT,
+                    skipClients = skipped,
+                )
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -519,6 +537,9 @@ object YoutubeHighlightCanvas {
 
     /** Container types [ClipFetcher] can cut: it reads a fragmented MP4's `sidx`. */
     private val MP4_MIME = listOf("mp4", "avc1", "av01")
+
+    /** The tallest picture worth cutting: a highlight is shown small. */
+    private const val STREAM_MAX_HEIGHT = 480
 
     /** Clients to ask for a stream before giving up on an MP4 for this track. */
     private const val MAX_STREAM_TRIES = 4
