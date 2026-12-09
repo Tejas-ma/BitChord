@@ -5,10 +5,18 @@ import com.music.bitchord.data.canvas.discover.FrameScorer
 import com.music.bitchord.data.canvas.discover.StoryboardDecoder
 import com.music.bitchord.data.canvas.discover.StoryboardLevel
 import com.music.bitchord.data.canvas.fetch.ClipFetcher
+import com.music.bitchord.data.canvas.refine.LoopBoundary
 import com.music.bitchord.data.canvas.refine.LoopRefiner
 import com.music.bitchord.data.canvas.store.ClipRepository
 import com.music.bitchord.data.canvas.store.StoredClip
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The last animated-cover source before the still sleeve: a ~15s highlight cut
@@ -53,9 +61,27 @@ class HighlightLoop(
     private val finder = ClipFinder(http)
     private val fetcher = ClipFetcher(http)
 
+    /**
+     * Runs in flight, one per video.
+     *
+     * A prefetch and the foreground search for the same track would otherwise
+     * fetch the watch page, the storyboard and the stream twice. The scope is
+     * the loop's own, so a caller that goes away — the listener skipping past
+     * the track — does not cancel the run another caller is waiting on.
+     */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val inFlight = ConcurrentHashMap<String, Deferred<StoredClip?>>()
+
     private companion object {
         /** A highlight is about a chorus long; the same length the scored path targets. */
         const val CURVE_WINDOW_MS = 15_000L
+
+        /** Mirrors the app's `BestPart` bounds; shared code cannot import it. */
+        const val FALLBACK_SKIP_HEAD_MS = 5_000L
+        const val FALLBACK_SKIP_TAIL_MS = 30_000L
+
+        /** The reasons [FrameScorer] can give, in the order the diagnostic prints them. */
+        val REASONS = listOf("still", "flashing", "letterboxed", "dark", "short", "motion", "bright")
     }
 
     /**
@@ -67,9 +93,31 @@ class HighlightLoop(
      */
     private class UnplayableCut : Exception()
 
-    /** The clip for [videoId], or null when it has none. Never throws. */
+    /**
+     * The clip for [videoId], or null when it has none. Never throws.
+     *
+     * Concurrent callers share one run per video id: whoever arrives second
+     * awaits the first caller's [Deferred] rather than repeating the work.
+     */
     suspend fun find(videoId: String): StoredClip? {
         if (videoId.isBlank()) return null
+        repository.get(videoId)?.takeIf { it.found }?.let { return it }
+        val job = inFlight[videoId] ?: run {
+            val fresh = scope.async(start = CoroutineStart.LAZY) { runFind(videoId) }
+            val raced = inFlight.putIfAbsent(videoId, fresh)
+            if (raced != null) {
+                raced
+            } else {
+                fresh.invokeOnCompletion { inFlight.remove(videoId, fresh) }
+                fresh.start()
+                fresh
+            }
+        }
+        return job.await()
+    }
+
+    /** The work [find] shares; one run per video id at a time. */
+    private suspend fun runFind(videoId: String): StoredClip? {
         val stored = repository.get(videoId)
         if (stored != null && stored.found) return stored
         return try {
@@ -99,26 +147,35 @@ class HighlightLoop(
             }
             val frames = finder.frames(candidate, level, decoder)
             // Why the scoring came up empty is the only way to tell a track
-            // with nothing to show from a threshold that is too strict.
-            var rejected = ""
-            val window = FrameScorer.bestWindow(frames) { counts ->
-                rejected = counts.entries.joinToString(" ") { (reason, count) -> "$reason=$count" }
-            } ?: run {
+            // with nothing to show from a threshold that is too strict. The
+            // counts are printed even at zero: a missing reason would otherwise
+            // read as "not evaluated" rather than "did not fire".
+            var rejected: Map<String, Int> = emptyMap()
+            val window = FrameScorer.bestWindow(frames) { counts -> rejected = counts }
+            val refined = window?.let { LoopRefiner.refine(frames, it.startMs, it.endMs) }
+            if (window == null) {
                 log(
-                    "highlight: no scorable window for $videoId at ${level.width}px" +
-                        if (rejected.isEmpty()) "" else " ($rejected)",
+                    "highlight: no scorable window for $videoId at ${level.width}px (" +
+                        REASONS.joinToString(" ") { "$it=${rejected[it] ?: 0}" } + ")",
                 )
-                repository.saveMiss(videoId)
-                return null
-            }
-            val boundary = LoopRefiner.refine(frames, window.startMs, window.endMs) ?: run {
+            } else if (refined == null) {
                 log("highlight: window rejected while refining $videoId")
-                repository.saveMiss(videoId)
-                return null
             }
+            // Scoring is a filter, not a verdict: a video whose stills cannot
+            // be scored still has a chorus, and a window guessed from the
+            // song's shape beats no loop at all. A fallback that fails is not
+            // remembered either — it says nothing about the track.
+            val fallback = refined == null
+            val boundary = refined ?: fallbackBoundary(candidate.durationMs)
             val source = streamFor(videoId) ?: run {
                 log("highlight: no video-only stream for $videoId")
                 return null
+            }
+            if (fallback) {
+                log(
+                    "canvas: fallback window ${boundary.startMs / 1000}s-" +
+                        "${boundary.endMs / 1000}s (no scorable window)",
+                )
             }
             val clip = fetcher.fetch(source, boundary.startMs, boundary.endMs) ?: run {
                 log("highlight: could not cut ${boundary.startMs}..${boundary.endMs} for $videoId")
@@ -195,6 +252,22 @@ class HighlightLoop(
             endMs = clip.endMs,
             found = true,
         )
+    }
+
+    /**
+     * A window for a video whose stills gave no acceptable one.
+     *
+     * A music video's chorus lands somewhere past its intro, so a window
+     * thirty percent in is a better guess than none, and it is clamped the
+     * same way the heatmap start is: never into the intro, never off the end.
+     * This is a stopgap while the scoring is tuned, not a replacement for it.
+     */
+    private fun fallbackBoundary(durationMs: Long): LoopBoundary {
+        val wanted = maxOf(FALLBACK_SKIP_HEAD_MS, durationMs * 30 / 100)
+        val start = wanted
+            .coerceAtMost(durationMs - FALLBACK_SKIP_TAIL_MS - CURVE_WINDOW_MS)
+            .coerceAtLeast(FALLBACK_SKIP_HEAD_MS)
+        return LoopBoundary(start, start + CURVE_WINDOW_MS)
     }
 
     /**

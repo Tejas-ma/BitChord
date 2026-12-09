@@ -60,6 +60,15 @@ object YoutubeHighlightCanvas {
     private val mvIds = ConcurrentHashMap<String, IdEntry>()
     private val idsLoaded = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    /** Clients that answered with an MP4, and clients that answered with WebM, this session. */
+    private val mp4Profiles = ConcurrentHashMap.newKeySet<String>()
+    private val webmProfiles = ConcurrentHashMap.newKeySet<String>()
+
+    /** Consecutive unanswered resolves per audio id, and the quiet period that follows three. */
+    private val resolveTimeouts = ConcurrentHashMap<String, Int>()
+    private val resolvePausedUntil = ConcurrentHashMap<String, Long>()
+    private val resolveTimeoutLogged = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private val decoder = object : StoryboardDecoder {
         override fun decode(bytes: ByteArray): DecodedImage? = runCatching {
             val options = BitmapFactory.Options().apply {
@@ -116,24 +125,39 @@ object YoutubeHighlightCanvas {
      * and the way past it is to ask another one.
      */
     private suspend fun streamFor(videoId: String): ClipFetcher.VideoSource? {
-        val skipped = mutableSetOf<String>()
-        repeat(MAX_STREAM_TRIES) { attempt ->
+        // What a client answered with is a property of the client, not the
+        // track: one that served WebM once will do it again, so later tracks
+        // start by excluding every such client rather than rediscovering them.
+        val skipped = webmProfiles.toMutableSet()
+        var attempt = 0
+        while (attempt < MAX_STREAM_TRIES) {
+            attempt++
             val stream = try {
                 InnerTubeXResolver.extractVideo(videoId, maxHeight = 480, skipClients = skipped)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                Log.d(TAG, "highlight: no stream for $videoId — ${failure.message}")
-                return null
-            } ?: return null
-            if (MP4_MIME.any { stream.mimeType.contains(it, ignoreCase = true) }) {
-                Log.d(TAG, "video: got mp4 via ${stream.profileId} after ${attempt + 1} tries")
+                Log.d(TAG, "video: attempt $attempt failed for $videoId — ${failure.message}")
+                break
+            }
+            if (stream == null) break
+            val profile = stream.profileId
+            val mime = stream.mimeType
+            if (MP4_MIME.any { mime.contains(it, ignoreCase = true) }) {
+                mp4Profiles += profile
+                webmProfiles -= profile
+                Log.d(TAG, "video: attempt $attempt via $profile mime=$mime -> mp4")
                 return ClipFetcher.VideoSource(stream.url, stream.headers)
             }
-            Log.d(TAG, "highlight: refusing ${stream.mimeType} stream for $videoId")
-            skipped += stream.profileId
+            Log.d(TAG, "video: attempt $attempt via $profile mime=$mime -> skip")
+            mp4Profiles -= profile
+            webmProfiles += profile
+            // A blank id cannot be excluded, so asking again would just get
+            // the same answer.
+            if (profile.isBlank()) break
+            skipped += profile
         }
-        Log.d(TAG, "video: no mp4 after $MAX_STREAM_TRIES tries")
+        Log.d(TAG, "video: no more clients after $attempt tries (skipped=${skipped.joinToString(",")})")
         return null
     }
 
@@ -289,12 +313,21 @@ object YoutubeHighlightCanvas {
         val audioId = song.videoId
         return withContext(Dispatchers.IO) {
             loadIdsOnce()
+            val now = System.currentTimeMillis()
+            val paused = resolvePausedUntil[audioId]
+            if (paused != null && paused > now) {
+                Log.d(
+                    TAG,
+                    "mv: paused $audioId for ${(paused - now) / 1000}s after repeated timeouts",
+                )
+                return@withContext null
+            }
             val kept = mvIds[audioId]
             if (kept?.videoId != null) {
                 Log.d(TAG, "mv: reused $audioId -> ${kept.videoId}")
                 return@withContext kept.videoId
             }
-            if (kept != null && System.currentTimeMillis() - kept.atMs < NO_VIDEO_TTL_MS) {
+            if (kept != null && now - kept.atMs < NO_VIDEO_TTL_MS) {
                 Log.d(TAG, "mv: none (remembered) $audioId")
                 return@withContext null
             }
@@ -306,6 +339,7 @@ object YoutubeHighlightCanvas {
                 return@withContext known
             }
             var answered = false
+            var failed = false
             val matched = withTimeoutOrNull(timeoutMs) {
                 try {
                     val video = YtMusicRepository.resolveVideo(song)?.videoId
@@ -314,6 +348,7 @@ object YoutubeHighlightCanvas {
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
+                    failed = true
                     null
                 }
             }
@@ -322,9 +357,29 @@ object YoutubeHighlightCanvas {
             // empty — is remembered. Caching the silence was leaving every
             // timed-out track without its highlight for a week.
             if (!answered) {
-                Log.d(TAG, "mv: no answer (timeout or failure) $audioId")
+                if (failed) {
+                    Log.d(TAG, "mv: no answer (failure) $audioId")
+                    return@withContext null
+                }
+                // One slow search is the network. Three in a row for the same
+                // track mean the search is not going to answer, and retrying
+                // it every visit only burns the listener's data.
+                val streak = resolveTimeouts.merge(audioId, 1, Int::plus) ?: 1
+                if (streak >= TIMEOUT_STREAK_LIMIT) {
+                    resolveTimeouts.remove(audioId)
+                    resolvePausedUntil[audioId] = now + TIMEOUT_PAUSE_MS
+                    Log.d(
+                        TAG,
+                        "mv: $streak timeouts for $audioId — pausing resolves for " +
+                            "${TIMEOUT_PAUSE_MS / 60_000} min",
+                    )
+                } else {
+                    Log.d(TAG, "mv: timeout $streak/$TIMEOUT_STREAK_LIMIT for $audioId")
+                }
                 return@withContext null
             }
+            resolveTimeouts.remove(audioId)
+            resolvePausedUntil.remove(audioId)
             if (matched == null) Log.d(TAG, "mv: none $audioId")
             else Log.d(TAG, "mv: resolved $audioId -> $matched")
             remember(audioId, matched)
@@ -432,6 +487,13 @@ object YoutubeHighlightCanvas {
         if (!allowed(song)) return
         // A prefetch is out of the listener's way, so it may wait longer for
         // the catalogue search than the player's own lookup does.
+        if (resolveTimeoutLogged.compareAndSet(false, true)) {
+            Log.d(
+                TAG,
+                "mv: prefetch resolve timeout ${PREFETCH_MV_RESOLVE_TIMEOUT_MS}ms " +
+                    "(foreground ${MV_RESOLVE_TIMEOUT_MS}ms)",
+            )
+        }
         val musicVideo = mvIdFor(song, PREFETCH_MV_RESOLVE_TIMEOUT_MS) ?: return
         loop?.prefetch(musicVideo)
     }
@@ -459,7 +521,13 @@ object YoutubeHighlightCanvas {
     private val MP4_MIME = listOf("mp4", "avc1", "av01")
 
     /** Clients to ask for a stream before giving up on an MP4 for this track. */
-    private const val MAX_STREAM_TRIES = 3
+    private const val MAX_STREAM_TRIES = 4
+
+    /** Unanswered resolves in a row before a track is left alone for a while. */
+    private const val TIMEOUT_STREAK_LIMIT = 3
+
+    /** How long that quiet period lasts. */
+    private const val TIMEOUT_PAUSE_MS = 10L * 60 * 1000
 
     /** A highlight window, the same length the scored pipeline produces. */
     private const val CURVE_WINDOW_MS = 15_000L

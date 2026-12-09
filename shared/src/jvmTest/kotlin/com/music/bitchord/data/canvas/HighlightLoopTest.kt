@@ -3,6 +3,10 @@ package com.music.bitchord.data.canvas
 import com.music.bitchord.data.canvas.discover.StoryboardDecoder
 import com.music.bitchord.data.canvas.fetch.ClipFetcher
 import com.music.bitchord.data.canvas.store.ClipRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -98,6 +102,93 @@ class HighlightLoopTest {
         assertTrue(clip!!.found)
         assertEquals(0, curves)
         assertEquals(0, http.requests)
+    }
+
+    @Test
+    fun `a prefetch and a foreground find for the same video share one run`() = runBlocking {
+        val repository = repository()
+        var resolves = 0
+        val loop = HighlightLoop(
+            repository = repository,
+            decoder = StoryboardDecoder { null },
+            http = CannedHttp(mp4()),
+            streamFor = {
+                resolves++
+                delay(100)
+                ClipFetcher.VideoSource("https://example.test/video")
+            },
+            hintStartMs = { 20_000L },
+            finalize = { bytes, _, _ -> bytes },
+            log = {},
+        )
+
+        val clip = coroutineScope {
+            val prefetch = async(Dispatchers.Default) { loop.prefetch(videoId) }
+            val search = async(Dispatchers.Default) { loop.find(videoId) }
+            prefetch.await()
+            search.await()
+        }
+
+        assertNotNull(clip)
+        assertTrue(clip!!.found)
+        assertEquals("one stream resolve for two callers", 1, resolves)
+    }
+
+    @Test
+    fun `an unscorable video is cut at the fallback window, not remembered as a miss`() = runBlocking {
+        val repository = repository()
+        val logs = mutableListOf<String>()
+        val loop = HighlightLoop(
+            repository = repository,
+            // No still decodes, so the scorer has nothing to accept.
+            decoder = StoryboardDecoder { null },
+            http = WatchPageHttp(mp4(), watchPage()),
+            streamFor = { ClipFetcher.VideoSource("https://example.test/video") },
+            log = { logs += it },
+        )
+
+        val clip = loop.find(videoId)
+
+        assertNotNull("a guessed window is still a loop: $logs", clip)
+        assertTrue(clip!!.found)
+        assertTrue(
+            "the fallback is the 30% mark, clamped like the heatmap: $logs",
+            logs.any { it.startsWith("canvas: fallback window 5s-20s (no scorable window)") },
+        )
+        assertTrue("a real cut is remembered", repository.get(videoId)!!.found)
+    }
+
+    /** A watch page whose storyboard has one coarse level and no decodable stills. */
+    private fun watchPage(): String {
+        // At least two levels: the parser refuses a template with one.
+        val spec = "https://i.ytimg.com/sb/abc/storyboard3_L\$L/\$N.jpg" +
+            "|48#27#100#10#10#0#default#rsAAA" +
+            "|80#45#100#10#10#2000#M\$M#rsBBB"
+        val json = "{\"playabilityStatus\":{\"status\":\"OK\"}," +
+            "\"videoDetails\":{\"lengthSeconds\":\"40\",\"title\":\"t\"}," +
+            "\"storyboards\":{\"playerStoryboardSpecRenderer\":{\"spec\":\"$spec\"}}}"
+        return "<html><script>var ytInitialPlayerResponse = $json;</script></html>"
+    }
+
+    /** Serves a watch page for the watch URL and MP4 bytes by range for everything else. */
+    private class WatchPageHttp(private val body: ByteArray, private val page: String) : ClipHttp {
+
+        override suspend fun get(
+            url: String,
+            headers: Map<String, String>,
+            range: LongRange?,
+            maxBytes: Int,
+        ): ClipHttpResponse? {
+            if (url.contains("youtube.com/watch")) {
+                return ClipHttpResponse(200, page.toByteArray())
+            }
+            val from = (range?.first ?: 0L).coerceAtMost(body.size.toLong()).toInt()
+            val to = (range?.last?.plus(1) ?: body.size.toLong())
+                .coerceAtMost(body.size.toLong())
+                .toInt()
+            if (to <= from) return null
+            return ClipHttpResponse(206, body.copyOfRange(from, to))
+        }
     }
 
     /** A fragmented MP4: ftyp, a sidx of four-second entries, then their bytes. */
