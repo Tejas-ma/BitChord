@@ -311,6 +311,13 @@ internal fun AndroidCanvasArtworkPlayer(
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                // Which clip failed, and in what way: without this a clip that
+                // does not decode is indistinguishable from a slow one.
+                val scheme = runCatching { android.net.Uri.parse(url).scheme }.getOrNull() ?: "none"
+                Log.d(
+                    TAG,
+                    "clip error ${error.errorCode} (${error.errorCodeName}) scheme=$scheme: ${error.message}",
+                )
                 // One retry, at the other rendition. If that is the one that
                 // just failed there is nowhere left to go: leave the still
                 // art up rather than looping through a broken URL.

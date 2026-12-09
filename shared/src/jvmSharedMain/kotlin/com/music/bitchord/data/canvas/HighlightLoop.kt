@@ -39,6 +39,14 @@ class HighlightLoop(
      * and nothing here may depend on it.
      */
     private val hintStartMs: suspend (String) -> Long? = { null },
+    /**
+     * Turns the cut bytes into the file that is stored, or null when they
+     * cannot be: the platform's one chance to remux them into something a
+     * player can seek in from zero. The default stores the cut exactly as
+     * fetched, which is what the desktop does.
+     */
+    private val finalize: suspend (bytes: ByteArray, startMs: Long, endMs: Long) -> ByteArray? =
+        { bytes, _, _ -> bytes },
     private val log: (String) -> Unit = {},
 ) {
 
@@ -49,6 +57,15 @@ class HighlightLoop(
         /** A highlight is about a chorus long; the same length the scored path targets. */
         const val CURVE_WINDOW_MS = 15_000L
     }
+
+    /**
+     * A cut this platform could not turn into a file worth storing.
+     *
+     * It is not a miss: nothing was learned about the video, only that the
+     * bytes on hand could not be remuxed, so it must neither fall through to
+     * the scored pipeline nor be remembered.
+     */
+    private class UnplayableCut : Exception()
 
     /** The clip for [videoId], or null when it has none. Never throws. */
     suspend fun find(videoId: String): StoredClip? {
@@ -81,8 +98,16 @@ class HighlightLoop(
                 return null
             }
             val frames = finder.frames(candidate, level, decoder)
-            val window = FrameScorer.bestWindow(frames) ?: run {
-                log("highlight: no scorable window for $videoId at ${level.width}px")
+            // Why the scoring came up empty is the only way to tell a track
+            // with nothing to show from a threshold that is too strict.
+            var rejected = ""
+            val window = FrameScorer.bestWindow(frames) { counts ->
+                rejected = counts.entries.joinToString(" ") { (reason, count) -> "$reason=$count" }
+            } ?: run {
+                log(
+                    "highlight: no scorable window for $videoId at ${level.width}px" +
+                        if (rejected.isEmpty()) "" else " ($rejected)",
+                )
                 repository.saveMiss(videoId)
                 return null
             }
@@ -99,7 +124,10 @@ class HighlightLoop(
                 log("highlight: could not cut ${boundary.startMs}..${boundary.endMs} for $videoId")
                 return null
             }
-            val file = repository.saveHit(videoId, clip.bytes, clip.startMs, clip.endMs) ?: return null
+            // A cut the platform cannot turn into a playable file is no loop,
+            // but it says nothing about the video: never remembered as a miss.
+            val bytes = finalize(clip.bytes, clip.startMs, clip.endMs) ?: throw UnplayableCut()
+            val file = repository.saveHit(videoId, bytes, clip.startMs, clip.endMs) ?: return null
             StoredClip(
                 videoId = videoId,
                 file = file,
@@ -107,6 +135,9 @@ class HighlightLoop(
                 endMs = clip.endMs,
                 found = true,
             )
+        } catch (unplayable: UnplayableCut) {
+            log("highlight: could not remux the cut for $videoId; not remembered")
+            null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -154,7 +185,8 @@ class HighlightLoop(
             log("highlight: curve cut at ${start / 1000}s failed for $videoId; scoring instead")
             return null
         }
-        val file = repository.saveHit(videoId, clip.bytes, clip.startMs, clip.endMs) ?: return null
+        val bytes = finalize(clip.bytes, clip.startMs, clip.endMs) ?: throw UnplayableCut()
+        val file = repository.saveHit(videoId, bytes, clip.startMs, clip.endMs) ?: return null
         log("canvas: heatmap window ${clip.startMs / 1000}s-${clip.endMs / 1000}s (skipped scoring)")
         return StoredClip(
             videoId = videoId,

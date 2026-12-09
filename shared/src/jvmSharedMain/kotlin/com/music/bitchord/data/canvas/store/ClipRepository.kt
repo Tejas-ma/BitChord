@@ -53,7 +53,22 @@ class ClipRepository(
     )
 
     @Serializable
-    private data class IndexFile(val entries: List<Entry> = emptyList())
+    private data class IndexFile(
+        val version: Int = 1,
+        val entries: List<Entry> = emptyList(),
+    )
+
+    private companion object {
+        /**
+         * Bumped when a stored clip stops being what this build can play.
+         *
+         * Index 2 is the first written after clips began being remuxed to
+         * start at zero; everything before it holds a cut with no index of
+         * its own and nothing to seek back to, so it is thrown away once and
+         * cut again rather than played broken forever.
+         */
+        const val INDEX_VERSION = 2
+    }
 
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
     private val indexFile = File(dir, "index.json")
@@ -138,13 +153,19 @@ class ClipRepository(
     private fun load() {
         val body = runCatching { indexFile.takeIf { it.isFile }?.readText() }.getOrNull() ?: return
         val parsed = runCatching { json.decodeFromString<IndexFile>(body) }.getOrNull() ?: return
+        if (parsed.version < INDEX_VERSION) {
+            // An older build's clips: regenerated below by whatever plays next.
+            parsed.entries.forEach { entry -> entry.fileName?.let { File(dir, it).delete() } }
+            runCatching { indexFile.delete() }
+            return
+        }
         parsed.entries.forEach { entries[it.videoId] = it }
         evictExpiredLocked(clock())
     }
 
     private fun persistLocked() {
         runCatching {
-            val body = json.encodeToString(IndexFile(entries.values.toList()))
+            val body = json.encodeToString(IndexFile(version = INDEX_VERSION, entries = entries.values.toList()))
             val temp = File(dir, "index.json.part")
             temp.writeText(body)
             temp.renameTo(indexFile) || temp.copyTo(indexFile, overwrite = true).let { temp.delete(); true }

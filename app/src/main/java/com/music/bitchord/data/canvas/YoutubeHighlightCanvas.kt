@@ -3,6 +3,10 @@ package com.music.bitchord.data.canvas
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMuxer
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
@@ -28,6 +32,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -91,6 +96,7 @@ object YoutubeHighlightCanvas {
             decoder = decoder,
             streamFor = { videoId -> streamFor(videoId) },
             hintStartMs = { videoId -> heatmapStart(videoId) },
+            finalize = { bytes, startMs, endMs -> remuxClip(bytes, startMs, endMs) },
             log = { message -> Log.d(TAG, message) },
         )
     }
@@ -103,21 +109,142 @@ object YoutubeHighlightCanvas {
      * would only fail later with nothing said about why. Logged rather than
      * silent, since a track that keeps missing for this reason is otherwise
      * indistinguishable from one with no highlight.
+     *
+     * There is no container preference to ask InnerTubeX for — its hints carry
+     * a height, not a codec, and its own format ranking treats MP4 and WebM
+     * alike — so a client that answers with WebM is a client that cannot help,
+     * and the way past it is to ask another one.
      */
     private suspend fun streamFor(videoId: String): ClipFetcher.VideoSource? {
-        val stream = try {
-            InnerTubeXResolver.extractVideo(videoId, maxHeight = 480)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            Log.d(TAG, "highlight: no stream for $videoId — ${failure.message}")
-            return null
-        } ?: return null
-        if (!MP4_MIME.any { stream.mimeType.contains(it, ignoreCase = true) }) {
+        val skipped = mutableSetOf<String>()
+        repeat(MAX_STREAM_TRIES) { attempt ->
+            val stream = try {
+                InnerTubeXResolver.extractVideo(videoId, maxHeight = 480, skipClients = skipped)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Log.d(TAG, "highlight: no stream for $videoId — ${failure.message}")
+                return null
+            } ?: return null
+            if (MP4_MIME.any { stream.mimeType.contains(it, ignoreCase = true) }) {
+                Log.d(TAG, "video: got mp4 via ${stream.profileId} after ${attempt + 1} tries")
+                return ClipFetcher.VideoSource(stream.url, stream.headers)
+            }
             Log.d(TAG, "highlight: refusing ${stream.mimeType} stream for $videoId")
-            return null
+            skipped += stream.profileId
         }
-        return ClipFetcher.VideoSource(stream.url, stream.headers)
+        Log.d(TAG, "video: no mp4 after $MAX_STREAM_TRIES tries")
+        return null
+    }
+
+    /**
+     * Rewrites a fetched cut as a standalone, seekable MP4 starting at 0:00.
+     *
+     * [ClipFetcher] hands back the init segment followed by raw `moof`/`mdat`
+     * segments still carrying their original `tfdt` timestamps, and nothing
+     * indexes those segments any more. A player therefore has no table to seek
+     * with and no zero to loop back to — it can play the file once, from
+     * wherever in the song the window happened to be cut. Remuxing is not
+     * re-encoding: the coded samples are copied through untouched, with their
+     * timestamps rebased so the first one is zero.
+     *
+     * Any failure is null, which [HighlightLoop] reads as "no loop" — never as
+     * "this track has no highlight".
+     */
+    private suspend fun remuxClip(bytes: ByteArray, startMs: Long, endMs: Long): ByteArray? =
+        withContext(Dispatchers.IO) {
+            val dir = File(appContext?.cacheDir ?: return@withContext null, "canvas-remux")
+            runCatching { dir.mkdirs() }
+            val stamp = System.nanoTime()
+            val input = File(dir, "in-$stamp.tmp")
+            val partial = File(dir, "out-$stamp.tmp")
+            val complete = File(dir, "out-$stamp.mp4")
+            try {
+                input.writeBytes(bytes)
+                val remux = remuxFile(input, partial, startMs, endMs) ?: return@withContext null
+                if (!partial.renameTo(complete)) return@withContext null
+                Log.d(TAG, "clip: remuxed ${remux.durationMs}ms, ${remux.samples} samples, startUs=0")
+                complete.readBytes()
+            } finally {
+                input.delete()
+                partial.delete()
+                complete.delete()
+            }
+        }
+
+    private class Remux(val durationMs: Long, val samples: Int)
+
+    /**
+     * Copies the video track of [input] into [output], starting at the last
+     * sync sample at or before the window asked for and running for
+     * [CURVE_WINDOW_MS] or to the end of the cut.
+     *
+     * [startMs] is on the fetched segments' own clock, so the point asked for
+     * is measured from the first sample rather than assumed to be zero.
+     */
+    private fun remuxFile(input: File, output: File, startMs: Long, endMs: Long): Remux? {
+        val extractor = MediaExtractor()
+        var muxer: MediaMuxer? = null
+        try {
+            extractor.setDataSource(input.absolutePath)
+            val track = (0 until extractor.trackCount).firstOrNull { index ->
+                extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME)
+                    ?.startsWith("video/") == true
+            } ?: return null
+            extractor.selectTrack(track)
+            val format = extractor.getTrackFormat(track)
+            val declared = if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE)
+            } else 0
+            val buffer = ByteBuffer.allocateDirect(maxOf(declared, 2 * 1024 * 1024))
+
+            // Where this cut sits in the song, from the file's own first
+            // sample: the window requested is relative to it.
+            val firstSize = extractor.readSampleData(buffer, 0)
+            val baseUs = if (firstSize >= 0) extractor.sampleTime.coerceAtLeast(0L) else 0L
+            val wantedUs = (startMs * 1000L - baseUs).coerceAtLeast(0L)
+            // Only a sync sample is a frame a decoder can start on.
+            extractor.seekTo(wantedUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            val windowUs = CURVE_WINDOW_MS * 1000
+            // Both clocks above are on the cut's own timeline; this end is too.
+            val stopRelativeUs = (endMs * 1000L - baseUs).coerceAtLeast(0L)
+
+            val writer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            muxer = writer
+            val outTrack = writer.addTrack(format)
+            writer.start()
+            val info = MediaCodec.BufferInfo()
+            var firstKeptUs = -1L
+            var lastKeptUs = 0L
+            var samples = 0
+            while (true) {
+                val size = extractor.readSampleData(buffer, 0)
+                if (size < 0) break
+                val timeUs = extractor.sampleTime
+                if (firstKeptUs < 0) firstKeptUs = timeUs
+                if (timeUs - firstKeptUs > windowUs || timeUs - baseUs > stopRelativeUs) break
+                info.offset = 0
+                info.size = size
+                info.presentationTimeUs = timeUs - firstKeptUs
+                info.flags = extractor.sampleFlags
+                writer.writeSampleData(outTrack, buffer, info)
+                samples++
+                lastKeptUs = info.presentationTimeUs
+                if (!extractor.advance()) break
+            }
+            if (samples == 0) return null
+            writer.stop()
+            writer.release()
+            muxer = null
+            return Remux(lastKeptUs / 1000, samples)
+        } catch (failure: Exception) {
+            Log.d(TAG, "clip: remux failed — ${failure.message}")
+            return null
+        } finally {
+            runCatching { muxer?.stop() }
+            runCatching { muxer?.release() }
+            extractor.release()
+        }
     }
 
     /**
@@ -330,6 +457,9 @@ object YoutubeHighlightCanvas {
 
     /** Container types [ClipFetcher] can cut: it reads a fragmented MP4's `sidx`. */
     private val MP4_MIME = listOf("mp4", "avc1", "av01")
+
+    /** Clients to ask for a stream before giving up on an MP4 for this track. */
+    private const val MAX_STREAM_TRIES = 3
 
     /** A highlight window, the same length the scored pipeline produces. */
     private const val CURVE_WINDOW_MS = 15_000L

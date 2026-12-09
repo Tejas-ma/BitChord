@@ -83,7 +83,12 @@ data class WindowScore(
  * signal is "something is happening on screen, but not a strobe". So the
  * scorer wants moderate frame-to-frame change inside a window, rejects a
  * window that is nearly still, one that is a hard cut every second, and one
- * with more than a single full-frame brightness flash.
+ * with more than a handful of full-frame brightness jumps.
+ *
+ * The flash test is deliberately loose here: this runs on the coarse
+ * storyboard, where stills are a second or more apart, so a hard cut and a
+ * strobe look the same and both read as a brightness jump. [LoopRefiner]
+ * makes the fine-grained frame pass and keeps the strict limit.
  */
 object FrameScorer {
 
@@ -95,8 +100,11 @@ object FrameScorer {
     private const val MIN_MEAN_LUMA = 0.10f
     private const val MAX_MEAN_LUMA = 0.92f
     private const val MAX_LETTERBOX = 0.34f
-    private const val FLASH_JUMP = 0.22f
-    private const val MAX_FLASHES = 1
+    // One-second-apart stills cannot tell a cut from a flash, so the coarse
+    // pass tolerates the jumps a cut-based video produces and leaves the real
+    // strobe rejection to the finer frames in LoopRefiner.
+    private const val FLASH_JUMP = 0.35f
+    private const val MAX_FLASHES = 4
 
     /**
      * Best window in [frames], or null when every window is unusable.
@@ -105,11 +113,16 @@ object FrameScorer {
      * grows to roughly [windowMs]; a still sample rate of one frame per few
      * seconds means exact 15 000 ms is rarely landable, so coverage down to
      * [MIN_WINDOW_COVERAGE] of the requested length is accepted.
+     *
+     * [onRejected], when given, is handed how many candidate windows each
+     * rejection reason ruled out — but only when nothing was accepted. It is
+     * for diagnostics alone; the answer is the same with or without it.
      */
     fun bestWindow(
         frames: List<LumaFrame>,
         windowMs: Long = DEFAULT_WINDOW_MS,
         maxWindows: Int = 240,
+        onRejected: ((Map<String, Int>) -> Unit)? = null,
     ): WindowScore? {
         if (frames.size < 2) return null
         val span = frames.last().timeMs - frames.first().timeMs
@@ -119,6 +132,7 @@ object FrameScorer {
             return score(frames, 0, frames.lastIndex, requestedMs = windowMs)
         }
         var best: WindowScore? = null
+        val rejectedCounts = linkedMapOf<String, Int>()
         var startIndex = 0
         var windows = 0
         while (startIndex < frames.size - 1 && windows++ < maxWindows) {
@@ -129,11 +143,16 @@ object FrameScorer {
             }
             if (frames[endIndex].timeMs - startMs >= windowMs * MIN_WINDOW_COVERAGE) {
                 score(frames, startIndex, endIndex, requestedMs = windowMs)?.let { candidate ->
-                    if (candidate.accepted && (best == null || candidate.score > best!!.score)) best = candidate
+                    if (candidate.accepted && (best == null || candidate.score > best!!.score)) {
+                        best = candidate
+                    } else {
+                        candidate.reasons.forEach { rejectedCounts.merge(it, 1, Int::plus) }
+                    }
                 }
             }
             startIndex++
         }
+        if (best == null) onRejected?.invoke(rejectedCounts)
         return best
     }
 
@@ -169,12 +188,12 @@ object FrameScorer {
 
         if (maxLetterbox > MAX_LETTERBOX) reasons += "letterboxed"
         if (motion < MIN_MOTION) reasons += "still"
-        if (motion > MAX_MOTION) reasons += "too much motion"
+        if (motion > MAX_MOTION) reasons += "motion"
         if (flashes > MAX_FLASHES) reasons += "flashing"
-        if (meanLuma < MIN_MEAN_LUMA) reasons += "too dark"
-        if (meanLuma > MAX_MEAN_LUMA) reasons += "blown out"
+        if (meanLuma < MIN_MEAN_LUMA) reasons += "dark"
+        if (meanLuma > MAX_MEAN_LUMA) reasons += "bright"
         val duration = endMs - startMs
-        if (duration < requestedMs * MIN_WINDOW_COVERAGE) reasons += "too short"
+        if (duration < requestedMs * MIN_WINDOW_COVERAGE) reasons += "short"
 
         // Moderate change is the target; both a frozen frame and a hyper-cut
         // montage lose. A little extra for a window that is actually moving

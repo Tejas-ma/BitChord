@@ -316,8 +316,14 @@ object CanvasRepository {
      */
     private fun Entry.reusable(): Boolean {
         if (artwork != null) return true
-        return System.currentTimeMillis() - atMs < MISS_TTL_MS
+        return missIsFresh(atMs, System.currentTimeMillis())
     }
+
+    /**
+     * [Entry.reusable]'s rule for a miss, as a function of the two times, so
+     * the five-minute window can be checked without waiting it out.
+     */
+    internal fun missIsFresh(atMs: Long, nowMs: Long): Boolean = nowMs - atMs < MISS_TTL_MS
 
     /**
      * The first source that answers with something that survives [accept].

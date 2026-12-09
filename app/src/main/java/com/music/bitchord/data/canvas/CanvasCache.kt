@@ -1,9 +1,12 @@
 package com.music.bitchord.data.canvas
 
 import android.content.Context
+import android.net.Uri
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -59,8 +62,57 @@ object CanvasCache {
      * choice [com.music.bitchord.playback.AudioCache] makes for audio.
      */
     fun dataSourceFactory(upstream: DataSource.Factory): DataSource.Factory =
-        CacheDataSource.Factory()
-            .setCache(cache)
-            .setUpstreamDataSourceFactory(upstream)
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        SchemeSplitFactory(
+            plain = upstream,
+            cached = CacheDataSource.Factory()
+                .setCache(cache)
+                .setUpstreamDataSourceFactory(upstream)
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR),
+        )
+
+    /**
+     * Picks the plain source for a local clip and the cache for a remote one.
+     *
+     * A `file://` clip is already a file in this app's own cache directory —
+     * a highlight loop it cut and stored itself — so putting it through
+     * [CacheDataSource] would only copy it into a second cache to read it back
+     * from there. Only http(s) clips are worth caching; the local ones are
+     * opened where they lie.
+     */
+    private class SchemeSplitFactory(
+        private val plain: DataSource.Factory,
+        private val cached: DataSource.Factory,
+    ) : DataSource.Factory {
+
+        override fun createDataSource(): DataSource = object : DataSource {
+            private var delegate: DataSource? = null
+            private val listeners = mutableListOf<TransferListener>()
+
+            override fun addTransferListener(transferListener: TransferListener) {
+                listeners += transferListener
+            }
+
+            override fun open(dataSpec: DataSpec): Long {
+                val local = dataSpec.uri.scheme.equals("file", ignoreCase = true)
+                val source = (if (local) plain else cached).createDataSource()
+                listeners.forEach(source::addTransferListener)
+                delegate = source
+                return source.open(dataSpec)
+            }
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+                requireNotNull(delegate).read(buffer, offset, length)
+
+            override fun getUri(): Uri? = delegate?.uri
+
+            override fun getResponseHeaders(): Map<String, List<String>> =
+                delegate?.responseHeaders ?: emptyMap()
+
+            override fun close() {
+                val source = delegate ?: return
+                delegate = null
+                source.close()
+            }
+        }
+    }
 }

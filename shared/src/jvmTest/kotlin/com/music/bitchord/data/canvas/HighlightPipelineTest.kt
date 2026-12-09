@@ -13,6 +13,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
@@ -215,6 +216,28 @@ class HighlightPipelineTest {
         repo.clear()
         assertNull(repo.get("abcdefghijk"))
         assertTrue((dir.listFiles() ?: emptyArray()).none { it.extension == "mp4" })
+    }
+
+    @Test
+    fun `a clip index from before the remux is dropped, clips included`() {
+        val dir = Files.createTempDirectory("highlight-index").toFile()
+        File(dir, "index.json").writeText(
+            """{"entries":[{"videoId":"abcdefghijk","fileName":"abcdefghijk.mp4","startMs":0,"endMs":15000,"found":true,"savedAtMs":0,"usedAtMs":0}]}""",
+        )
+        File(dir, "abcdefghijk.mp4").writeBytes(ByteArray(64) { 1 })
+
+        val repo = ClipRepository(dir, clock = { 0L })
+
+        assertNull("an unseekable clip is not handed back", repo.get("abcdefghijk"))
+        assertTrue((dir.listFiles() ?: emptyArray()).none { it.extension == "mp4" })
+    }
+
+    @Test
+    fun `a clip this build saved survives a reopen`() {
+        val dir = Files.createTempDirectory("highlight-reopen").toFile()
+        ClipRepository(dir, clock = { 0L }).saveHit("abcdefghijk", ByteArray(1024) { 1 }, 0, 15_000)
+
+        assertTrue(ClipRepository(dir, clock = { 0L }).get("abcdefghijk")!!.found)
     }
 
     @Test
