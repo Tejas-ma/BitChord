@@ -1674,4 +1674,12 @@
     <string name="locked_timer_30s">30 seconds</string>
     <string name="backup_account_encryption">Encrypted with your Google account</string>
     <string name="backup_account_encryption_subtitle">Backups are sealed in the hidden app folder of the connected account. Restoring on another device needs the same Google account.</string>
+    <!-- Debug-build only (see SettingsSheet): never shown in a release build, so
+         there is nothing for a translator to do. -->
+    <string name="developer" translatable="false">Developer</string>
+    <string name="copy_canvas_log" translatable="false">Copy canvas log</string>
+    <string name="copy_canvas_log_subtitle" translatable="false">The last 400 canvas lines, from this run only</string>
+    <string name="share_canvas_log" translatable="false">Share canvas log</string>
+    <string name="canvas_log_copied" translatable="false">Canvas log copied</string>
+    <string name="canvas_log_empty" translatable="false">No canvas lines captured yet</string>
 </resources>

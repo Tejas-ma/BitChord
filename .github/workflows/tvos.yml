@@ -91,6 +91,47 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build
 
+      # The simulator build above proves the Swift compiles; this is the build
+      # that can actually be sideloaded. It is unsigned on purpose — the
+      # workflow holds no signing identity — so the .ipa installs only where
+      # unsigned builds are accepted, or after the user signs it themselves.
+      - name: Archive for generic tvOS
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        run: |
+          xcodebuild archive \
+            -project tvosApp/BitChordTV.xcodeproj \
+            -scheme BitChordTV \
+            -configuration Release \
+            -destination 'generic/platform=tvOS' \
+            -archivePath build/tvos/BitChordTV.xcarchive \
+            -derivedDataPath build/tvos \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package the unsigned device .ipa
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        run: |
+          APP=$(find build/tvos/BitChordTV.xcarchive/Products/Applications -maxdepth 1 -name 'BitChordTV.app' -print -quit)
+          [ -n "$APP" ] || { echo "::error::the tvOS archive has no BitChordTV.app"; exit 1; }
+          # The extension only loads from inside the app bundle.
+          EXT="$APP/PlugIns/BitChordTopShelf.appex"
+          [ -d "$EXT" ] || { echo "::error::the Top Shelf extension is missing from the archived app"; exit 1; }
+          rm -rf build/tvos/Payload
+          mkdir -p build/tvos/Payload
+          cp -R "$APP" build/tvos/Payload/
+          (cd build/tvos && zip -qry BitChord-tvOS.ipa Payload)
+          ls -lh build/tvos/BitChord-tvOS.ipa
+
+      - name: Upload the unsigned device .ipa
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: BitChord-tvOS-device.ipa
+          path: build/tvos/BitChord-tvOS.ipa
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Package the unsigned tvOS app
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         run: |

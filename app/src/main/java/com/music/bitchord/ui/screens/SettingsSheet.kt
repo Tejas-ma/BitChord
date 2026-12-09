@@ -131,6 +131,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalDensity
@@ -140,7 +141,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
 import com.music.bitchord.AppIcon
+import com.music.bitchord.BuildConfig
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -165,6 +168,7 @@ import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.performance.resolvePerformanceRefreshRate
 import com.music.bitchord.ui.performance.supportedPerformanceRefreshRates
 import com.music.bitchord.data.model.Account
+import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.scrobbling.LastFM
@@ -2215,6 +2219,51 @@ fun SettingsScreen(
         // what makes this an accurate "nothing here" rather than a guess.
         if (searching && !search.anyMatch) {
             MessageState(stringResource(R.string.settings_search_empty, searchQuery))
+        }
+
+        // Debug builds only, and deliberately in About rather than in a page
+        // of its own: this is what a phone in the field can reach when there
+        // is no adb cable. The lines live in memory (DebugLog.canvasLog), so
+        // copying or sharing is the only way they ever leave the process —
+        // no file, no network, no permission. A release build has no row.
+        if (BuildConfig.DEBUG && section == null && searchQuery.isBlank()) {
+            val clipboard = LocalClipboardManager.current
+            SettingsGroup(header = stringResource(R.string.developer)) {
+                SettingsRow(
+                    icon = SfIcons.ContentCopy,
+                    title = stringResource(R.string.copy_canvas_log),
+                    subtitle = stringResource(R.string.copy_canvas_log_subtitle),
+                    onClick = {
+                        val log = DebugLog.canvasLog()
+                        clipboard.setText(AnnotatedString(log))
+                        Toast.makeText(
+                            context,
+                            if (log.isEmpty()) R.string.canvas_log_empty else R.string.canvas_log_copied,
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                )
+                RowDivider()
+                SettingsRow(
+                    icon = SfIcons.Share,
+                    title = stringResource(R.string.share_canvas_log),
+                    onClick = {
+                        val log = DebugLog.canvasLog()
+                        if (log.isEmpty()) {
+                            Toast.makeText(context, R.string.canvas_log_empty, Toast.LENGTH_SHORT).show()
+                        } else {
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, log)
+                                putExtra(Intent.EXTRA_SUBJECT, "BitChord canvas log")
+                            }
+                            context.startActivity(
+                                Intent.createChooser(send, context.getString(R.string.share_canvas_log)),
+                            )
+                        }
+                    },
+                )
+            }
         }
 
         // The version line is the page's colophon, not a setting: it belongs to

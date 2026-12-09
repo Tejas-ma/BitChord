@@ -47,18 +47,18 @@ final class TopShelfContentProvider: TVTopShelfContentProvider {
               let action = URL(string: item.playUrl()) else {
             return nil
         }
-        let card = TVTopShelfSectionedItem()
-        card.identifier = item.playUrl()
-        card.imageURL = imageURL
-        card.imageShape = .square
+        // The identifier is how the system tells two cards apart, so it is the
+        // play link: unique per track and stable across reloads. It is set by
+        // the designated initializer — the property itself is read-only.
+        let card = TVTopShelfSectionedItem(identifier: item.playUrl())
+        card.setImageURL(imageURL, for: .square1x1)
         card.displayAction = TVTopShelfAction(url: action)
         return card
     }
 
     private static func fallbackContent() -> TVTopShelfContent? {
         guard let action = URL(string: fallbackLink) else { return nil }
-        let card = TVTopShelfSectionedItem()
-        card.identifier = fallbackLink
+        let card = TVTopShelfSectionedItem(identifier: fallbackLink)
         card.displayAction = TVTopShelfAction(url: action)
         let section = TVTopShelfItemCollection(items: [card])
         return TVTopShelfSectionedContent(sections: [section])
