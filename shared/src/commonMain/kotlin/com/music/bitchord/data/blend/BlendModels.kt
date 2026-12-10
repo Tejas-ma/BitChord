@@ -262,7 +262,7 @@ object BlendTaste {
             parts += similarity(a.artists.map { it.name }, b.artists.map { it.name }) to ARTIST_WEIGHT
         }
         if (a.songs.isNotEmpty() && b.songs.isNotEmpty()) {
-            parts += similarity(a.songs.map(::songKey), b.songs.map(::songKey)) to SONG_WEIGHT
+            parts += similarity(a.songs.map(::songIdentity), b.songs.map(::songIdentity)) to SONG_WEIGHT
         }
         if (parts.isEmpty()) return 0
         val weight = parts.sumOf { it.second }.coerceAtLeast(1)
@@ -315,13 +315,20 @@ object BlendTaste {
         createdAtMs: Long = 0L,
     ): BlendPlaylist {
         val shared = sharedSongs(lower, higher)
-        val lowerOnly = lower.onlySongs() - shared.keys
-        val higherOnly = higher.onlySongs() - shared.keys
-        val order = interleave(shared.keys.toList(), lowerOnly.keys.toList(), higherOnly.keys.toList())
+        val lowerOnly = lower.onlySongs() - shared.songs.keys
+        // The higher profile's rows the shared tracks came from are subtracted by
+        // their own identity too: one row can match on its id while spelling the
+        // title differently, and it must not then appear again as its own track.
+        val higherOnly = higher.onlySongs() - shared.songs.keys - shared.higherKeys
+        val order = interleave(
+            shared.songs.keys.toList(),
+            lowerOnly.keys.toList(),
+            higherOnly.keys.toList(),
+        )
         val rows = order.map { key ->
-            val song = shared[key] ?: lowerOnly[key] ?: higherOnly[key]!!
+            val song = shared.songs[key] ?: lowerOnly[key] ?: higherOnly[key]!!
             val contributor = when {
-                key in shared -> BlendContributor.BOTH
+                key in shared.songs -> BlendContributor.BOTH
                 key in lowerOnly -> if (localPeerId == lower.peerId) BlendContributor.SELF else BlendContributor.PEER
                 else -> if (localPeerId == lower.peerId) BlendContributor.PEER else BlendContributor.SELF
             }
@@ -411,26 +418,73 @@ object BlendTaste {
         return if (union <= 0) 0.0 else (overlap.toDouble() / union).coerceIn(0.0, 1.0)
     }
 
-    private fun similarity(a: List<String>, b: List<String>): Double {
+    /**
+     * How much of two name lists is the same list, 0..1.
+     *
+     * The basis is Jaccard — names both sides know over names either knows — so
+     * identical lists are 1 and disjoint ones 0. A name one side knows and the
+     * other only partly repeats — "Kendrick Lamar" against "Kendrick Lamar
+     * feat. SZA" — earns [NEAR_CREDIT], per name: only names with no exact row
+     * on the other side may pair, each name on either side pairs at most once,
+     * and the pairing is a maximum matching over both sorted lists. That is what
+     * keeps the score symmetric and stops one exact match elsewhere from
+     * discarding every near one.
+     */
+    internal fun similarity(a: List<String>, b: List<String>): Double {
         val left = a.mapNotNull { it.normalizedKey() }.toSet()
         val right = b.mapNotNull { it.normalizedKey() }.toSet()
         if (left.isEmpty() || right.isEmpty()) return 0.0
-        val shared = left.intersect(right).size.toDouble()
-        // A name one side knows and the other only partly repeats — "Kendrick
-        // Lamar" against "Kendrick Lamar feat. SZA" — still counts, at half
-        // weight, but only where neither side has an exact row for it.
-        val near = if (shared > 0.0) 0.0 else {
-            left.count { one -> right.any { other -> one.contains(other) || other.contains(one) } }
-                .toDouble() * 0.5
-        }
-        return (shared + near) / left.union(right).size.coerceIn(1, Int.MAX_VALUE)
+        val exact = left.intersect(right)
+        val near = nearMatchCount((left - exact).sorted(), (right - exact).sorted())
+        val shared = exact.size + NEAR_CREDIT * near
+        return (shared / left.union(right).size).coerceIn(0.0, 1.0)
     }
 
-    /** A song is the same song by id, or by its normalised title and artist. */
-    private fun songKey(song: BlendSong): String =
-        song.videoId.trim().ifEmpty {
-            "${normalizeName(song.title)}|${normalizeName(song.artist)}"
+    /**
+     * The most names that can be paired up as near matches, each used once.
+     *
+     * A maximum matching's size is the same whichever side is listed first,
+     * which is what makes [similarity] symmetric, and both sides arrive sorted
+     * so the walk that finds it is deterministic on either device.
+     */
+    private fun nearMatchCount(left: List<String>, right: List<String>): Int {
+        if (left.isEmpty() || right.isEmpty()) return 0
+        // The left index currently paired with each right name, or -1.
+        val pairedWith = IntArray(right.size) { -1 }
+        fun near(one: String, other: String) = one.contains(other) || other.contains(one)
+        fun pair(leftIndex: Int, seen: BooleanArray): Boolean {
+            for (rightIndex in right.indices) {
+                if (seen[rightIndex] || !near(left[leftIndex], right[rightIndex])) continue
+                seen[rightIndex] = true
+                val holder = pairedWith[rightIndex]
+                if (holder == -1 || pair(holder, seen)) {
+                    pairedWith[rightIndex] = leftIndex
+                    return true
+                }
+            }
+            return false
         }
+        var pairs = 0
+        for (leftIndex in left.indices) {
+            if (pair(leftIndex, BooleanArray(right.size))) pairs++
+        }
+        return pairs
+    }
+
+    /**
+     * The same track by upload, or by the identity that survives two uploads.
+     *
+     * An audio upload and a video upload of one song have different ids, so the
+     * name is what makes them one track; a row with no usable name can only be
+     * recognised by its id.
+     */
+    private fun sameSong(one: BlendSong, other: BlendSong): Boolean {
+        val id = one.videoId.trim()
+        if (id.isNotEmpty() && id == other.videoId.trim()) return true
+        return songIdentity(one) == songIdentity(other)
+    }
+
+    private const val NEAR_CREDIT = 0.5
 
     private fun String.normalizedKey(): String? = normalizeName(this).takeIf(String::isNotEmpty)
 
@@ -442,19 +496,33 @@ object BlendTaste {
         val map = LinkedHashMap<String, BlendSong>()
         songs.sortedWith(compareBy({ it.title.lowercase() }, { it.videoId })).forEach { song ->
             // `putIfAbsent` is a JVM-only map member; `getOrPut` is the common one. First row
-            // for a video id still wins, which is what the sort above is for.
-            if (song.videoId.isNotBlank()) map.getOrPut(song.videoId) { song }
+            // for a track still wins, which is what the sort above is for.
+            if (song.videoId.isNotBlank()) map.getOrPut(songIdentity(song)) { song }
         }
         return map
     }
 
-    private fun sharedSongs(a: BlendProfile, b: BlendProfile): LinkedHashMap<String, BlendSong> {
-        val right = b.songs.associateBy { it.videoId }
+    /** The tracks both profiles have, and where the higher profile's copies were. */
+    private class SharedSongs(
+        val songs: LinkedHashMap<String, BlendSong>,
+        val higherKeys: Set<String>,
+    )
+
+    private fun sharedSongs(a: BlendProfile, b: BlendProfile): SharedSongs {
+        val others = b.songs.toMutableList()
         val shared = LinkedHashMap<String, BlendSong>()
+        val higherKeys = HashSet<String>()
         a.songs.sortedWith(compareBy({ it.title.lowercase() }, { it.videoId })).forEach { song ->
-            val other = right[song.videoId] ?: return@forEach
-            shared.getOrPut(song.videoId) {
+            val index = others.indexOfFirst { sameSong(song, it) }
+            if (index < 0) return@forEach
+            val other = others.removeAt(index)
+            higherKeys += songIdentity(other)
+            // The first row for a track wins its metadata, whichever profile it
+            // came from; only an empty video id is filled in, because a row
+            // without one cannot be played.
+            shared.getOrPut(songIdentity(song)) {
                 song.copy(
+                    videoId = song.videoId.ifBlank { other.videoId },
                     title = song.title.ifBlank { other.title },
                     artist = song.artist.ifBlank { other.artist },
                     artworkUrl = song.artworkUrl ?: other.artworkUrl,
@@ -462,7 +530,7 @@ object BlendTaste {
                 )
             }
         }
-        return shared
+        return SharedSongs(shared, higherKeys)
     }
 
     private fun interleave(
@@ -498,6 +566,30 @@ internal fun normalizeName(value: String): String {
         .joinToString(" ")
     return flattened.removePrefix("the ").trim()
 }
+
+/**
+ * What makes two rows one track: its normalised title and primary artist.
+ *
+ * The artist is taken up to its first separator because one profile says
+ * "Kendrick Lamar" and another "Kendrick Lamar, SZA" for the same track. An
+ * audio upload and a video upload of one song have different video ids and the
+ * same identity here, which is the case this exists for.
+ */
+internal fun songIdentity(song: BlendSong): String {
+    val title = normalizeName(song.title)
+    val artist = normalizeName(primaryArtist(song.artist))
+    if (title.isEmpty() || artist.isEmpty()) return "id:${song.videoId.trim()}"
+    return "name:$title|$artist"
+}
+
+/** The first credit in an artist string, before any separator the profiles use. */
+internal fun primaryArtist(artist: String): String =
+    artist.split(PRIMARY_ARTIST_SEPARATORS).firstOrNull().orEmpty().trim()
+
+// A comma or ampersand join, "feat"/"ft.", or a bare "x" between two names —
+// the four shapes the catalogues use, "Charli XCX" among them not matching.
+private val PRIMARY_ARTIST_SEPARATORS =
+    Regex("[,&]|\\bfeat\\b|\\bft\\.?\\b|\\bx\\b", RegexOption.IGNORE_CASE)
 
 /**
  * Base64url without padding, small enough to live in `commonMain`.
