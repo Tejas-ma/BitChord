@@ -407,6 +407,23 @@ object InnerTubeXResolver {
         )
     }
 
+    /**
+     * The raw VISIONOS player answer for [videoId], or null.
+     *
+     * One request, parsed by the caller: the canvas pipeline's finder reads
+     * the gate and the storyboard out of it, and keeps the body so the fetch
+     * that follows makes no second player request ([PlayerAnswers]).
+     */
+    suspend fun playerAnswer(videoId: String): JsonObject? = try {
+        val body = innerTube.player(client = YouTubeClient.VISIONOS, videoId = videoId).bodyAsText()
+        formatJson.parseToJsonElement(body) as? JsonObject
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        TrackLog.d(TAG, "video: visionos answer failed for $videoId — ${failure.message}", about = videoId)
+        null
+    }
+
     /** One adaptive format worth cutting: an MP4/avc1 entry with a direct URL. */
     internal data class Mp4Format(
         val url: String,

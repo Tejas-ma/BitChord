@@ -1,5 +1,8 @@
 package com.music.bitchord.data.canvas.store
 
+import com.music.bitchord.data.canvas.prism.ClipRow
+import com.music.bitchord.data.canvas.prism.NoClip
+import com.music.bitchord.data.canvas.prism.otherParts
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -15,41 +18,70 @@ data class StoredClip(
     val startMs: Long,
     val endMs: Long,
     val found: Boolean,
+    /** Why there is none ([NoClip]'s name), on a miss found by the Prism pipeline. */
+    val why: String? = null,
+    /** The clip's stream height and itag, once Prism's fetch has cut it. */
+    val height: Int = 0,
+    val itag: Int = 0,
+    val cropX: Float = 0.5f,
+    val refined: Boolean = false,
+    /** When the row was written: a miss is asked again after Prism's recheck period. */
+    val checkedAt: Long = 0L,
 )
 
 /**
  * The highlight loop cache: clip files plus a small JSON index.
  *
  * Two kinds of miss are remembered, which matters more than the hits. Most
- * tracks have no usable video (an art track, a static upload, a video whose
- * storyboard is all fades), and without negative caching every visit to such a
- * track pays for a watch-page fetch, a storyboard download and a scoring pass
- * to learn the same thing again. A miss expires after [negativeTtlMs] so a
- * track that gains a real video later is not refused forever.
+ * tracks have no usable video, and without negative caching every visit to such
+ * a track pays for a watch-page fetch, a storyboard download and a scoring pass
+ * to learn the same thing again. A miss expires so a track that gains a real
+ * video later is not refused forever.
+ *
+ * Prism's rule is kept: only a "no usable loop" reason is stored. A network,
+ * timeout, stream or player error is a fact about the moment, not about the
+ * track, and the pipeline never writes it here.
  *
  * The file cache has a hard byte ceiling and evicts by last use. It is kept
- * separate from Media3's `SimpleCache`: these are standalone clips the app
- * may seek in and share, not network responses being replayed.
+ * separate from Media3's `SimpleCache`: these are standalone clips the app may
+ * seek in and share, not network responses being replayed.
  */
 class ClipRepository(
     private val dir: File,
     private val maxBytes: Long = 160L * 1024 * 1024,
-    // A "none" answer is retried once a day: a track that gains a real video
-    // later should not be refused for a week, and a daily retry is cheap
-    // enough that the common case — most tracks have no loop — stays quiet.
-    private val negativeTtlMs: Long = 24L * 60 * 60 * 1000,
+    // Prism's CLIP_RECHECK_MS: a "no loop" is asked again after a week (a video
+    // may have been posted since), while a loop that was found stays.
+    private val negativeTtlMs: Long = 7L * 24 * 60 * 60 * 1000,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
 
     @Serializable
     private data class Entry(
         val videoId: String,
+        /** The clip's own video id, when the row names one (Prism's rows key on the song, not the video). */
+        val clipVideoId: String? = null,
         val fileName: String? = null,
         val startMs: Long = 0,
         val endMs: Long = 0,
         val found: Boolean = false,
         val savedAtMs: Long = 0,
         val usedAtMs: Long = 0,
+        /** Prism's row: why there is no loop, and the clip's framing once there is one. */
+        val why: String? = null,
+        val height: Int = 0,
+        val itag: Int = 0,
+        val cropX: Float = 0.5f,
+        val barLeft: Float = 0f,
+        val barTop: Float = 0f,
+        val barRight: Float = 0f,
+        val barBottom: Float = 0f,
+        val windows: String = "",
+        val refined: Boolean = false,
+        val videoType: String? = null,
+        val picked: Boolean = false,
+        val rejectedVideos: String = "",
+        val prefer: String? = null,
+        val crops: String = "",
     )
 
     @Serializable
@@ -62,12 +94,10 @@ class ClipRepository(
         /**
          * Bumped when a stored clip stops being what this build can play.
          *
-         * Index 2 is the first written after clips began being remuxed to
-         * start at zero; everything before it holds a cut with no index of
-         * its own and nothing to seek back to, so it is thrown away once and
-         * cut again rather than played broken forever.
+         * Index 3 is the first written by Prism's pipeline: its files carry
+         * their own `sidx`, so a player can seek and loop them by itself.
          */
-        const val INDEX_VERSION = 2
+        const val INDEX_VERSION = 3
     }
 
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
@@ -90,7 +120,7 @@ class ClipRepository(
                 persistLocked()
                 return null
             }
-            return StoredClip(videoId, null, 0, 0, found = false)
+            return entry.toMiss()
         }
         val file = entry.fileName?.let { File(dir, it) }?.takeIf { it.isFile && it.length() > 0 }
         if (file == null) {
@@ -100,7 +130,61 @@ class ClipRepository(
             return null
         }
         entry.copy(usedAtMs = now).let { entries[videoId] = it }
-        StoredClip(videoId, file, entry.startMs, entry.endMs, found = true)
+        StoredClip(
+            videoId = videoId,
+            file = file,
+            startMs = entry.startMs,
+            endMs = entry.endMs,
+            found = true,
+            height = entry.height,
+            itag = entry.itag,
+            cropX = entry.cropX,
+            refined = entry.refined,
+            checkedAt = entry.savedAtMs,
+        )
+    }
+
+    /** The stored Prism row for [videoId], if fresh, in the shape the finder reasons about. */
+    fun row(videoId: String, now: Long = clock()): ClipRow? = synchronized(lock) {
+        val entry = entries[videoId] ?: return null
+        if (!entry.found && now - entry.savedAtMs > negativeTtlMs) {
+            entries.remove(videoId)
+            persistLocked()
+            return null
+        }
+        entry.toRow()
+    }
+
+    /** Remembers a row the Prism finder produced (a loop, or why there is none). */
+    fun putRow(row: ClipRow, file: File? = null, now: Long = row.checkedAt) = synchronized(lock) {
+        val old = entries[row.songId]
+        entries[row.songId] = Entry(
+            videoId = row.songId,
+            clipVideoId = row.videoId,
+            fileName = if (row.videoId != null) (file?.name ?: old?.fileName?.takeIf { old.found }) else null,
+            startMs = row.startMs,
+            endMs = row.endMs,
+            found = row.videoId != null,
+            savedAtMs = now,
+            usedAtMs = now,
+            why = row.why.ifBlank { null },
+            height = row.height,
+            itag = row.itag,
+            cropX = row.cropX,
+            barLeft = row.barLeft,
+            barTop = row.barTop,
+            barRight = row.barRight,
+            barBottom = row.barBottom,
+            windows = row.windows,
+            refined = row.refined,
+            videoType = row.videoType,
+            picked = row.picked,
+            rejectedVideos = row.rejectedVideos,
+            prefer = row.prefer,
+            crops = row.crops,
+        )
+        trimLocked()
+        persistLocked()
     }
 
     /** Remembers a realised clip, writing its bytes first and the index second. */
@@ -118,6 +202,7 @@ class ClipRepository(
         val now = clock()
         entries[videoId] = Entry(
             videoId = videoId,
+            clipVideoId = videoId,
             fileName = file.name,
             startMs = startMs,
             endMs = endMs,
@@ -149,6 +234,39 @@ class ClipRepository(
     fun sizeBytes(): Long = runCatching {
         dir.listFiles()?.filter { it.isFile && it.extension == "mp4" }?.sumOf { it.length() } ?: 0L
     }.getOrDefault(0L)
+
+    private fun Entry.toMiss() = StoredClip(
+        videoId = videoId,
+        file = null,
+        startMs = 0,
+        endMs = 0,
+        found = false,
+        why = why ?: NoClip.NO_VIDEO.name,
+        checkedAt = savedAtMs,
+    )
+
+    private fun Entry.toRow() = ClipRow(
+        songId = videoId,
+        videoId = if (found) (clipVideoId ?: videoId) else null,
+        why = if (found) "" else (why ?: NoClip.NO_VIDEO.name),
+        videoType = videoType,
+        height = height,
+        itag = itag,
+        startMs = startMs,
+        endMs = endMs,
+        cropX = cropX,
+        barLeft = barLeft,
+        barTop = barTop,
+        barRight = barRight,
+        barBottom = barBottom,
+        windows = windows,
+        refined = refined,
+        picked = picked,
+        rejectedVideos = rejectedVideos,
+        prefer = prefer,
+        checkedAt = savedAtMs,
+        crops = crops,
+    )
 
     private fun load() {
         val body = runCatching { indexFile.takeIf { it.isFile }?.readText() }.getOrNull() ?: return

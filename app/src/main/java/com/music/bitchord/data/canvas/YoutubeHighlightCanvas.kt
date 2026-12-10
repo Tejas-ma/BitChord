@@ -12,11 +12,24 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import com.music.bitchord.data.DebugLog as Log
+import com.music.bitchord.data.Http
+import com.music.bitchord.data.canvas.OkHttpClipHttp
 import com.music.bitchord.data.canvas.discover.DecodedImage
 import com.music.bitchord.data.canvas.discover.StoryboardDecoder
 import com.music.bitchord.data.canvas.fetch.ClipFetcher
 import com.music.bitchord.data.canvas.policy.CanvasPolicy
 import com.music.bitchord.data.canvas.policy.CanvasPolicyInput
+import com.music.bitchord.data.canvas.prism.CanvasTimes
+import com.music.bitchord.data.canvas.prism.ClipFetch
+import com.music.bitchord.data.canvas.prism.ClipFiles
+import com.music.bitchord.data.canvas.prism.ClipFinder
+import com.music.bitchord.data.canvas.prism.ClipFetcher as PrismClipFetcher
+import com.music.bitchord.data.canvas.prism.Heatmap as PrismHeatmap
+import com.music.bitchord.data.canvas.prism.PlayerAnswers
+import com.music.bitchord.data.canvas.prism.PlayerInfo
+import com.music.bitchord.data.canvas.prism.PrismClips
+import com.music.bitchord.data.canvas.prism.Sheet
+import com.music.bitchord.data.canvas.prism.SheetDecoder
 import com.music.bitchord.data.canvas.store.ClipRepository
 import com.music.bitchord.data.innertube.InnerTubeXResolver
 import com.music.bitchord.data.model.Song
@@ -31,7 +44,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 
@@ -54,6 +71,17 @@ object YoutubeHighlightCanvas {
     private var repository: ClipRepository? = null
     private var loop: com.music.bitchord.data.canvas.HighlightLoop? = null
     private var appContext: Context? = null
+
+    /**
+     * Prism's pipeline in place of the scored one. Flip to false to go back to
+     * [com.music.bitchord.data.canvas.HighlightLoop]: the old code is kept, and
+     * both share the same clip index and file cache.
+     */
+    private const val USE_PRISM_PIPELINE = true
+    private var prism: PrismClips? = null
+    private val prismAnswers = PlayerAnswers()
+    private val prismTimes = CanvasTimes()
+    private val videoTypes = ConcurrentHashMap<String, String>()
 
     private val json = Json { ignoreUnknownKeys = true }
     private var idFile: File? = null
@@ -108,6 +136,77 @@ object YoutubeHighlightCanvas {
             finalize = { bytes, startMs, endMs -> remuxClip(bytes, startMs, endMs) },
             log = { message -> Log.d(TAG, message) },
         )
+        prism = buildPrism(clips, dir)
+    }
+
+    /**
+     * Prism's pipeline, with BitChord's answers to its questions: the visionOS
+     * player, the storyboard sheets, the "Most replayed" curve, and
+     * [mvIdFor]'s pairing.
+     */
+    private fun buildPrism(clips: ClipRepository, dir: File): PrismClips {
+        val clipDir = File(dir, "clips")
+        runCatching { clipDir.mkdirs() }
+        val files = ClipFiles(recentDir = clipDir, savedDir = clipDir, recentBudget = { 160L * 1024 * 1024 })
+        val net = object : ClipFinder.Net {
+            override suspend fun findVideo(song: Song): String? =
+                if (song.isVideo) song.videoId else mvIdFor(song)
+
+            override suspend fun videoType(videoId: String): String? = videoTypes[videoId]
+
+            override suspend fun player(videoId: String): PlayerInfo {
+                val raw = InnerTubeXResolver.playerAnswer(videoId)
+                    ?: throw IOException("no visionOS player answer for $videoId")
+                // The fetch that follows takes this answer rather than asking again.
+                prismAnswers.put(videoId, raw)
+                (raw["videoDetails"] as? JsonObject)
+                    ?.get("musicVideoType")?.jsonPrimitive?.contentOrNull
+                    ?.let { videoTypes[videoId] = it }
+                return PlayerInfo.parse(raw)
+            }
+
+            override suspend fun frames(board: com.music.bitchord.data.canvas.prism.Storyboard) =
+                ClipFinder.fetchFrames(OkHttpClipHttp, board, prismSheetDecoder)
+
+            override suspend fun heatmap(videoId: String): PrismHeatmap? {
+                val context = appContext ?: return null
+                return try {
+                    BestParts.ensureLoaded(context)
+                    BestParts.heatmapForId(videoId)?.let { PrismHeatmap(it.segmentMs, it.intensity) }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    null
+                }
+            }
+        }
+        val finder = ClipFinder(net)
+        val fetcher = PrismClipFetcher(
+            http = Http.client,
+            player = { id -> InnerTubeXResolver.playerAnswer(id) ?: throw IOException("no player answer for $id") },
+            files = files,
+            answers = prismAnswers,
+        )
+        return PrismClips(
+            repository = clips,
+            finder = finder,
+            fetcher = fetcher,
+            files = files,
+            times = prismTimes,
+            log = { message -> Log.d(TAG, message) },
+            refiner = ClipDecode,
+        )
+    }
+
+    /** The storyboard sheets Prism's finder scores, through BitChord's Bitmap decoder. */
+    private val prismSheetDecoder = SheetDecoder { bytes ->
+        decoder.decode(bytes)?.let { image ->
+            Sheet(
+                width = image.width,
+                height = image.height,
+                luma = IntArray(image.argb.size) { SheetDecoder.luma(image.argb[it]) },
+            )
+        }
     }
 
     /**
@@ -503,6 +602,11 @@ object YoutubeHighlightCanvas {
     suspend fun prefetch(song: Song) {
         if (!YT_VIDEO_ID.matches(song.videoId)) return
         if (!allowed(song)) return
+        if (USE_PRISM_PIPELINE) {
+            mvIdFor(song, PREFETCH_MV_RESOLVE_TIMEOUT_MS) ?: return
+            prism?.prefetch(song, PRISM_MAX_HEIGHT, { true })
+            return
+        }
         // A prefetch is out of the listener's way, so it may wait longer for
         // the catalogue search than the player's own lookup does.
         if (resolveTimeoutLogged.compareAndSet(false, true)) {
@@ -518,9 +622,14 @@ object YoutubeHighlightCanvas {
 
     /** The highlight loop for [song], or null. Never throws. */
     suspend fun search(song: Song): CanvasArtwork? {
-        val pipeline = loop ?: return null
         if (!YT_VIDEO_ID.matches(song.videoId)) return null
         if (!allowed(song)) return null
+        if (USE_PRISM_PIPELINE) {
+            val pipeline = prism ?: return null
+            mvIdFor(song) ?: return null
+            return pipeline.fetch(song, PRISM_MAX_HEIGHT, { true })
+        }
+        val pipeline = loop ?: return null
         val musicVideo = mvIdFor(song) ?: return null
         val clip = pipeline.find(musicVideo) ?: return null
         val file = clip.file ?: return null
@@ -540,6 +649,9 @@ object YoutubeHighlightCanvas {
 
     /** The tallest picture worth cutting: a highlight is shown small. */
     private const val STREAM_MAX_HEIGHT = 480
+
+    /** Prism's ladder, capped the same way: the highlight is shown small. */
+    private const val PRISM_MAX_HEIGHT = 480
 
     /** Clients to ask for a stream before giving up on an MP4 for this track. */
     private const val MAX_STREAM_TRIES = 4
