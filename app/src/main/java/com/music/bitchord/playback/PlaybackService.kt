@@ -132,6 +132,7 @@ import com.music.bitchord.data.Http
 import com.music.bitchord.auth.SignedIn
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.NerdStats
+import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.discord.DiscordRPC
 import com.music.bitchord.data.discord.discordAudioQualityLine
@@ -2044,6 +2045,7 @@ class PlaybackService : MediaLibraryService() {
 
         reportProgress()
         reportWallpaperPlayhead()
+        watchWallpaperCanvas()
         watchDirectWindow()
 
         val controller = createCrossfadeController()
@@ -4641,6 +4643,10 @@ class PlaybackService : MediaLibraryService() {
         // Covers crossfades too: a blended advance never reaches
         // onMediaItemTransition, and [adoptPlayer] calls this handler by hand.
         publishWidgetState()
+        // The lock screen follows the queue from here rather than from the
+        // activity's effect: with the phone locked nothing is composed, and a
+        // clip that outlived its song is exactly what that left behind.
+        publishWallpaperSong(mediaItem?.toSong())
         loadLyricsForCurrentTrack()
         if (exoPlayer.isPlaying) startLyricsTicker()
     }
@@ -7502,7 +7508,7 @@ class PlaybackService : MediaLibraryService() {
                 // between these reports on its own frame clock.
                 if (player != null) {
                     player.currentMediaItem?.toSong()?.let {
-                        LiveWallpaperBridge.publishSong(this@PlaybackService, it)
+                        publishWallpaperSong(it)
                     }
                     LiveWallpaperBridge.publishPlayback(
                         positionMs = player.currentPosition,
@@ -7599,6 +7605,164 @@ class PlaybackService : MediaLibraryService() {
             }
         }
     }
+
+    /** The song the lock-screen clip belongs to, so a change can take it down. */
+    private var wallpaperCanvasSongId: String? = null
+
+    /** The one lookup in flight; a new track or a settings change replaces it. */
+    private var wallpaperCanvasJob: Job? = null
+
+    /** What was last written for this song, so a line is logged once per song. */
+    private var wallpaperCanvasLogged: String? = null
+
+    /**
+     * Hands the wallpaper the track, and drops the clip when it is a new one.
+     *
+     * A clip that outlives its song is the one thing on the lock screen that
+     * reads as a bug, so it goes as soon as the queue moves — before the new
+     * lookup has answered anything — and the still cover stands in until it
+     * does. The lookup itself is [resolveWallpaperCanvas], driven by
+     * [watchWallpaperCanvas]. Publishing from here rather than from the
+     * activity's effect is what keeps the lock screen right with nothing
+     * composed.
+     */
+    private fun publishWallpaperSong(song: Song?) {
+        LiveWallpaperBridge.publishSong(this, song)
+        val id = song?.videoId
+        if (id == wallpaperCanvasSongId) return
+        wallpaperCanvasSongId = id
+        wallpaperCanvasLogged = null
+        LiveWallpaperBridge.canvasUrl.value = null
+        wallpaperCanvasJob?.cancel()
+        wallpaperCanvasJob = null
+    }
+
+    /**
+     * Keeps the lock-screen clip in step with the queue, the switches and the
+     * wallpaper being applied at all.
+     *
+     * Every provider, ordering and gate is [CanvasRepository]'s own: this only
+     * decides when to ask it, so the lock screen and the player can never
+     * disagree about where a clip comes from or what the listener allowed.
+     */
+    private fun watchWallpaperCanvas() {
+        // The switches that decide whether a clip may be resolved at all, and
+        // those that change which clip the repository would answer with.
+        val switches = combine(
+            AppSettings.liveMediaCoverEnabled,
+            AppSettings.animatedLiveCoverEnabled,
+            AppSettings.liveCoverLyricsEnabled,
+            AppSettings.animatedCanvas,
+            AppSettings.canvasEnabled,
+        ) { live, animated, lyrics, animatedCanvas, canvas ->
+            listOf(live, animated, lyrics, animatedCanvas, canvas)
+        }
+        val triggers = combine(
+            switches,
+            AppSettings.disableSpotifyCanvas,
+            AppSettings.effectivePrioritizeSpotifyCanvas,
+            AppSettings.canvasOverCellular,
+            LiveWallpaperBridge.song.map { it?.videoId },
+        ) { _, _, _, _, _ -> Unit }
+        scope.launch {
+            triggers.collect { resolveWallpaperCanvas() }
+        }
+        // [BitChordLiveWallpaperService.isActive] is a plain flag the engine
+        // sets when it is shown, not a flow: picking it on the picker screen
+        // has to reach the resolver too, and a two-second poll costs nothing.
+        scope.launch {
+            var wasActive = false
+            while (isActive) {
+                val active = BitChordLiveWallpaperService.isActive
+                if (active != wasActive) {
+                    wasActive = active
+                    resolveWallpaperCanvas()
+                }
+                delay(WALLPAPER_ACTIVE_POLL_MS)
+            }
+        }
+    }
+
+    /**
+     * Resolves the wallpaper's clip for the current song, once.
+     *
+     * Runs off the main thread, reuses whatever the player already worked out
+     * (the cellular switch governs fetches, not a loop that is already known),
+     * and writes the URL only while the song that was asked about is still
+     * playing. A wallpaper that is not applied, or live lyrics that own the
+     * screen, means no lookup and no clip at all.
+     */
+    private fun resolveWallpaperCanvas() {
+        wallpaperCanvasJob?.cancel()
+        wallpaperCanvasJob = null
+        val song = LiveWallpaperBridge.song.value
+        val blocked = when {
+            !AppSettings.liveMediaCoverEnabled.value -> "off"
+            AppSettings.liveCoverLyricsEnabled.value -> "lyrics"
+            !BitChordLiveWallpaperService.isActive -> "inactive"
+            song == null || song.videoId.isBlank() -> "none"
+            else -> null
+        }
+        if (blocked != null) {
+            if (LiveWallpaperBridge.canvasUrl.value != null) {
+                LiveWallpaperBridge.canvasUrl.value = null
+            }
+            logWallpaperCanvas(song?.videoId, "no canvas ($blocked)")
+            return
+        }
+        val current = song ?: return
+        val videoId = current.videoId
+        wallpaperCanvasJob = scope.launch(Dispatchers.IO) {
+            // A loop already worked out plays wherever it is: the cellular
+            // switch only governs new fetches, which [CanvasRepository] makes
+            // as one decision for every provider.
+            val known = CanvasRepository.cached(current)
+            var answered = true
+            val found = known ?: run {
+                answered = false
+                withTimeoutOrNull(WALLPAPER_CANVAS_TIMEOUT_MS) {
+                    CanvasRepository.canvasFor(current).also { answered = true }
+                }
+            }
+            // The queue may have moved on while the lookup ran, and a clip for
+            // the track before this one is not something to show now.
+            if (LiveWallpaperBridge.song.value?.videoId != videoId) return@launch
+            val url = (found?.portraitUrl ?: found?.url)?.takeIf { it.isNotBlank() }
+            if (found == null || url == null) {
+                LiveWallpaperBridge.canvasUrl.value = null
+                logWallpaperCanvas(videoId, if (answered) "no canvas (none)" else "no canvas (timeout)")
+                return@launch
+            }
+            LiveWallpaperBridge.canvasUrl.value = url
+            logWallpaperCanvas(videoId, "canvas ${found.source.name.lowercase()} ${wallpaperScheme(url)}")
+        }
+    }
+
+    /** One line per song into the in-app canvas log, which is also logcat. */
+    private fun logWallpaperCanvas(videoId: String?, result: String) {
+        val key = "$videoId|$result"
+        if (wallpaperCanvasLogged == key) return
+        wallpaperCanvasLogged = key
+        DebugLog.d(
+            WALLPAPER_LOG_TAG,
+            if (videoId == null) "wallpaper: no canvas (none)" else "wallpaper: $result for $videoId",
+        )
+    }
+
+    /**
+     * `hls` for a playlist, otherwise the URL's own scheme (https, file,
+     * content).
+     *
+     * The playlist is called out rather than left as `https` because the
+     * wallpaper's video path treats one differently from a plain file, and
+     * that is the distinction worth reading back.
+     */
+    private fun wallpaperScheme(url: String): String =
+        if (url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)) {
+            "hls"
+        } else {
+            Uri.parse(url).scheme ?: "unknown"
+        }
 
     /**
      * Pause when the sleep timer runs out.
@@ -10797,6 +10961,15 @@ class PlaybackService : MediaLibraryService() {
 
         /** Not lyrics, not playing, or no wallpaper applied: nothing needs the clock. */
         const val LIVE_LYRICS_IDLE_MS = 500L
+
+        /** The tag the wallpaper's own lines are filed under in the canvas log. */
+        const val WALLPAPER_LOG_TAG = "LiveWallpaper"
+
+        /** How long the lock-screen clip lookup may take before it is given up on. */
+        const val WALLPAPER_CANVAS_TIMEOUT_MS = 20_000L
+
+        /** How often the resolver notices the wallpaper being applied or removed. */
+        const val WALLPAPER_ACTIVE_POLL_MS = 2_000L
 
         /** How often [driveDirectWindow] checks whether the next track's window has opened. */
         const val DIRECT_WINDOW_STEP_MS = 500L

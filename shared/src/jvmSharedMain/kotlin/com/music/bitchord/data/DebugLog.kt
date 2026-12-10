@@ -36,6 +36,7 @@ object DebugLog {
         "SpotifyCanvas",
         "TidalCanvas",
         "CommunityCanvas",
+        "LiveWallpaper",
     )
 
     /** How many canvas lines the buffer holds before the oldest is dropped. */
