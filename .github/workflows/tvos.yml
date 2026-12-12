@@ -89,6 +89,8 @@ jobs:
 
       - name: Build BitChordTV and BitChordTopShelf
         run: |
+          set -o pipefail
+          mkdir -p build/tvos
           xcodebuild \
             -project tvosApp/BitChordTV.xcodeproj \
             -scheme BitChordTV \
@@ -98,7 +100,18 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build
+            build 2>&1 | tee build/tvos/xcodebuild-sim.log
+
+      # GitHub needs a token to download step logs, so the failure reason is
+      # repeated as an annotation on the run, which is readable without one.
+      - name: Report the simulator build errors
+        if: failure()
+        run: |
+          LOG=build/tvos/xcodebuild-sim.log
+          [ -f "$LOG" ] || exit 0
+          grep -E "error:|The following build commands failed" "$LOG" | head -20 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
 
       # The simulator build above proves the Swift compiles; this is the build
       # that can actually be sideloaded. It is unsigned on purpose — the
