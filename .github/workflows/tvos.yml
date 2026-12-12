@@ -7,6 +7,11 @@ name: tvOS
 on:
   workflow_dispatch:
   push:
+    # A release tag must reach the archive and .ipa steps below; path filters
+    # are not evaluated for tag pushes, and without this list a v* tag would
+    # not start the workflow at all.
+    tags:
+      - "v*"
     paths:
       - "shared/src/tvosMain/**"
       - "shared/src/commonMain/**"
