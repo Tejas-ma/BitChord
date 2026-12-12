@@ -109,9 +109,16 @@ jobs:
         run: |
           LOG=build/tvos/xcodebuild-sim.log
           [ -f "$LOG" ] || exit 0
-          grep -E "error:|The following build commands failed" "$LOG" | head -20 | while IFS= read -r line; do
+          # The undefined-symbol block names the missing library, and the plain
+          # `ld:` line alone does not, so read that block first.
+          grep -A8 -m1 "Undefined symbols" "$LOG" | head -10 | while IFS= read -r line; do
             echo "::error::$line"
           done
+          grep -E "error:|ld: |framework not found|not found for architecture|building for" "$LOG" \
+            | head -10 \
+            | while IFS= read -r line; do
+                echo "::error::$line"
+              done
 
       # The simulator build above proves the Swift compiles; this is the build
       # that can actually be sideloaded. It is unsigned on purpose — the
