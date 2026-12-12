@@ -51,7 +51,13 @@ final class TopShelfContentProvider: TVTopShelfContentProvider {
         // play link: unique per track and stable across reloads. It is set by
         // the designated initializer — the property itself is read-only.
         let card = TVTopShelfSectionedItem(identifier: item.playUrl())
-        card.setImageURL(imageURL, for: .square1x1)
+        // A sectioned item's shape is a property; its images are keyed by
+        // screen scale, not by that shape. `TVTopShelfSectionedItem.ImageShape`
+        // has only .square, .poster and .hdtv, and `setImageURL(_:for:)` takes
+        // `TVTopShelfItem.ImageTraits`.
+        card.imageShape = .square
+        card.setImageURL(imageURL, for: .screenScale1x)
+        card.setImageURL(imageURL, for: .screenScale2x)
         card.displayAction = TVTopShelfAction(url: action)
         return card
     }
@@ -59,6 +65,7 @@ final class TopShelfContentProvider: TVTopShelfContentProvider {
     private static func fallbackContent() -> TVTopShelfContent? {
         guard let action = URL(string: fallbackLink) else { return nil }
         let card = TVTopShelfSectionedItem(identifier: fallbackLink)
+        card.imageShape = .square
         card.displayAction = TVTopShelfAction(url: action)
         let section = TVTopShelfItemCollection(items: [card])
         return TVTopShelfSectionedContent(sections: [section])
