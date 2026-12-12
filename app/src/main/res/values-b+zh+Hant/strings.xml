@@ -208,6 +208,8 @@
     <string name="theme">主題</string>
     <string name="reduce_animation">減少動畫</string>
     <string name="reduce_animation_subtitle">讓主播放器的漸變保持靜止，而不是流動</string>
+    <string name="startup_animation">Startup animation</string>
+    <string name="startup_animation_subtitle">Plays the BitChord entrance once each time the app starts</string>
     <string name="reduce_dynamic_blur">減少動態模糊</string>
     <string name="reduce_dynamic_blur_subtitle">在整個應用中用純色填充替代磨砂玻璃效果</string>
     <string name="disable_blend_effects">關閉混合效果</string>

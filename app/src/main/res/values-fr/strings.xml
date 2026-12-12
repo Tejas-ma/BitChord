@@ -215,6 +215,8 @@
     <string name="theme">Thème</string>
     <string name="reduce_animation">Réduire les animations</string>
     <string name="reduce_animation_subtitle">Fige le dégradé du lecteur principal au lieu de le faire dériver</string>
+    <string name="startup_animation">Startup animation</string>
+    <string name="startup_animation_subtitle">Plays the BitChord entrance once each time the app starts</string>
     <string name="reduce_dynamic_blur">Réduire le flou dynamique</string>
     <string name="reduce_dynamic_blur_subtitle">Remplace le verre dépoli par des couleurs unies dans toute l\'application</string>
     <string name="disable_blend_effects">Désactiver les effets de fusion</string>

@@ -214,6 +214,8 @@
     <string name="theme">थीम</string>
     <string name="reduce_animation">एनिमेशन कम करें</string>
     <string name="reduce_animation_subtitle">मुख्य प्लेयर के ग्रेडिएंट को बहने के बजाय स्थिर रखता है</string>
+    <string name="startup_animation">Startup animation</string>
+    <string name="startup_animation_subtitle">Plays the BitChord entrance once each time the app starts</string>
     <string name="reduce_dynamic_blur">डायनामिक ब्लर कम करें</string>
     <string name="reduce_dynamic_blur_subtitle">पूरे ऐप में फ्रॉस्टेड ग्लास की जगह ठोस रंग लगाता है</string>
     <string name="disable_blend_effects">ब्लेंड इफ़ेक्ट बंद करें</string>

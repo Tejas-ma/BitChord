@@ -212,6 +212,8 @@
     <string name="theme">Motyw</string>
     <string name="reduce_animation">Zmniejsz animację</string>
     <string name="reduce_animation_subtitle">Zatrzymuje gradient głównego odtwarzacza zamiast dryfowania</string>
+    <string name="startup_animation">Startup animation</string>
+    <string name="startup_animation_subtitle">Plays the BitChord entrance once each time the app starts</string>
     <string name="reduce_dynamic_blur">Zmniejsz rozmycie dynamiczne</string>
     <string name="reduce_dynamic_blur_subtitle">Zastępuje matowe szkło jednolitymi wypełnieniami w całej aplikacji</string>
     <string name="disable_blend_effects">Wyłącz efekty mieszania</string>
