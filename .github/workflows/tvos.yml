@@ -12,6 +12,10 @@ on:
     # not start the workflow at all.
     tags:
       - "v*"
+    # Keep branch pushes matching: a `tags` list without `branches` makes
+    # GitHub treat the trigger as tag-only.
+    branches:
+      - "**"
     paths:
       - "shared/src/tvosMain/**"
       - "shared/src/commonMain/**"
