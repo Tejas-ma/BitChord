@@ -83,13 +83,13 @@ struct NowPlayingView: View {
 
     private var scrubber: some View {
         VStack(spacing: 8) {
-            Slider(
-                value: Binding(
-                    get: { min(player.position, max(player.duration, 1)) },
-                    set: { player.seek(to: $0) }
-                ),
-                in: 0...max(player.duration, 1)
+            // tvOS has no Slider; the progress bar shows the position and the
+            // ±15 s buttons in the transport row do the seeking.
+            ProgressView(
+                value: min(player.position, max(player.duration, 1)),
+                total: max(player.duration, 1)
             )
+            .tint(.white)
             HStack {
                 Text(timeText(player.position))
                 Spacer()
