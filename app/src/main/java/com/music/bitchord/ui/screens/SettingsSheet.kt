@@ -273,6 +273,7 @@ fun SettingsScreen(
     val bestPart by AppSettings.showBestPart.collectAsStateWithLifecycle()
     val listenTogetherButton by AppSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val startupAnimation by AppSettings.startupAnimation.collectAsStateWithLifecycle()
     val liveMediaCover by AppSettings.liveMediaCoverEnabled.collectAsStateWithLifecycle()
     val animatedLiveCover by AppSettings.animatedLiveCoverEnabled.collectAsStateWithLifecycle()
     val liveCoverLyrics by AppSettings.liveCoverLyricsEnabled.collectAsStateWithLifecycle()
@@ -1195,6 +1196,21 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setReduceAnimation(!reduceAnimation) },
+                )
+            }
+            val startupAnimationTitle = stringResource(R.string.startup_animation)
+            row(startupAnimationTitle, "motion", "launch", "entrance") {
+                SettingsRow(
+                    icon = SfIcons.Play,
+                    title = startupAnimationTitle,
+                    subtitle = stringResource(R.string.startup_animation_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = startupAnimation,
+                            onCheckedChange = AppSettings::setStartupAnimation,
+                        )
+                    },
+                    onClick = { AppSettings.setStartupAnimation(!startupAnimation) },
                 )
             }
             val reduceDynamicBlurTitle = stringResource(R.string.reduce_dynamic_blur)

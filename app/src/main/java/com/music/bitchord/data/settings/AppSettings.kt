@@ -503,6 +503,9 @@ object AppSettings {
     /** Freezes the main player's mesh gradient instead of letting it drift/crossfade. */
     val reduceAnimation = MutableStateFlow(false)
 
+    /** Plays the short entrance animation once per cold start. */
+    val startupAnimation = MutableStateFlow(true)
+
     /**
      * Breathes the sleeve, blooms its colours behind it and follows track
      * changes with the lock-screen wallpaper. Off by default: it is the one
@@ -1223,6 +1226,7 @@ object AppSettings {
         showBestPart.value = prefs.getBoolean(KEY_BEST_PART, true)
         showListenTogetherButton.value = prefs.getBoolean(KEY_LISTEN_TOGETHER_BUTTON, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
+        startupAnimation.value = prefs.getBoolean(KEY_STARTUP_ANIMATION, true)
         liveMediaCoverEnabled.value = prefs.getBoolean(KEY_LIVE_MEDIA_COVER, false)
         animatedLiveCoverEnabled.value = prefs.getBoolean(KEY_ANIMATED_LIVE_COVER, false)
         liveCoverLyricsEnabled.value = prefs.getBoolean(KEY_LIVE_COVER_LYRICS, false)
@@ -1700,6 +1704,11 @@ object AppSettings {
     fun setAppFont(value: AppFont) {
         appFont.value = value
         prefs.edit().putString(KEY_APP_FONT, value.name).apply()
+    }
+
+    fun setStartupAnimation(value: Boolean) {
+        startupAnimation.value = value
+        prefs.edit().putBoolean(KEY_STARTUP_ANIMATION, value).apply()
     }
 
     fun setReduceAnimation(value: Boolean) {
@@ -2694,6 +2703,7 @@ object AppSettings {
     private const val KEY_LISTEN_TOGETHER_BUTTON = "show_listen_together_button"
     private const val KEY_CACHE_LIMIT = "audio_cache_limit_bytes"
     private const val KEY_REDUCE_ANIMATION = "reduce_animation"
+    private const val KEY_STARTUP_ANIMATION = "startup_animation"
     private const val KEY_LIVE_MEDIA_COVER = "live_media_cover_enabled"
     private const val KEY_ANIMATED_LIVE_COVER = "animated_live_cover_enabled"
     private const val KEY_LIVE_COVER_LYRICS = "live_cover_lyrics_enabled"

@@ -525,6 +525,9 @@ class MainActivity : AppCompatActivity() {
                 }
                 }
             }
+            // Drawn last, over the whole app. The app loads underneath it and
+            // is never held back for it.
+            com.music.bitchord.ui.entrance.EntranceOverlay()
         }
     }
 

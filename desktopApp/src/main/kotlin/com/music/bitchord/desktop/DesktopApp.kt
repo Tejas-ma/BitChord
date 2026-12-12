@@ -7365,6 +7365,16 @@ private fun DesktopSettingsScreen(
                         ],
                         onClick = onOpenThemes,
                     )
+                    val startupAnimation by DesktopAppearanceSettings.startupAnimation.collectAsState()
+                    SettingsToggle(
+                        DesktopStrings["startup_animation", "Startup animation"],
+                        DesktopStrings[
+                            "startup_animation_subtitle",
+                            "Plays the BitChord entrance once each time the app starts",
+                        ],
+                        startupAnimation,
+                        DesktopAppearanceSettings::setStartupAnimation,
+                    )
                     val reduceDynamicBlur by DesktopAppearanceSettings.reduceDynamicBlur.collectAsState()
                     SettingsToggle(
                         DesktopStrings["reduce_dynamic_blur", "Reduce dynamic blur"],

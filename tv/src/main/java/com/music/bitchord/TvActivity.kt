@@ -51,6 +51,9 @@ class TvActivity : ComponentActivity() {
                     )
                 }
             }
+            // The TV has the landscape framing only; D-pad Select and Back
+            // skip it.
+            com.music.bitchord.ui.entrance.EntranceOverlay(landscapeOnly = true)
         }
     }
 

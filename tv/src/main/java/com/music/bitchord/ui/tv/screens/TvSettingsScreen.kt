@@ -90,6 +90,7 @@ fun TvSettingsScreen(
     val uiScale by TvSettings.tvUiScale.collectAsState()
     val refreshRate by TvRefreshRateController.preference.collectAsState()
     val reduceMotion by AppSettings.reduceAnimation.collectAsState()
+    val startupAnimation by AppSettings.startupAnimation.collectAsState()
     val reduceTransparency by AppSettings.reduceDynamicBlur.collectAsState()
 
     var blurb by remember { mutableStateOf(DefaultBlurb) }
@@ -318,6 +319,14 @@ fun TvSettingsScreen(
                     value = onOff(reduceMotion),
                     onFocused = { blurb = "Calms the moving background and other decorative animation." },
                     onClick = { AppSettings.setReduceAnimation(!reduceMotion) },
+                )
+            }
+            item {
+                TvListRow(
+                    title = "Startup animation",
+                    value = onOff(startupAnimation),
+                    onFocused = { blurb = "Plays the BitChord entrance once each time the app starts." },
+                    onClick = { AppSettings.setStartupAnimation(!startupAnimation) },
                 )
             }
             item {

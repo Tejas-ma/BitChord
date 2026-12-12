@@ -15,6 +15,7 @@ internal object DesktopAppearanceSettings {
         MutableStateFlow(DesktopPersistence().boolean(key, default))
 
     private val _reduceAnimation = flag(KEY_REDUCE_ANIMATION, false)
+    private val _startupAnimation = flag(KEY_STARTUP_ANIMATION, true)
     private val _reduceDynamicBlur = flag(KEY_REDUCE_DYNAMIC_BLUR, false)
     private val _hideVolumeBar = flag(KEY_HIDE_VOLUME_BAR, false)
     private val _ambientBackdrop = flag(KEY_AMBIENT_BACKDROP, false)
@@ -37,6 +38,9 @@ internal object DesktopAppearanceSettings {
 
     /** Freezes the main player's gradient instead of drifting. */
     val reduceAnimation: StateFlow<Boolean> = _reduceAnimation
+
+    /** Plays the short entrance animation once per app launch. */
+    val startupAnimation: StateFlow<Boolean> = _startupAnimation
 
     /** Swaps frosted glass for solid fills across the app. */
     val reduceDynamicBlur: StateFlow<Boolean> = _reduceDynamicBlur
@@ -66,6 +70,8 @@ internal object DesktopAppearanceSettings {
     val prioritizeSpotifyCanvas: StateFlow<Boolean> = _prioritizeSpotifyCanvas
 
     fun setReduceAnimation(value: Boolean) = write(KEY_REDUCE_ANIMATION, value, _reduceAnimation)
+
+    fun setStartupAnimation(value: Boolean) = write(KEY_STARTUP_ANIMATION, value, _startupAnimation)
 
     fun setReduceDynamicBlur(value: Boolean) = write(KEY_REDUCE_DYNAMIC_BLUR, value, _reduceDynamicBlur)
 
@@ -100,6 +106,7 @@ internal object DesktopAppearanceSettings {
     }
 
     internal const val KEY_REDUCE_ANIMATION = "reduce_animation"
+    internal const val KEY_STARTUP_ANIMATION = "startup_animation"
     internal const val KEY_REDUCE_DYNAMIC_BLUR = "reduce_dynamic_blur"
     internal const val KEY_HIDE_VOLUME_BAR = "hide_volume_bar"
     internal const val KEY_AMBIENT_BACKDROP = "ambient_backdrop"

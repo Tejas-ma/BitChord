@@ -218,6 +218,7 @@ private fun desktopMain() = application {
                 LocalLayoutDirection provides LayoutDirection.Ltr,
             ) {
                 BitChordDesktopApp()
+                DesktopEntrance.Overlay(window)
             }
         }
     }
