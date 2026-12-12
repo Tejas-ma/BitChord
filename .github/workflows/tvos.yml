@@ -126,7 +126,7 @@ jobs:
       # workflow holds no signing identity — so the .ipa installs only where
       # unsigned builds are accepted, or after the user signs it themselves.
       - name: Archive for generic tvOS
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/Devlopment'
         run: |
           xcodebuild archive \
             -project tvosApp/BitChordTV.xcodeproj \
@@ -140,7 +140,7 @@ jobs:
             CODE_SIGN_IDENTITY=""
 
       - name: Package the unsigned device .ipa
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/Devlopment'
         run: |
           APP=$(find build/tvos/BitChordTV.xcarchive/Products/Applications -maxdepth 1 -name 'BitChordTV.app' -print -quit)
           [ -n "$APP" ] || { echo "::error::the tvOS archive has no BitChordTV.app"; exit 1; }
@@ -154,7 +154,7 @@ jobs:
           ls -lh build/tvos/BitChord-tvOS.ipa
 
       - name: Upload the unsigned device .ipa
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/Devlopment'
         uses: actions/upload-artifact@v4
         with:
           name: BitChord-tvOS-device.ipa
@@ -163,7 +163,7 @@ jobs:
           retention-days: 14
 
       - name: Package the unsigned tvOS app
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/Devlopment'
         run: |
           APP=$(find build/tvos/Build/Products -maxdepth 3 -name 'BitChordTV.app' -print -quit)
           [ -n "$APP" ] || { echo "::error::the tvOS app was not built"; exit 1; }
@@ -176,7 +176,7 @@ jobs:
           ls -lh build/BitChord-tvOS.ipa
 
       - name: Upload the unsigned tvOS app
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/Devlopment'
         uses: actions/upload-artifact@v4
         with:
           name: BitChord-tvOS.ipa
