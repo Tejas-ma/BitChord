@@ -225,25 +225,36 @@ fun EntranceOverlay(landscapeOnly: Boolean = false) {
             player.volume = 0f
             player.setVideoTextureView(view)
             val res = if (portrait) R.raw.entrance_portrait else R.raw.entrance_landscape
-            val startedAt = SystemClock.elapsedRealtime()
             player.setMediaItem(MediaItem.fromUri(Uri.parse("android.resource://${context.packageName}/$res")))
             player.repeatMode = Player.REPEAT_MODE_OFF
+            // Prepared paused. The clip's clock used to start here, while the
+            // decoder was still warming up: the first frame to reach the screen
+            // was already 935 ms into a 3.4 s clip, so the opening second was
+            // never seen. Waiting for frame 0 first makes the clip start where
+            // it was cut.
+            val preparedAt = SystemClock.elapsedRealtime()
             player.prepare()
-            player.play()
 
             // Only "no first frame" is on a clock. Once a frame is up, the clip
             // runs to its end.
-            val arrived = withTimeoutOrNull(FIRST_FRAME_TIMEOUT_MS) {
-                runCatching { rendered.await() }.isSuccess
-            } ?: false
+            var arrived = awaitFirstFrame(rendered)
+            if (!arrived) {
+                // Some decoders only paint once playing. Fall back to the old
+                // order rather than lose the clip.
+                player.play()
+                arrived = awaitFirstFrame(rendered)
+            }
             if (!arrived) {
                 remove("no first frame")
                 return@LaunchedEffect
             }
             firstFrame = true
-            val afterMs = SystemClock.elapsedRealtime() - startedAt
-            entranceLog("first frame $afterMs")
-            delay((FADE_FROM_MS - afterMs).coerceAtLeast(0L))
+            val waitMs = SystemClock.elapsedRealtime() - preparedAt
+            entranceLog("first frame after ${waitMs} ms")
+            // Now, and only now, does the clip's own time begin: prepared and
+            // paused, frame 0 is already on screen when playback starts.
+            player.play()
+            delay(FADE_FROM_MS)
             fading = true
             delay(FADE_MS)
             remove("finished")
@@ -319,6 +330,12 @@ fun EntranceOverlay(landscapeOnly: Boolean = false) {
         }
     }
 }
+
+/** Waits for the first frame; false on the timeout or a player error. */
+private suspend fun awaitFirstFrame(rendered: CompletableDeferred<Unit>): Boolean =
+    withTimeoutOrNull(FIRST_FRAME_TIMEOUT_MS) {
+        runCatching { rendered.await() }.isSuccess
+    } ?: false
 
 /** True for a plain launcher start: no share, deep link, widget or notification request. */
 private fun isPlainLaunch(intent: Intent?): Boolean {

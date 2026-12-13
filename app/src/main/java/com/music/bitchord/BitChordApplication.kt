@@ -271,6 +271,10 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // waiting for the next play to trigger a flush. Off the joined thread:
         // a service that is slow to answer must not delay the first frame.
         ScrobbleRetry.flushAsync()
+        // The activity cannot start until this returns, and the system splash
+        // covers the screen until the activity draws: this mark is the floor
+        // under how soon the entrance can appear.
+        com.music.bitchord.data.Startup.mark("startup: application ready")
     }
 
     /**

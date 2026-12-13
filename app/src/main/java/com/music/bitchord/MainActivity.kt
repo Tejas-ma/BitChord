@@ -451,6 +451,7 @@ internal fun inPageOrder(shown: List<String>, page: List<String>): Boolean {
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.music.bitchord.data.Startup.mark("startup: activity onCreate")
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Before the composition, so a cold launch from a widget's artwork has
@@ -460,6 +461,15 @@ class MainActivity : AppCompatActivity() {
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
         setContent {
+            // The entrance is the first thing drawn, before the app's own screen
+            // composes. Composed together, the first frame waited for the whole
+            // of BitChordApp and the clip lost its opening second; drawn alone,
+            // it is up as soon as the window is.
+            var appReady by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                androidx.compose.runtime.withFrameNanos { }
+                appReady = true
+            }
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
@@ -516,12 +526,14 @@ class MainActivity : AppCompatActivity() {
                 // A measured constraint cannot be stale — it is the very width
                 // the split is about to be laid out in.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    BitChordApp(
-                        darkTheme = darkTheme,
-                        windowWidth = maxWidth,
-                        windowHeight = maxHeight,
-                        appBackdrop = appBackdrop,
-                    )
+                    if (appReady) {
+                        BitChordApp(
+                            darkTheme = darkTheme,
+                            windowWidth = maxWidth,
+                            windowHeight = maxHeight,
+                            appBackdrop = appBackdrop,
+                        )
+                    }
                 }
                 }
             }
