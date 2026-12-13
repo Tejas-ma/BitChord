@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.TextureView
@@ -19,6 +20,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -40,7 +42,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -53,6 +54,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.music.bitchord.R
 import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.settings.AppSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -60,21 +62,29 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** The video's own background, so the overlay and the first frame are the same colour. */
 private val EntranceBackground = Color(0xFF071115)
 
+/** Guards "no first frame" only. A frame that arrives is never cut by this. */
 private const val FIRST_FRAME_TIMEOUT_MS = 1_500L
 private const val FADE_FROM_MS = 3_100L
 private const val FADE_MS = 250L
-private const val POSTER_HOLD_MS = 400L
 
-private enum class EntrancePhase { Off, Poster, Video, Fading }
+private enum class EntrancePhase { Off, Video, Fading }
 
 /**
- * The entrance plays once per process. Rotation, a theme change or any other
- * recreation finds this already claimed and draws nothing.
+ * The entrance's life belongs to the process, not to the composition.
+ *
+ * Onboarding starts or ends, the theme changes, the activity is recreated:
+ * none of that may start, restart or cancel the clip. Only a fresh process
+ * clears [played], and only the overlay itself clears [running].
  */
-internal object EntranceSession {
+internal object EntranceState {
     @Volatile
-    private var played = false
+    var played = false
 
+    @Volatile
+    var running = false
+
+    /** Claims the one play this process gets. False when another already took it. */
+    @Synchronized
     fun claim(): Boolean {
         if (played) return false
         played = true
@@ -84,9 +94,22 @@ internal object EntranceSession {
 
 private fun entranceLog(message: String) = DebugLog.i("Entrance", "entrance: $message")
 
+/** Milliseconds since this process started: how late the entrance really is. */
+private fun sinceProcessStart(): Long = runCatching {
+    SystemClock.uptimeMillis() - Process.getStartUptimeMillis()
+}.getOrDefault(-1L)
+
+/**
+ * A mark on the entrance's timeline from outside it, so a device log can show
+ * whether something happened before, during or after the clip.
+ */
+internal fun entranceMark(message: String) =
+    entranceLog("$message at +${sinceProcessStart()} ms")
+
 /**
  * Plays `res/raw/entrance_*` over the app once per cold start. The app keeps
- * loading underneath: this only draws on top and never waits for anything.
+ * loading underneath: this only draws on top and never waits for anything,
+ * and it is composed outside every screen and outside onboarding's state.
  *
  * @param landscapeOnly the TV app has one framing; phones and tablets pick by
  *   the window's own shape.
@@ -97,32 +120,30 @@ fun EntranceOverlay(landscapeOnly: Boolean = false) {
     val activity = remember(context) { context.findActivity() } ?: return
     val enabled by AppSettings.startupAnimation.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
     val configuration = LocalConfiguration.current
     val portrait = !landscapeOnly && configuration.screenWidthDp < configuration.screenHeightDp
 
     var phase by remember { mutableStateOf(EntrancePhase.Off) }
+    var fading by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(false) }
     var firstFrame by remember { mutableStateOf(false) }
     var textureView by remember { mutableStateOf<TextureView?>(null) }
-    var alpha by remember { mutableFloatStateOf(1f) }
     val focus = remember { FocusRequester() }
 
-    // Leaving the screen releases the player at once, as the player itself is
-    // held only while its phase is alive.
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                done = true
-                phase = EntrancePhase.Off
-            }
+    // Ends the play and says why. Quiet when another path already spoke.
+    val remove: (String?) -> Unit = { reason ->
+        if (EntranceState.running) {
+            EntranceState.running = false
+            if (reason != null) entranceLog("removed ($reason)")
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        done = true
+        phase = EntrancePhase.Off
     }
 
+    // Only the first composition starts it. Nothing here reads onboarding,
+    // the navigator or any screen state.
     LaunchedEffect(Unit) {
+        entranceLog("composed at +${sinceProcessStart()} ms")
         if (!enabled) {
             entranceLog("skipped (setting off)")
             return@LaunchedEffect
@@ -135,18 +156,42 @@ fun EntranceOverlay(landscapeOnly: Boolean = false) {
             entranceLog("skipped (music playing)")
             return@LaunchedEffect
         }
-        if (!EntranceSession.claim()) return@LaunchedEffect
-        entranceLog("start ${if (portrait) "portrait" else "landscape"}")
-        phase = if (reduceAnimation || highPerformance || systemAnimationsOff(context)) {
-            EntrancePhase.Poster
-        } else {
-            EntrancePhase.Video
+        if (reduceAnimation || systemAnimationsOff(context)) {
+            entranceLog("skipped (reduce motion)")
+            return@LaunchedEffect
+        }
+        if (!EntranceState.claim()) return@LaunchedEffect
+        EntranceState.running = true
+        entranceLog("start ${if (portrait) "portrait" else "landscape"} at +${sinceProcessStart()} ms")
+        phase = EntrancePhase.Video
+    }
+
+    // Leaving the composition mid-play is the one removal no effect can see.
+    DisposableEffect(Unit) {
+        onDispose {
+            if (EntranceState.running) {
+                EntranceState.running = false
+                entranceLog("removed (composition left)")
+            }
         }
     }
 
+    // Backgrounding the app ends the play; it must not resume on return.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && EntranceState.running) {
+                runCatching { remove("backgrounded") }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     val skip: () -> Unit = {
-        if (phase == EntrancePhase.Video || phase == EntrancePhase.Poster) {
-            phase = EntrancePhase.Fading
+        if (phase == EntrancePhase.Video && !fading) {
+            entranceLog("removed (user skip)")
+            fading = true
         }
     }
     BackHandler(enabled = !done && phase != EntrancePhase.Off) { skip() }
@@ -163,8 +208,7 @@ fun EntranceOverlay(landscapeOnly: Boolean = false) {
                 .build()
         }.getOrNull()
         if (player == null) {
-            entranceLog("skipped (no player)")
-            phase = EntrancePhase.Fading
+            remove("no player")
             return@LaunchedEffect
         }
         try {
@@ -187,48 +231,41 @@ fun EntranceOverlay(landscapeOnly: Boolean = false) {
             player.prepare()
             player.play()
 
+            // Only "no first frame" is on a clock. Once a frame is up, the clip
+            // runs to its end.
             val arrived = withTimeoutOrNull(FIRST_FRAME_TIMEOUT_MS) {
                 runCatching { rendered.await() }.isSuccess
             } ?: false
             if (!arrived) {
-                entranceLog("skipped (no first frame)")
-                phase = EntrancePhase.Fading
+                remove("no first frame")
                 return@LaunchedEffect
             }
             firstFrame = true
             val afterMs = SystemClock.elapsedRealtime() - startedAt
             entranceLog("first frame $afterMs")
             delay((FADE_FROM_MS - afterMs).coerceAtLeast(0L))
-            phase = EntrancePhase.Fading
+            fading = true
+            delay(FADE_MS)
+            remove("finished")
+        } catch (cancel: CancellationException) {
+            throw cancel
         } catch (_: Throwable) {
-            entranceLog("skipped (playback failed)")
-            phase = EntrancePhase.Fading
+            remove("playback failed")
         } finally {
             runCatching { player.release() }
         }
     }
 
-    LaunchedEffect(phase) {
-        when (phase) {
-            EntrancePhase.Poster -> {
-                delay(POSTER_HOLD_MS)
-                phase = EntrancePhase.Fading
-            }
-
-            EntrancePhase.Fading -> {
-                delay(FADE_MS)
-                done = true
-                phase = EntrancePhase.Off
-                entranceLog("done")
-            }
-
-            else -> Unit
-        }
+    // A skip also fades, so the page underneath arrives the same way.
+    LaunchedEffect(fading) {
+        if (!fading) return@LaunchedEffect
+        delay(FADE_MS)
+        remove(null)
     }
 
     if (phase != EntrancePhase.Off && !done) {
         val shownAlpha by animateFloatAsState(
-            targetValue = if (phase == EntrancePhase.Fading) 0f else 1f,
+            targetValue = if (fading) 0f else 1f,
             animationSpec = tween(durationMillis = FADE_MS.toInt()),
             label = "entranceFade",
         )

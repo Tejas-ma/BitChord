@@ -6082,7 +6082,10 @@ private fun BitChordApp(
                 },
                 onNameChosen = ListenTogether::setNickname,
                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
-                onFinish = AppSettings::setOnboardingComplete,
+                onFinish = {
+                    com.music.bitchord.ui.entrance.entranceMark("onboarding finished")
+                    AppSettings.setOnboardingComplete()
+                },
             )
         }
 
