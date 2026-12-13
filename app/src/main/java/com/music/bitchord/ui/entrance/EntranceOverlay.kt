@@ -83,12 +83,30 @@ internal object EntranceState {
     @Volatile
     var running = false
 
+    /**
+     * Read by the root composition: the app composes only after this is true.
+     *
+     * Composing BitChordApp underneath the clip put the whole app's first
+     * composition, its view models and its media controller on the main thread
+     * while the clip was decoding and drawing. The clip dropped frames for the
+     * first seconds of every launch. The app is not delayed for long — the clip
+     * is 3.4 s — and it is the whole point of an entrance that nothing else is
+     * moving under it.
+     */
+    var finished by mutableStateOf(false)
+        private set
+
     /** Claims the one play this process gets. False when another already took it. */
     @Synchronized
     fun claim(): Boolean {
         if (played) return false
         played = true
         return true
+    }
+
+    /** Lets the app compose. Called once, by whoever ends the entrance. */
+    fun allowApp() {
+        if (!finished) finished = true
     }
 }
 
@@ -117,7 +135,12 @@ internal fun entranceMark(message: String) =
 @Composable
 fun EntranceOverlay(landscapeOnly: Boolean = false) {
     val context = LocalContext.current
-    val activity = remember(context) { context.findActivity() } ?: return
+    val activity = remember(context) { context.findActivity() }
+    if (activity == null) {
+        // Nothing to play over: never leave the app waiting for this.
+        LaunchedEffect(Unit) { EntranceState.allowApp() }
+        return
+    }
     val enabled by AppSettings.startupAnimation.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val configuration = LocalConfiguration.current
@@ -138,6 +161,8 @@ fun EntranceOverlay(landscapeOnly: Boolean = false) {
         }
         done = true
         phase = EntrancePhase.Off
+        // After the fade, so the app's first composition cannot stutter it.
+        EntranceState.allowApp()
     }
 
     // Only the first composition starts it. Nothing here reads onboarding,
@@ -146,33 +171,42 @@ fun EntranceOverlay(landscapeOnly: Boolean = false) {
         entranceLog("composed at +${sinceProcessStart()} ms")
         if (!enabled) {
             entranceLog("skipped (setting off)")
+            EntranceState.allowApp()
             return@LaunchedEffect
         }
         if (!isPlainLaunch(activity.intent)) {
             entranceLog("skipped (launch intent)")
+            EntranceState.allowApp()
             return@LaunchedEffect
         }
         if (musicPlaying(context)) {
             entranceLog("skipped (music playing)")
+            EntranceState.allowApp()
             return@LaunchedEffect
         }
         if (reduceAnimation || systemAnimationsOff(context)) {
             entranceLog("skipped (reduce motion)")
+            EntranceState.allowApp()
             return@LaunchedEffect
         }
-        if (!EntranceState.claim()) return@LaunchedEffect
+        if (!EntranceState.claim()) {
+            EntranceState.allowApp()
+            return@LaunchedEffect
+        }
         EntranceState.running = true
         entranceLog("start ${if (portrait) "portrait" else "landscape"} at +${sinceProcessStart()} ms")
         phase = EntrancePhase.Video
     }
 
     // Leaving the composition mid-play is the one removal no effect can see.
+    // The app must still come up: nothing is left to play over it.
     DisposableEffect(Unit) {
         onDispose {
             if (EntranceState.running) {
                 EntranceState.running = false
                 entranceLog("removed (composition left)")
             }
+            EntranceState.allowApp()
         }
     }
 

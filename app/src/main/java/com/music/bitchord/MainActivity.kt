@@ -470,6 +470,17 @@ class MainActivity : AppCompatActivity() {
                 androidx.compose.runtime.withFrameNanos { }
                 appReady = true
             }
+            // And the app waits for the clip to leave the screen. Held open behind
+            // it, BitChordApp's first composition, its view models and its media
+            // controller ran on the main thread while the clip decoded and drew,
+            // and the clip stuttered. The entrance is short and covers the wait.
+            // The timeout is only a guard: the overlay sets this on every path,
+            // including a skip and leaving the composition.
+            LaunchedEffect(Unit) {
+                delay(10_000)
+                com.music.bitchord.ui.entrance.EntranceState.allowApp()
+            }
+            val entranceDone = com.music.bitchord.ui.entrance.EntranceState.finished
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
@@ -526,7 +537,7 @@ class MainActivity : AppCompatActivity() {
                 // A measured constraint cannot be stale — it is the very width
                 // the split is about to be laid out in.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    if (appReady) {
+                    if (appReady && entranceDone) {
                         BitChordApp(
                             darkTheme = darkTheme,
                             windowWidth = maxWidth,
