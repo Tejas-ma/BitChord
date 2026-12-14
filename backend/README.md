@@ -183,7 +183,7 @@ leaves before the song ends.
 Server → client:
 
 ```jsonc
-{"type": "welcome", "you": {…}, "party": {…}, "serverMs": …}
+{"type": "welcome", "you": {…}, "party": {…}, "serverMs": …, "features": ["chat", "chat-e2ee"]}
 {"type": "pong",    "clientMs": …, "serverMs": …}
 {"type": "state",   "playback": {…}, "serverMs": …}
 {"type": "queue",   "queue": {"seq": 3, "index": 1, "items": [{…}]}, "serverMs": …}
@@ -191,6 +191,9 @@ Server → client:
 {"type": "error",   "error": "rate_limited", "message": "…"}
 {"type": "bye",     "reason": "left"}
 ```
+
+`features` is absent unless chat is enabled, so a client that does not know about
+it sees the frame it always saw. See **Chat** below.
 
 Every mutation bumps `playback.seq`. **Clients must ignore any state whose `seq`
 is not greater than the last one they applied** — that is what makes two people
@@ -220,6 +223,76 @@ the heartbeat was roughly twenty times the bytes of everything else combined,
 paid continuously, on other people's mobile data. Adding a field to `ToWire`
 that grows with the queue puts all of that straight back; put it in
 `QueueToWire` instead.
+
+## Chat
+
+Off by default. With `JAM_CHAT_ENABLED=false` no frame changes shape and a `chat`
+frame is ignored like any unknown type, exactly as before chat existed.
+
+The frame names and fields follow the reference `docs/PROTOCOL.md` of listen-hub
+(§12 plain chat, §13 encrypted chat), adapted to this server; see the entry in
+[NOTICE](../NOTICE). One addition: `n`, the per-party counter of accepted chat
+frames, so a client can tell a dropped frame from a re-ordered one. `atMs` is the
+server clock, as in the reference.
+
+Client → server:
+
+```jsonc
+{"type": "chat", "text": "hello"}
+{"type": "chat", "enc": 1, "nonce": "<base64url, 12 bytes, no padding>", "ct": "<base64url, no padding>"}
+```
+
+Server → client, to every connected member including the sender:
+
+```jsonc
+{"type": "chat", "memberId": "…", "displayName": "Alice", "text": "hello", "atMs": …, "n": 7}
+{"type": "chat", "memberId": "…", "displayName": "Alice", "enc": 1, "nonce": "…", "ct": "…", "atMs": …, "n": 8}
+```
+
+- **A party picks one kind at creation.** `POST /api/parties` takes
+  `"chatMode": "plain"` (the default) or `"e2ee"`. It is stored on the party,
+  never changes, and appears as `chatMode` in the snapshot (`welcome`,
+  `GET /api/parties/{code}`). A frame of the other kind is refused with
+  `chat_mode_mismatch`.
+- **Cleaning:** the text is trimmed, then every control character except `\n` is
+  removed. Empty after that is `chat_empty`; more than `JAM_CHAT_MAX_TEXT` code
+  points is `chat_too_long`. Nothing is truncated.
+- **Encrypted frames** are checked, not opened: strict base64url (no padding), a
+  nonce of exactly 12 bytes, a ciphertext of more than 16 bytes (tag only is
+  `chat_empty`) and no more than `JAM_CHAT_MAX_CIPHERTEXT_BYTES`
+  (`chat_too_long`). Anything else is `chat_invalid`. The server never holds a
+  key and never sees plaintext.
+- **Limits:** each member has its own bucket of `JAM_CHAT_BURST` messages,
+  refilled at `JAM_CHAT_REFILL_PER_SEC` per second. Over it is
+  `chat_rate_limited`. A rejected message is never charged. This bucket is
+  separate from `JAM_FRAME_RATE_PER_SECOND` and `JAM_CONTROL_RATE_PER_SECOND`: a
+  chat frame spends neither, so a chat flood cannot answer `rate_limited` to a
+  `ping`, a `sync` or a `control`.
+- **Errors go to the sender only**, as the usual `error` frame, and the socket
+  stays open.
+- **Nothing is stored.** No history, no backlog, no snapshot or REST field with
+  text, nonce or ciphertext. A late joiner sees only what is sent after its
+  socket connected. Text and ciphertext are never logged; only the settings are
+  logged once at startup.
+
+### The rule: chat is never written under the party lock
+
+The control handler holds `p.Lock()` while `hub.Broadcast` waits for every
+socket, and each write has a 5 s deadline. One device that stops reading can
+therefore make a state frame late. Chat must not add a second path like that,
+so `handleChatFrame` does this instead:
+
+1. Under `p.Lock()`, only: check membership, read the chat mode and the sender's
+   name, take the party's counter `n`, charge the sender's chat bucket, and copy
+   the target `*hub.SafeConn` values. Then `Unlock()`.
+2. Outside the lock, write with `SafeConn.TryWriteJSON(frame, 500ms)`: it takes
+   the connection with `mu.TryLock()`. If the socket is already busy, or the
+   write does not finish in ~500 ms, the frame is **dropped for that member and
+   only that member**.
+
+So chat never waits for a socket and never delays a state frame or the
+heartbeat. `Broadcast`, `Send` and `WriteJSON` are unchanged: everything that
+must not be dropped still uses them.
 
 ### Shared queue limits and delta moves
 
@@ -329,6 +402,11 @@ Every one of these is optional — `config/config.go` carries the same defaults.
 | `JAM_PARTY_MAX_AGE_MS` | `43200000` | Hard ceiling on a party's life. |
 | `JAM_CONTROL_RATE_PER_SECOND` | `25` | Per-member control ceiling. |
 | `JAM_FRAME_RATE_PER_SECOND` | `30` | Per-member WebSocket frame ceiling, including ping and sync frames. |
+| `JAM_CHAT_ENABLED` | `false` | Accept `chat` frames and advertise them in `welcome.features`. Off means no frame changes shape. |
+| `JAM_CHAT_MAX_TEXT` | `500` | Longest accepted plain chat message, in Unicode code points. |
+| `JAM_CHAT_MAX_CIPHERTEXT_BYTES` | `2048` | Largest accepted decoded ciphertext, authentication tag included. |
+| `JAM_CHAT_BURST` | `5` | Chat messages one member may send at once, before the refill catches up. |
+| `JAM_CHAT_REFILL_PER_SEC` | `1` | Chat messages per second a member's bucket refills at. |
 | `JAM_MAX_PARTIES` | `50` | Maximum concurrent parties. Conservative default for Render Free (250 sockets at five devices each). |
 | `JAM_CREATE_RATE_PER_MINUTE` | `2` | Maximum new parties per client IP per minute. |
 | `JAM_RATE_LIMIT_MAX_ENTRIES` | `10000` | Maximum tracked client IPs before new creations are rejected, preventing the limiter itself from growing without bound. |
