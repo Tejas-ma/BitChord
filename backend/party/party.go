@@ -504,6 +504,12 @@ type Member struct {
 	ControlBudgetAtMs  int64   `json:"-"`
 	FrameBudget        float64 `json:"-"`
 	FrameBudgetAtMs    int64   `json:"-"`
+	// ChatBudget is the member's own chat bucket: messages, not frames. It is
+	// separate from FrameBudget and ControlBudget on purpose, so chat can never
+	// starve a sync frame and a chat flood can never answer rate_limited to a
+	// play or a pause (see SpendChatBudget).
+	ChatBudget     float64 `json:"-"`
+	ChatBudgetAtMs int64   `json:"-"`
 }
 
 func (m *Member) ToWire() map[string]interface{} {
@@ -517,6 +523,21 @@ func (m *Member) ToWire() map[string]interface{} {
 		"joinedAtMs":  m.JoinedAtMs,
 		"lastSeenMs":  m.LastSeenMs,
 	}
+}
+
+// Chat modes. A party picks one when it is created and keeps it for its whole
+// life: every member then sees one kind of chat frame, and a frame of the other
+// kind is refused with chat_mode_mismatch instead of being relayed.
+const (
+	// ChatModeNone means the party has no chat (the server has chat disabled).
+	ChatModeNone  = ""
+	ChatModePlain = "plain"
+	ChatModeE2EE  = "e2ee"
+)
+
+// ValidChatMode reports whether a requested chat mode names a supported one.
+func ValidChatMode(mode string) bool {
+	return mode == ChatModePlain || mode == ChatModeE2EE
 }
 
 // Party holds members and playback state for a single room code.
@@ -533,18 +554,34 @@ type Party struct {
 	// seconds. It travels with MaxMembers on the members frame instead, which
 	// is only sent when something about the membership actually changes.
 	HostOnlyControl bool
-	CreatedAtMs     int64
-	TouchedAtMs     int64
-	EmptySinceMs    *int64
+	// ChatMode and ChatSeq: the party's immutable chat kind, and the counter of
+	// accepted chat frames. See NewPartyWithChatMode and NextChatSeq.
+	ChatMode     string
+	ChatSeq      int
+	CreatedAtMs  int64
+	TouchedAtMs  int64
+	EmptySinceMs *int64
 }
 
+// ChatMode is the kind of chat frame this party accepts, chosen at creation and
+// never changed afterwards. ChatModeNone when the server has chat disabled.
+//
+// On the party rather than on PlaybackState: it never changes, and it belongs
+// in the snapshot, not in the state frame that rides every heartbeat.
 func NewParty(code string) *Party {
 	return NewPartyWithMaxMembers(code, config.MaxMembers)
 }
 
 func NewPartyWithMaxMembers(code string, maxMembers int) *Party {
+	return NewPartyWithChatMode(code, maxMembers, ChatModeNone)
+}
+
+func NewPartyWithChatMode(code string, maxMembers int, chatMode string) *Party {
 	if maxMembers < 2 || maxMembers > 10 {
 		maxMembers = 5
+	}
+	if !ValidChatMode(chatMode) {
+		chatMode = ChatModeNone
 	}
 	now := clock.NowMs()
 	empty := now
@@ -553,6 +590,7 @@ func NewPartyWithMaxMembers(code string, maxMembers int) *Party {
 		Members:      make(map[string]*Member),
 		Playback:     NewPlaybackState(),
 		MaxMembers:   maxMembers,
+		ChatMode:     chatMode,
 		CreatedAtMs:  now,
 		TouchedAtMs:  now,
 		EmptySinceMs: &empty,
@@ -628,6 +666,8 @@ func (p *Party) Join(userId, deviceId, displayName string, avatarUrl *string, re
 		ControlBudgetAtMs: now,
 		FrameBudget:       config.FrameRatePerSecond,
 		FrameBudgetAtMs:   now,
+		ChatBudget:        float64(config.ChatBurst),
+		ChatBudgetAtMs:    now,
 	}
 	p.Members[m.MemberId] = m
 	p.Touch()
@@ -738,6 +778,43 @@ func (p *Party) SpendFrameBudget(member *Member) bool {
 	return true
 }
 
+// SpendChatBudget charges one chat message to the member's own bucket: a burst
+// of JAM_CHAT_BURST messages, refilled at JAM_CHAT_REFILL_PER_SEC per second and
+// capped there. Call it under the party lock, and only for a message that will
+// actually be relayed — unlike the frame and control budgets, a rejected message
+// is never charged.
+//
+// This bucket is deliberately not SpendFrameBudget: a chat flood must not make
+// the next sync frame answer rate_limited.
+func (p *Party) SpendChatBudget(member *Member) bool {
+	now := clock.NowMs()
+	burst := float64(config.ChatBurst)
+	elapsedS := float64(now-member.ChatBudgetAtMs) / 1000.0
+	if elapsedS < 0 {
+		elapsedS = 0
+	}
+	member.ChatBudget += elapsedS * float64(config.ChatRefillPerSec)
+	if burst < 0 {
+		burst = 0
+	}
+	if member.ChatBudget > burst {
+		member.ChatBudget = burst
+	}
+	member.ChatBudgetAtMs = now
+	if member.ChatBudget < 1.0 {
+		return false
+	}
+	member.ChatBudget -= 1.0
+	return true
+}
+
+// NextChatSeq returns the number of the next accepted chat frame. Take it under
+// the party lock, after the header check and before the fan-out.
+func (p *Party) NextChatSeq() int {
+	p.ChatSeq++
+	return p.ChatSeq
+}
+
 func (p *Party) MarkConnected(member *Member, connected bool) {
 	member.Connected = connected
 	member.LastSeenMs = clock.NowMs()
@@ -796,7 +873,7 @@ func (p *Party) ToWire() map[string]interface{} {
 		membersWire = append(membersWire, m.ToWire())
 	}
 
-	return map[string]interface{}{
+	wire := map[string]interface{}{
 		"code":            p.Code,
 		"createdAtMs":     p.CreatedAtMs,
 		"maxMembers":      p.MaxMembers,
@@ -806,6 +883,12 @@ func (p *Party) ToWire() map[string]interface{} {
 		"queue":           p.Playback.QueueToWire(),
 		"serverMs":        now,
 	}
+	// Absent when chat is off, so a party on a server without chat snapshots
+	// byte for byte as it did before the extension.
+	if p.ChatMode != ChatModeNone {
+		wire["chatMode"] = p.ChatMode
+	}
+	return wire
 }
 
 // PartyStore holds all live parties in process memory.
@@ -855,6 +938,12 @@ func (s *PartyStore) CreateWithLimit(maxParties int) (*Party, error) {
 }
 
 func (s *PartyStore) CreateWithLimits(maxParties, maxMembers int) (*Party, error) {
+	return s.CreateWithChat(maxParties, maxMembers, ChatModeNone)
+}
+
+// CreateWithChat creates a party with its chat mode already set, so no request
+// can ever observe it half-built.
+func (s *PartyStore) CreateWithChat(maxParties, maxMembers int, chatMode string) (*Party, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if maxParties > 0 && len(s.parties) >= maxParties {
@@ -863,8 +952,8 @@ func (s *PartyStore) CreateWithLimits(maxParties, maxMembers int) (*Party, error
 
 	for i := 0; i < 12; i++ {
 		code := codes.NewCode()
-		if _, exists := s.parties[code]; !exists {
-		p := NewPartyWithMaxMembers(code, maxMembers)
+				if _, exists := s.parties[code]; !exists {
+			p := NewPartyWithChatMode(code, maxMembers, chatMode)
 			s.parties[code] = p
 			return p, nil
 		}
