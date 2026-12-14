@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/gorilla/websocket"
 
@@ -78,6 +81,11 @@ func main() {
 
 	addr := fmt.Sprintf("0.0.0.0:%d", config.Port)
 	log.Printf("BitChord Listen Together (Go) starting on %s...", addr)
+	if config.ChatEnabled {
+		// Counts and sizes only: chat text and ciphertext are never logged.
+		log.Printf("Chat enabled: max %d code points, max ciphertext %d bytes, burst %d, refill %d/s",
+			config.ChatMaxText, config.ChatMaxCiphertextBytes, config.ChatBurst, config.ChatRefillPerSec)
+	}
 	server := &http.Server{
 		Addr:              addr,
 		Handler:           handler,
@@ -387,9 +395,23 @@ func handleCreateParty(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The chat kind is fixed here, at creation, and never afterwards. While chat
+	// is disabled the field is ignored entirely, so today's behaviour holds.
+	chatMode := party.ChatModeNone
+	if config.ChatEnabled {
+		chatMode = req.ChatMode
+		if chatMode == "" {
+			chatMode = party.ChatModePlain
+		}
+		if !party.ValidChatMode(chatMode) {
+			jsonError(w, http.StatusUnprocessableEntity, "validation_error", "chatMode must be plain or e2ee.")
+			return
+		}
+	}
+
 	maxMembers := 5
 	if req.MaxMembers != nil { maxMembers = *req.MaxMembers }
-	p, err := store.CreateWithLimits(config.MaxParties, maxMembers)
+	p, err := store.CreateWithChat(config.MaxParties, maxMembers, chatMode)
 	if err != nil {
 		if pe, ok := err.(*party.PartyError); ok {
 			jsonError(w, pe.Status, pe.Code, pe.Message)
@@ -937,6 +959,11 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		"party":    p.ToWire(),
 		"serverMs": clock.NowMs(),
 	}
+	// Absent when chat is disabled. The party snapshot in the same frame carries
+	// chatMode, which tells the client which of these two kinds this party uses.
+	if config.ChatEnabled {
+		welcome["features"] = protocol.ChatFeatures()
+	}
 	membersF := membersFrame(p)
 	p.Unlock()
 
@@ -969,6 +996,25 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, frame map[string]interface{}) {
 	kind, _ := frame["type"].(string)
 	if kind == "" {
+		return
+	}
+
+	// Chat is handled before the party lock and before SpendFrameBudget, and for
+	// two separate reasons:
+	//
+	//  1. its fan-out must never run under the party lock. The control path below
+	//     holds p.Lock() while hub.Broadcast waits for every socket, so a member
+	//     who stops reading can push a state frame late. Chat must not copy that
+	//     pattern (see handleChatFrame).
+	//  2. it has its own per-member bucket, so a chat frame spends neither the
+	//     frame budget nor the control budget, and a chat flood cannot answer
+	//     rate_limited to the sync frames that keep playback in time.
+	//
+	// While chat is disabled the frame falls through to the switch below as an
+	// unknown type: no reply, no new behaviour, and it spends the frame budget
+	// exactly as it did before chat existed.
+	if kind == protocol.FrameChat && config.ChatEnabled {
+		handleChatFrame(p, member, sc, frame)
 		return
 	}
 
@@ -1040,6 +1086,229 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 			})
 		}
 	}
+}
+
+// Chat (backend/README.md, "Chat"). The frame names and fields are the ones in
+// the listen-hub reference protocol (§12 plain chat, §13 encrypted chat):
+//
+//	client:  {"type":"chat","text":"..."}
+//	client:  {"type":"chat","enc":1,"nonce":"<base64url>","ct":"<base64url>"}
+//	server:  {"type":"chat","memberId":..,"displayName":..,"text":..,"atMs":..,"n":..}
+//	server:  {"type":"chat","memberId":..,"displayName":..,"enc":1,"nonce":..,"ct":..,"atMs":..,"n":..}
+//
+// atMs is the server clock, as in the reference; n is the per-party counter of
+// accepted chat frames and is additive.
+const (
+	// chatWriteTimeout bounds one chat write. A member whose socket is still
+	// busy after that loses this frame and only this frame.
+	chatWriteTimeout = 500 * time.Millisecond
+
+	chatErrEmpty       = "chat_empty"
+	chatErrTooLong     = "chat_too_long"
+	chatErrRateLimited = "chat_rate_limited"
+	chatErrMode        = "chat_mode_mismatch"
+	chatErrInvalid     = "chat_invalid"
+)
+
+// chatPayload is the validated body of one chat frame, either plain or
+// encrypted; never both.
+type chatPayload struct {
+	text  string
+	nonce string
+	ct    string
+	enc   bool
+}
+
+// handleChatFrame validates and relays one chat frame.
+//
+// The rule this function exists for: no socket is ever written to while the
+// party lock is held, and no chat frame waits on a member. The lock is taken
+// twice and only for a membership check, the counter and the chat budget, so a
+// chat frame can never make a state frame, the heartbeat or a sync late.
+//
+// Nothing is stored and nothing is resent: a message exists as long as it takes
+// to write it to the sockets that were there at that instant. Text and
+// ciphertext are never logged.
+func handleChatFrame(p *party.Party, sender *party.Member, sc *hub.SafeConn, frame map[string]interface{}) {
+	// 1. The sender must be a live member of this party. A frame from a socket
+	// whose membership is gone is ignored, as in the reference.
+	p.Lock()
+	live := p.Members[sender.MemberId] == sender
+	chatMode := p.ChatMode
+	name := sender.DisplayName
+	memberId := sender.MemberId
+	if live {
+		sender.LastSeenMs = clock.NowMs()
+	}
+	p.Unlock()
+	if !live {
+		return
+	}
+
+	// 2. Mode, cleaning, sizes and the base64url checks, all before any fan-out
+	// and before any budget is charged.
+	payload, errCode, errMsg := chatPayloadFor(chatMode, frame)
+	if errCode != "" {
+		sendChatError(sc, errCode, errMsg)
+		return
+	}
+
+	// 3. The outgoing frame has to fit the socket limit. The incoming one already
+	// did: the connection's read limit closed anything larger.
+	probe := chatFrameFor(memberId, name, payload, 0, clock.NowMs())
+	if raw, err := json.Marshal(probe); err != nil || int64(len(raw)) > config.WebSocketMaxBytes {
+		sendChatError(sc, chatErrTooLong, "Message is too long.")
+		return
+	}
+
+	// 4. The sender's own chat bucket, then the party counter. A rejected message
+	// is never charged.
+	p.Lock()
+	allowed := p.SpendChatBudget(sender)
+	n := 0
+	if allowed {
+		n = p.NextChatSeq()
+	}
+	p.Unlock()
+	if !allowed {
+		sendChatError(sc, chatErrRateLimited, "Too many chat messages at once.")
+		return
+	}
+
+	// 5. Fan out with no lock held, to the sockets copied just now. A member who
+	// is slow, or already being written to, is skipped for this frame.
+	out := chatFrameFor(memberId, name, payload, n, clock.NowMs())
+	chatFanOut(hubInst.Targets(p.Code), out)
+}
+
+// chatPayloadFor checks the chat mode and the frame body, in the reference
+// order: mode, then encoding and size, then the limiter (which the caller does).
+func chatPayloadFor(chatMode string, frame map[string]interface{}) (chatPayload, string, string) {
+	encrypted := false
+	if raw, ok := frame["enc"]; ok && raw != nil {
+		encrypted = true
+	}
+	if (chatMode == party.ChatModeE2EE) != encrypted {
+		if chatMode == party.ChatModeE2EE {
+			return chatPayload{}, chatErrMode, "This party uses encrypted chat."
+		}
+		return chatPayload{}, chatErrMode, "This party uses plain chat."
+	}
+	if encrypted {
+		return chatCiphertextPayload(frame)
+	}
+	return chatPlainPayload(frame)
+}
+
+// chatPlainPayload cleans and checks a plain text message (§12).
+func chatPlainPayload(frame map[string]interface{}) (chatPayload, string, string) {
+	raw, _ := frame["text"].(string)
+	cleaned := cleanChatText(raw)
+	if cleaned == "" {
+		return chatPayload{}, chatErrEmpty, "Message is empty."
+	}
+	if utf8.RuneCountInString(cleaned) > config.ChatMaxText {
+		return chatPayload{}, chatErrTooLong, "Message is too long."
+	}
+	return chatPayload{text: cleaned}, "", ""
+}
+
+// cleanChatText trims a message and then removes every control character except
+// the newline, which is how the reference engine cleans text (§12: trim, then
+// strip control characters other than \n).
+func cleanChatText(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	var sb strings.Builder
+	sb.Grow(len(trimmed))
+	for _, r := range trimmed {
+		if r == '\n' || !unicode.IsControl(r) {
+			sb.WriteRune(r)
+		}
+	}
+	return sb.String()
+}
+
+// chatCiphertextPayload checks an end-to-end encrypted frame (§13). The hub never
+// holds a key: it checks the encoding and the size, and relays the bytes.
+func chatCiphertextPayload(frame map[string]interface{}) (chatPayload, string, string) {
+	invalid := func() (chatPayload, string, string) {
+		return chatPayload{}, chatErrInvalid, "Encrypted chat frame is invalid."
+	}
+
+	// enc must be the number 1. A string "1" or a 2 is not this frame.
+	if enc, ok := frame["enc"].(float64); !ok || enc != 1 {
+		return invalid()
+	}
+
+	nonce, ok := frame["nonce"].(string)
+	if !ok {
+		return invalid()
+	}
+	// Strict base64url with no padding: padding, an outside character, an
+	// impossible length or a non-zero trailing bit group all fail here.
+	nonceBytes, err := base64.RawURLEncoding.Strict().DecodeString(nonce)
+	if err != nil || len(nonceBytes) != 12 {
+		return invalid()
+	}
+
+	ct, ok := frame["ct"].(string)
+	if !ok {
+		return invalid()
+	}
+	ctBytes, err := base64.RawURLEncoding.Strict().DecodeString(ct)
+	if err != nil {
+		return invalid()
+	}
+	// 16 bytes of tag and nothing else carries no message.
+	if len(ctBytes) <= 16 {
+		return chatPayload{}, chatErrEmpty, "Message is empty."
+	}
+	if len(ctBytes) > config.ChatMaxCiphertextBytes {
+		return chatPayload{}, chatErrTooLong, "Message is too long."
+	}
+	return chatPayload{enc: true, nonce: nonce, ct: ct}, "", ""
+}
+
+// chatFrameFor builds the server frame. n and atMs are the party counter and the
+// server clock; nothing else about the party is in it.
+func chatFrameFor(memberId, displayName string, payload chatPayload, n int, atMs int64) map[string]interface{} {
+	f := map[string]interface{}{
+		"type":        protocol.FrameChat,
+		"memberId":    memberId,
+		"displayName": displayName,
+		"atMs":        atMs,
+		"n":           n,
+	}
+	if payload.enc {
+		f["enc"] = 1
+		f["nonce"] = payload.nonce
+		f["ct"] = payload.ct
+	} else {
+		f["text"] = payload.text
+	}
+	return f
+}
+
+// chatFanOut writes one chat frame to sockets copied under the party lock, and
+// must be called with that lock released.
+//
+// It never waits for a member: TryWriteJSON drops the frame for a socket that is
+// busy or does not take it inside chatWriteTimeout. That is what keeps chat from
+// delaying playback sync — a chat frame can be lost, a state frame cannot.
+func chatFanOut(targets []*hub.SafeConn, frame map[string]interface{}) {
+	for _, target := range targets {
+		_ = target.TryWriteJSON(frame, chatWriteTimeout)
+	}
+}
+
+// sendChatError answers the sender only, and drops the error rather than wait on
+// a sender that has stopped reading.
+func sendChatError(sc *hub.SafeConn, code, message string) {
+	_ = sc.TryWriteJSON(map[string]interface{}{
+		"type":    protocol.FrameError,
+		"error":   code,
+		"message": message,
+	}, chatWriteTimeout)
 }
 
 func applyControl(p *party.Party, member *party.Member, action string, frame map[string]interface{}) (bool, string, string) {
