@@ -162,7 +162,7 @@ class ClipFetcher(
             } catch (e: OutOfRange) {
                 return ClipFetch.None(ClipFetch.Why.OUT_OF_RANGE, e.message.orEmpty())
             } catch (e: IOException) {
-                return ClipFetch.None(ClipFetch.Why.NETWORK, e.message.orEmpty())
+                return ClipFetch.None(ClipFetch.Why.NETWORK, "${e.javaClass.simpleName}: ${e.message.orEmpty()}")
             }
         }
         return ClipFetch.None(ClipFetch.Why.NETWORK, lastError)

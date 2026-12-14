@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -22,6 +23,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
+import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.settings.AppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -96,6 +98,9 @@ class BitChordLiveWallpaperService : WallpaperService() {
 
         /** The same pause rule the in-app canvas player applies. */
         private const val PAUSE_RELEASE_MS = 30_000L
+
+        /** The tag the engine's own lines are filed under in the canvas log. */
+        private const val LOG_TAG = "LiveWallpaper"
     }
 
     override fun onCreateEngine(): Engine = CoverEngine()
@@ -190,6 +195,9 @@ class BitChordLiveWallpaperService : WallpaperService() {
          * path stutter, and the decoder pipeline is the expensive part.
          */
         private var videoPlayer: ExoPlayer? = null
+
+        /** When the current clip was asked to play, for the first-frame line. */
+        private var videoAskedNanos = 0L
 
         private val lyricBox = RectF()
 
@@ -424,10 +432,16 @@ class BitChordLiveWallpaperService : WallpaperService() {
             if (!ticking) drawFrame()
         }
 
+        override fun onCreate(holder: android.view.SurfaceHolder) {
+            super.onCreate(holder)
+            requestCanvasIfMissing()
+        }
+
         override fun onVisibilityChanged(visible: Boolean) {
             this.visible = visible
             isActive = visible
             if (visible) {
+                requestCanvasIfMissing()
                 start()
                 scheduleNextLine()
                 syncVideo()
@@ -513,6 +527,27 @@ class BitChordLiveWallpaperService : WallpaperService() {
          * restriction. Anything else means the still cover stays exactly where
          * it is, including the gap before a track's clip has been found.
          */
+        /**
+         * Asks the service for the clip when the engine is shown without one.
+         *
+         * The engine can start before any lookup has run — that is the normal
+         * case on a phone that keeps it stopped while the app is open — and
+         * only this moment knows the lock screen is waiting. A published URL
+         * is left alone.
+         */
+        private fun requestCanvasIfMissing() {
+            val url = LiveWallpaperBridge.canvasUrl.value
+            if (url == null && LiveWallpaperBridge.song.value != null) {
+                DebugLog.d(LOG_TAG, "wallpaper: engine visible, canvasUrl=null, requesting")
+                LiveWallpaperBridge.requestCanvas()
+            } else {
+                DebugLog.d(
+                    LOG_TAG,
+                    "wallpaper: engine visible, canvasUrl=${if (url == null) "null" else "set"}",
+                )
+            }
+        }
+
         private fun syncVideo() {
             val url = LiveWallpaperBridge.canvasUrl.value
             val want = visible && width > 0 && height > 0 &&
@@ -604,8 +639,19 @@ class BitChordLiveWallpaperService : WallpaperService() {
                     videoRenderer?.setVideoSize(videoSize.width, videoSize.height)
                 }
 
+                override fun onRenderedFirstFrame() {
+                    val asked = videoAskedNanos
+                    if (asked == 0L) return
+                    videoAskedNanos = 0L
+                    DebugLog.d(
+                        LOG_TAG,
+                        "wallpaper: first frame ${(System.nanoTime() - asked) / 1_000_000} ms",
+                    )
+                }
+
                 override fun onPlayerError(error: PlaybackException) {
                     val failed = videoUrl ?: return
+                    DebugLog.d(LOG_TAG, "wallpaper: video error ${error.errorCode} ${error.message}")
                     // One bad clip must not leave a dead GL surface on screen:
                     // fall back to the still cover and do not retry it.
                     videoFailedUrl = failed
@@ -618,6 +664,8 @@ class BitChordLiveWallpaperService : WallpaperService() {
         private fun playVideo(url: String) {
             val player = videoPlayer ?: return
             videoUrl = url
+            videoAskedNanos = System.nanoTime()
+            DebugLog.d(LOG_TAG, "wallpaper: video start ${Uri.parse(url).scheme ?: "unknown"}")
             player.setMediaItem(MediaItem.fromUri(url))
             player.prepare()
             player.playWhenReady = LiveWallpaperBridge.playing.value

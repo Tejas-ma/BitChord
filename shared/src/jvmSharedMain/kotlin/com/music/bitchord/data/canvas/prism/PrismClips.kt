@@ -146,7 +146,12 @@ class PrismClips(
             run.note("fetch", fetchNote(got))
         }
         if (got !is ClipFetch.Got) {
-            log("clip: none (${(got as ClipFetch.None).why.name.lowercase()})")
+            val none = got as ClipFetch.None
+            // Why it is a network miss, not just that it is one: the class and
+            // message, or the HTTP status, is what tells a flaky link from a
+            // block. Nothing about this is stored — it is only the log line.
+            val detail = none.detail.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()
+            log("clip: none (${none.why.name.lowercase()})$detail")
             return null
         }
         var loop = loopIn(clip, got.startMs, got.endMs, got.keyFramesMs).copy(height = got.height)

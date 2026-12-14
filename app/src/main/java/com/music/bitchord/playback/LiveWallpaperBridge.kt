@@ -12,7 +12,10 @@ import com.music.bitchord.data.model.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlin.math.min
 
@@ -76,6 +79,22 @@ object LiveWallpaperBridge {
      * the wallpaper on its still cover instead of starting a video player.
      */
     val canvasUrl = MutableStateFlow<String?>(null)
+
+    private val canvasRequestFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /**
+     * The engine asking for the clip again, when it is shown and has none.
+     *
+     * The player owns the lookup, but only the engine knows it has just become
+     * visible: on a phone that keeps the engine stopped while the app is open,
+     * that moment is when the clip is first needed.
+     */
+    val canvasRequests: SharedFlow<Unit> = canvasRequestFlow.asSharedFlow()
+
+    /** Asks [PlaybackService] to look the current song's clip up again. */
+    fun requestCanvas() {
+        canvasRequestFlow.tryEmit(Unit)
+    }
 
     /**
      * How early a line is shown, so it is fully there on its own timestamp.

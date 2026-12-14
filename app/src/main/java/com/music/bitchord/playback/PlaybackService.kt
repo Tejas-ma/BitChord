@@ -7667,19 +7667,11 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             triggers.collect { resolveWallpaperCanvas() }
         }
-        // [BitChordLiveWallpaperService.isActive] is a plain flag the engine
-        // sets when it is shown, not a flow: picking it on the picker screen
-        // has to reach the resolver too, and a two-second poll costs nothing.
+        // The engine asks when it becomes visible with no clip: on a phone
+        // that keeps it stopped while the app is open, that is the moment the
+        // lock screen first needs one.
         scope.launch {
-            var wasActive = false
-            while (isActive) {
-                val active = BitChordLiveWallpaperService.isActive
-                if (active != wasActive) {
-                    wasActive = active
-                    resolveWallpaperCanvas()
-                }
-                delay(WALLPAPER_ACTIVE_POLL_MS)
-            }
+            LiveWallpaperBridge.canvasRequests.collect { resolveWallpaperCanvas() }
         }
     }
 
@@ -7696,10 +7688,13 @@ class PlaybackService : MediaLibraryService() {
         wallpaperCanvasJob?.cancel()
         wallpaperCanvasJob = null
         val song = LiveWallpaperBridge.song.value
+        // Only the switches gate this. The engine is not visible while the
+        // app is open on some phones, and it starts when the screen locks: a
+        // clip that waited for it to be "active" was never looked up at all.
         val blocked = when {
             !AppSettings.liveMediaCoverEnabled.value -> "off"
+            !AppSettings.animatedLiveCoverEnabled.value -> "off"
             AppSettings.liveCoverLyricsEnabled.value -> "lyrics"
-            !BitChordLiveWallpaperService.isActive -> "inactive"
             song == null || song.videoId.isBlank() -> "none"
             else -> null
         }
@@ -7717,6 +7712,11 @@ class PlaybackService : MediaLibraryService() {
             // switch only governs new fetches, which [CanvasRepository] makes
             // as one decision for every provider.
             val known = CanvasRepository.cached(current)
+            if (known == null && !CanvasRepository.networkAllowed()) {
+                LiveWallpaperBridge.canvasUrl.value = null
+                logWallpaperCanvas(videoId, "no canvas (offline)")
+                return@launch
+            }
             var answered = true
             val found = known ?: run {
                 answered = false
@@ -7726,7 +7726,10 @@ class PlaybackService : MediaLibraryService() {
             }
             // The queue may have moved on while the lookup ran, and a clip for
             // the track before this one is not something to show now.
-            if (LiveWallpaperBridge.song.value?.videoId != videoId) return@launch
+            if (LiveWallpaperBridge.song.value?.videoId != videoId) {
+                logWallpaperCanvas(videoId, "no canvas (stale-song)")
+                return@launch
+            }
             val url = (found?.portraitUrl ?: found?.url)?.takeIf { it.isNotBlank() }
             if (found == null || url == null) {
                 LiveWallpaperBridge.canvasUrl.value = null
@@ -10967,9 +10970,6 @@ class PlaybackService : MediaLibraryService() {
 
         /** How long the lock-screen clip lookup may take before it is given up on. */
         const val WALLPAPER_CANVAS_TIMEOUT_MS = 20_000L
-
-        /** How often the resolver notices the wallpaper being applied or removed. */
-        const val WALLPAPER_ACTIVE_POLL_MS = 2_000L
 
         /** How often [driveDirectWindow] checks whether the next track's window has opened. */
         const val DIRECT_WINDOW_STEP_MS = 500L
