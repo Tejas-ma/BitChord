@@ -6,8 +6,8 @@
       the first frame there is only a flat colour. Compose still owns all theming.
     -->
     <style name="Theme.BitChord" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="android:windowBackground">#071115</item>
-        <item name="android:windowSplashScreenBackground">#071115</item>
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:windowSplashScreenBackground">#000000</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_clear</item>
         <item name="android:windowSplashScreenAnimationDuration">0</item>
     </style>

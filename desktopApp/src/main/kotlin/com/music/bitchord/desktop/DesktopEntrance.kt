@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal object DesktopEntrance {
 
-    private const val BACKGROUND = "#071115"
+    private const val BACKGROUND = "#000000"
     private const val FADE_FROM_MS = 3_100.0
     private const val FADE_MS = 250.0
     private const val POSTER_MS = 400.0

@@ -51,9 +51,12 @@ class TvActivity : ComponentActivity() {
                     )
                 }
             }
-            // The TV has the landscape framing only; D-pad Select and Back
-            // skip it.
-            com.music.bitchord.ui.entrance.EntranceOverlay(landscapeOnly = true)
+            // The TV has the landscape clip only, from this module's own
+            // resources; D-pad Select and Back skip it.
+            com.music.bitchord.ui.entrance.EntranceOverlay(
+                videoRes = com.music.bitchord.R.raw.entrance_landscape,
+                framing = "landscape",
+            )
         }
     }
 

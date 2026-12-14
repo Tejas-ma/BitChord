@@ -12,12 +12,12 @@ import android.view.TextureView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -37,10 +38,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -50,6 +48,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import com.music.bitchord.R
 import com.music.bitchord.data.DebugLog
@@ -59,8 +58,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** The video's own background, so the overlay and the first frame are the same colour. */
-private val EntranceBackground = Color(0xFF071115)
+/** Plain black, the same behind the splash and behind the clip. */
+private val EntranceBackground = Color(0xFF000000)
 
 /** Guards "no first frame" only. A frame that arrives is never cut by this. */
 private const val FIRST_FRAME_TIMEOUT_MS = 1_500L
@@ -129,11 +128,15 @@ internal fun entranceMark(message: String) =
  * loading underneath: this only draws on top and never waits for anything,
  * and it is composed outside every screen and outside onboarding's state.
  *
- * @param landscapeOnly the TV app has one framing; phones and tablets pick by
- *   the window's own shape.
+ * @param videoRes the clip to play. The phone app has only its portrait one;
+ *   the TV module passes its own landscape copy, which merges over it.
+ * @param framing only names the clip in the log.
  */
 @Composable
-fun EntranceOverlay(landscapeOnly: Boolean = false) {
+fun EntranceOverlay(
+    videoRes: Int = R.raw.entrance_portrait,
+    framing: String = "portrait",
+) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     if (activity == null) {
@@ -143,13 +146,12 @@ fun EntranceOverlay(landscapeOnly: Boolean = false) {
     }
     val enabled by AppSettings.startupAnimation.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val configuration = LocalConfiguration.current
-    val portrait = !landscapeOnly && configuration.screenWidthDp < configuration.screenHeightDp
-
     var phase by remember { mutableStateOf(EntrancePhase.Off) }
+    // The clip keeps its own shape: portrait clips get black side bars in a
+    // landscape window, and the reverse. 0 until the first size is known.
+    var videoAspect by remember { mutableStateOf(0f) }
     var fading by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(false) }
-    var firstFrame by remember { mutableStateOf(false) }
     var textureView by remember { mutableStateOf<TextureView?>(null) }
     val focus = remember { FocusRequester() }
 
@@ -194,7 +196,7 @@ fun EntranceOverlay(landscapeOnly: Boolean = false) {
             return@LaunchedEffect
         }
         EntranceState.running = true
-        entranceLog("start ${if (portrait) "portrait" else "landscape"} at +${sinceProcessStart()} ms")
+        entranceLog("start $framing at +${sinceProcessStart()} ms")
         phase = EntrancePhase.Video
     }
 
@@ -248,6 +250,11 @@ fun EntranceOverlay(landscapeOnly: Boolean = false) {
         try {
             val rendered = CompletableDeferred<Unit>()
             player.addListener(object : Player.Listener {
+                override fun onVideoSizeChanged(videoSize: VideoSize) {
+                    val width = videoSize.width * videoSize.pixelWidthHeightRatio
+                    if (width > 0f && videoSize.height > 0) videoAspect = width / videoSize.height
+                }
+
                 override fun onRenderedFirstFrame() {
                     if (!rendered.isCompleted) rendered.complete(Unit)
                 }
@@ -258,8 +265,7 @@ fun EntranceOverlay(landscapeOnly: Boolean = false) {
             })
             player.volume = 0f
             player.setVideoTextureView(view)
-            val res = if (portrait) R.raw.entrance_portrait else R.raw.entrance_landscape
-            player.setMediaItem(MediaItem.fromUri(Uri.parse("android.resource://${context.packageName}/$res")))
+            player.setMediaItem(MediaItem.fromUri(Uri.parse("android.resource://${context.packageName}/$videoRes")))
             player.repeatMode = Player.REPEAT_MODE_OFF
             // Prepared paused. The clip's clock used to start here, while the
             // decoder was still warming up: the first frame to reach the screen
@@ -282,7 +288,6 @@ fun EntranceOverlay(landscapeOnly: Boolean = false) {
                 remove("no first frame")
                 return@LaunchedEffect
             }
-            firstFrame = true
             val waitMs = SystemClock.elapsedRealtime() - preparedAt
             entranceLog("first frame after ${waitMs} ms")
             // Now, and only now, does the clip's own time begin: prepared and
@@ -340,25 +345,19 @@ fun EntranceOverlay(landscapeOnly: Boolean = false) {
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                 ) { skip() },
+            contentAlignment = Alignment.Center,
         ) {
             if (phase == EntrancePhase.Video) {
                 AndroidView(
-                    modifier = Modifier.fillMaxSize(),
+                    // Fit, not fill: the clip is shown whole and the rest is
+                    // the black behind it. Nothing before the first frame but
+                    // that black.
+                    modifier = if (videoAspect > 0f) {
+                        Modifier.aspectRatio(videoAspect).fillMaxSize()
+                    } else {
+                        Modifier.fillMaxSize()
+                    },
                     factory = { ctx -> TextureView(ctx).also { textureView = it } },
-                )
-            }
-            if (!firstFrame) {
-                Image(
-                    painter = painterResource(
-                        if (portrait) {
-                            R.drawable.entrance_poster_portrait
-                        } else {
-                            R.drawable.entrance_poster_landscape
-                        },
-                    ),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
                 )
             }
         }
