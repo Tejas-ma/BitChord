@@ -99,6 +99,21 @@ var (
 	Port                 = getInt("PORT", 8000)
 )
 
+// Chat (docs: backend/README.md, "Chat"). Off by default: with ChatEnabled
+// false no chat frame is accepted and no frame changes shape, so a deployment
+// that never sets these behaves exactly as it did before chat existed.
+//
+// Chat has its own per-member bucket, measured in messages rather than in
+// frames, so it never spends the frame or control budgets above and a chat
+// flood cannot make a sync frame answer rate_limited.
+var (
+	ChatEnabled            = getBool("JAM_CHAT_ENABLED", false)
+	ChatMaxText            = getInt("JAM_CHAT_MAX_TEXT", 500)
+	ChatMaxCiphertextBytes = getInt("JAM_CHAT_MAX_CIPHERTEXT_BYTES", 2048)
+	ChatBurst              = getInt("JAM_CHAT_BURST", 5)
+	ChatRefillPerSec       = getInt("JAM_CHAT_REFILL_PER_SEC", 1)
+)
+
 // Open-app heartbeats. The interval is handed back on every ping, so it can be
 // raised here under load without an app update. An install stays counted for
 // one interval plus the grace period after its last ping.

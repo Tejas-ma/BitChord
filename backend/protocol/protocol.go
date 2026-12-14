@@ -15,7 +15,23 @@ const (
 	FrameError   = "error"
 	FrameBye     = "bye"
 	FrameActivity = "activity"
+	// FrameChat is the chat extension frame (§12 plain, §13 encrypted). It is
+	// only ever sent when chat is enabled on the server.
+	FrameChat = "chat"
 )
+
+// Feature names listed in the welcome frame's "features" array. A client shows
+// its chat user interface only when it sees these.
+const (
+	FeatureChat     = "chat"
+	FeatureChatE2EE = "chat-e2ee"
+)
+
+// ChatFeatures is the feature list a server with chat enabled advertises. The
+// order is the reference order: plain chat first, then encrypted chat.
+func ChatFeatures() []string {
+	return []string{FeatureChat, FeatureChatE2EE}
+}
 
 // Client -> Server frame types
 const (
@@ -72,6 +88,9 @@ type JoinRequest struct {
 	AvatarUrl   *string `json:"avatarUrl,omitempty"`
 	MaxMembers  *int    `json:"maxMembers,omitempty"`
 	AutoplayEnabled *bool `json:"autoplayEnabled,omitempty"`
+	// ChatMode is read only when a party is created: "plain" or "e2ee". It is
+	// ignored elsewhere, and ignored entirely while chat is disabled.
+	ChatMode string `json:"chatMode,omitempty"`
 }
 
 // Validate ensures all required identity fields are present and safe.
