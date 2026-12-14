@@ -1,11 +1,31 @@
 package hub
 
 import (
+	"errors"
 	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
 )
+
+// ErrWriteBusy is returned by TryWriteJSON when another write already holds the
+// connection, so the caller dropped its frame instead of queueing behind it.
+var ErrWriteBusy = errors.New("hub: a write is already in progress")
+
+// TryWriteJSON writes only if the connection is free right now, and gives up
+// after deadline. A busy or slow socket loses this frame and nothing else: the
+// caller never waits for one member.
+//
+// This is the chat path. It does not replace WriteJSON, which everything that
+// must not be dropped still uses.
+func (s *SafeConn) TryWriteJSON(v interface{}, deadline time.Duration) error {
+	if !s.mu.TryLock() {
+		return ErrWriteBusy
+	}
+	defer s.mu.Unlock()
+	_ = s.conn.SetWriteDeadline(time.Now().Add(deadline))
+	return s.conn.WriteJSON(v)
+}
 
 // SafeConn wraps *websocket.Conn with a mutex to prevent concurrent write panic.
 type SafeConn struct {
@@ -114,6 +134,24 @@ func (h *Hub) ActiveCodes() []string {
 		codes = append(codes, c)
 	}
 	return codes
+}
+
+// Targets copies the sockets of a party so the caller can write to them with no
+// hub lock and no party lock held. Chat takes this copy under its own party lock
+// and fans out after releasing it.
+func (h *Hub) Targets(code string) []*SafeConn {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+
+	room := h.sockets[code]
+	if len(room) == 0 {
+		return nil
+	}
+	targets := make([]*SafeConn, 0, len(room))
+	for _, sc := range room {
+		targets = append(targets, sc)
+	}
+	return targets
 }
 
 func (h *Hub) Send(code, memberId string, payload interface{}) {
