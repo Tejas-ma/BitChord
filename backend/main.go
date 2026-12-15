@@ -31,15 +31,15 @@ import (
 )
 
 var (
-	store    = party.NewPartyStore()
-	hubInst  = hub.NewHub()
-	createLimiter = newIPRateLimiter(time.Minute, config.CreateRatePerMinute, config.RateLimitMaxEntries)
+	store           = party.NewPartyStore()
+	hubInst         = hub.NewHub()
+	createLimiter   = newIPRateLimiter(time.Minute, config.CreateRatePerMinute, config.RateLimitMaxEntries)
 	presenceTracker = presence.NewTracker(
 		time.Duration(config.PresenceIntervalSec+config.PresenceGraceSec)*time.Second,
 		config.PresenceMaxEntries,
 	)
 	presenceLimiter = newIPRateLimiter(time.Minute, config.PresencePingsPerMinute, config.PresenceRateLimitMaxIPs)
-	upgrader = websocket.Upgrader{
+	upgrader        = websocket.Upgrader{
 		// Answered only to a browser that offered it with its token (see
 		// parseSocketToken); a native client offers no subprotocol and gets none.
 		Subprotocols: []string{socketProtocol},
@@ -83,7 +83,8 @@ func main() {
 	log.Printf("BitChord Listen Together (Go) starting on %s...", addr)
 	if config.ChatEnabled {
 		// Counts and sizes only: chat text and ciphertext are never logged.
-		log.Printf("Chat enabled: max %d code points, max ciphertext %d bytes, burst %d, refill %d/s",
+		log.Printf("Chat enabled: e2ee %t, plaintext %t, max %d code points, max ciphertext %d bytes, burst %d, refill %d/s",
+			config.ChatE2EEEnabled, config.ChatPlaintextAllowed,
 			config.ChatMaxText, config.ChatMaxCiphertextBytes, config.ChatBurst, config.ChatRefillPerSec)
 	}
 	server := &http.Server{
@@ -288,10 +289,10 @@ func handleRoot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	jsonResponse(w, http.StatusOK, map[string]interface{}{
-		"service":    "bitchord-listen-together",
-		"members":    store.MemberCount(),
-		"parties":    store.Len(),
-		"serverMs":   clock.NowMs(),
+		"service":  "bitchord-listen-together",
+		"members":  store.MemberCount(),
+		"parties":  store.Len(),
+		"serverMs": clock.NowMs(),
 	})
 }
 
@@ -395,23 +396,13 @@ func handleCreateParty(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// The chat kind is fixed here, at creation, and never afterwards. While chat
-	// is disabled the field is ignored entirely, so today's behaviour holds.
-	chatMode := party.ChatModeNone
-	if config.ChatEnabled {
-		chatMode = req.ChatMode
-		if chatMode == "" {
-			chatMode = party.ChatModePlain
-		}
-		if !party.ValidChatMode(chatMode) {
-			jsonError(w, http.StatusUnprocessableEntity, "validation_error", "chatMode must be plain or e2ee.")
-			return
-		}
-	}
-
+	// Chat is server-wide, so a create request carries no chat setting. A
+	// chatMode field in the body is simply unknown and ignored.
 	maxMembers := 5
-	if req.MaxMembers != nil { maxMembers = *req.MaxMembers }
-	p, err := store.CreateWithChat(config.MaxParties, maxMembers, chatMode)
+	if req.MaxMembers != nil {
+		maxMembers = *req.MaxMembers
+	}
+	p, err := store.CreateWithLimits(config.MaxParties, maxMembers)
 	if err != nil {
 		if pe, ok := err.(*party.PartyError); ok {
 			jsonError(w, pe.Status, pe.Code, pe.Message)
@@ -960,10 +951,10 @@ func handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		"party":    p.ToWire(),
 		"serverMs": clock.NowMs(),
 	}
-	// Absent when chat is disabled. The party snapshot in the same frame carries
-	// chatMode, which tells the client which of these two kinds this party uses.
+	// Absent when chat is disabled. Encrypted chat is listed only when it is
+	// also enabled, as in the reference welcome frame.
 	if config.ChatEnabled {
-		welcome["features"] = protocol.ChatFeatures()
+		welcome["features"] = protocol.ChatFeatures(config.ChatE2EEEnabled)
 	}
 	membersF := membersFrame(p)
 	p.Unlock()
@@ -1095,26 +1086,25 @@ func handleSocketFrame(p *party.Party, member *party.Member, sc *hub.SafeConn, f
 	}
 }
 
-// Chat (backend/README.md, "Chat"). The frame names and fields are the ones in
-// the listen-hub reference protocol (§12 plain chat, §13 encrypted chat):
+// Chat (backend/README.md, "Chat"). The frame names, fields and error codes are
+// the listen-hub reference ones (§12 plain chat, §13 encrypted chat):
 //
 //	client:  {"type":"chat","text":"..."}
 //	client:  {"type":"chat","enc":1,"nonce":"<base64url>","ct":"<base64url>"}
-//	server:  {"type":"chat","memberId":..,"displayName":..,"text":..,"atMs":..,"n":..}
-//	server:  {"type":"chat","memberId":..,"displayName":..,"enc":1,"nonce":..,"ct":..,"atMs":..,"n":..}
+//	server:  {"type":"chat","memberId":..,"displayName":..,"text":..,"atMs":..}
+//	server:  {"type":"chat","memberId":..,"displayName":..,"enc":1,"nonce":..,"ct":..,"atMs":..}
 //
-// atMs is the server clock, as in the reference; n is the per-party counter of
-// accepted chat frames and is additive.
+// Chat is server-wide: there is no per-party chat mode. atMs is the server clock.
 const (
-	// chatWriteTimeout bounds one chat write. A member whose socket is still
-	// busy after that loses this frame and only this frame.
+	// chatWriteTimeout bounds one direct write, such as a chat error frame. Chat
+	// messages themselves go through the connection's bounded queue.
 	chatWriteTimeout = 500 * time.Millisecond
 
-	chatErrEmpty       = "chat_empty"
-	chatErrTooLong     = "chat_too_long"
-	chatErrRateLimited = "chat_rate_limited"
-	chatErrMode        = "chat_mode_mismatch"
-	chatErrInvalid     = "chat_invalid"
+	chatErrEmpty            = "chat_empty"
+	chatErrTooLong          = "chat_too_long"
+	chatErrRateLimited      = "chat_rate_limited"
+	chatErrInvalid          = "chat_invalid"
+	chatErrPlaintextRefused = "chat_plaintext_refused"
 )
 
 // chatPayload is the validated body of one chat frame, either plain or
@@ -1137,70 +1127,75 @@ type chatPayload struct {
 // to write it to the sockets that were there at that instant. Text and
 // ciphertext are never logged.
 func handleChatFrame(p *party.Party, sender *party.Member, sc *hub.SafeConn, frame map[string]interface{}) {
-	// 1. The sender must be a live member of this party. A frame from a socket
-	// whose membership is gone is ignored, as in the reference.
+	// 1. The sender must be a live member of this party, and must stay inside
+	// the hard frame cap. Both checks are made under the lock and nothing else
+	// is done with it.
 	p.Lock()
 	live := p.Members[sender.MemberId] == sender
-	chatMode := p.ChatMode
 	name := sender.DisplayName
 	memberId := sender.MemberId
 	if live {
 		sender.LastSeenMs = clock.NowMs()
 	}
+	allowedFrame := live && p.AllowChatFrame(sender)
 	p.Unlock()
 	if !live {
 		return
 	}
+	if !allowedFrame {
+		// The per-second cap is an abuse limit, so it ends the connection with
+		// a policy-violation close code rather than answering one frame.
+		_ = sc.ClosePolicy("Too many chat frames.")
+		return
+	}
 
-	// 2. Mode, cleaning, sizes and the base64url checks, all before any fan-out
-	// and before any budget is charged.
-	payload, errCode, errMsg := chatPayloadFor(chatMode, frame)
+	// 2. The server-wide switches come next. A frame with an "enc" field is the
+	// encrypted frame; one without it is the plaintext frame. Disabled
+	// encrypted chat ignores the frame like an unknown type: no error, no
+	// budget. Refused plaintext gets its own error, to the sender only.
+	_, encrypted := frame["enc"]
+	if encrypted {
+		if !config.ChatE2EEEnabled {
+			return
+		}
+	} else if !config.ChatPlaintextAllowed {
+		sendChatError(sc, chatErrPlaintextRefused, "This party only accepts encrypted messages.")
+		return
+	}
+
+	// 3. Cleaning, sizes and the base64url checks, all before any fan-out and
+	// before the message bucket is charged.
+	payload, errCode, errMsg := chatPayloadFor(encrypted, frame)
 	if errCode != "" {
 		sendChatError(sc, errCode, errMsg)
 		return
 	}
 
-	// 3. The outgoing frame has to fit the socket limit. The incoming one already
+	// 4. The outgoing frame has to fit the socket limit. The incoming one already
 	// did: the connection's read limit closed anything larger.
-	probe := chatFrameFor(memberId, name, payload, 0, clock.NowMs())
+	probe := chatFrameFor(memberId, name, payload, clock.NowMs())
 	if raw, err := json.Marshal(probe); err != nil || int64(len(raw)) > config.WebSocketMaxBytes {
 		sendChatError(sc, chatErrTooLong, "Message is too long.")
 		return
 	}
 
-	// 4. The sender's own chat bucket, then the party counter. A rejected message
-	// is never charged.
+	// 5. The sender's own chat bucket. A rejected message is never charged.
 	p.Lock()
 	allowed := p.SpendChatBudget(sender)
-	n := 0
-	if allowed {
-		n = p.NextChatSeq()
-	}
 	p.Unlock()
 	if !allowed {
 		sendChatError(sc, chatErrRateLimited, "Too many chat messages at once.")
 		return
 	}
 
-	// 5. Fan out with no lock held, to the sockets copied just now. A member who
-	// is slow, or already being written to, is skipped for this frame.
-	out := chatFrameFor(memberId, name, payload, n, clock.NowMs())
+	// 6. Fan out with no lock held, into each connection's bounded queue.
+	out := chatFrameFor(memberId, name, payload, clock.NowMs())
 	chatFanOut(hubInst.Targets(p.Code), out)
 }
 
-// chatPayloadFor checks the chat mode and the frame body, in the reference
-// order: mode, then encoding and size, then the limiter (which the caller does).
-func chatPayloadFor(chatMode string, frame map[string]interface{}) (chatPayload, string, string) {
-	encrypted := false
-	if raw, ok := frame["enc"]; ok && raw != nil {
-		encrypted = true
-	}
-	if (chatMode == party.ChatModeE2EE) != encrypted {
-		if chatMode == party.ChatModeE2EE {
-			return chatPayload{}, chatErrMode, "This party uses encrypted chat."
-		}
-		return chatPayload{}, chatErrMode, "This party uses plain chat."
-	}
+// chatPayloadFor checks the frame body in the reference order: encoding and
+// size first, then the message bucket (which the caller does).
+func chatPayloadFor(encrypted bool, frame map[string]interface{}) (chatPayload, string, string) {
 	if encrypted {
 		return chatCiphertextPayload(frame)
 	}
@@ -1220,17 +1215,25 @@ func chatPlainPayload(frame map[string]interface{}) (chatPayload, string, string
 	return chatPayload{text: cleaned}, "", ""
 }
 
-// cleanChatText trims a message and then removes every control character except
-// the newline, which is how the reference engine cleans text (§12: trim, then
-// strip control characters other than \n).
+// cleanChatText trims a message, then removes every control character except
+// the newline, and also the Unicode bidirectional control characters, which can
+// make a message display in a different order than it was sent.
 func cleanChatText(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	var sb strings.Builder
 	sb.Grow(len(trimmed))
 	for _, r := range trimmed {
-		if r == '\n' || !unicode.IsControl(r) {
+		if r == '\n' {
 			sb.WriteRune(r)
+			continue
 		}
+		if unicode.IsControl(r) {
+			continue
+		}
+		if (r >= 0x202A && r <= 0x202E) || (r >= 0x2066 && r <= 0x2069) {
+			continue
+		}
+		sb.WriteRune(r)
 	}
 	return sb.String()
 }
@@ -1276,15 +1279,14 @@ func chatCiphertextPayload(frame map[string]interface{}) (chatPayload, string, s
 	return chatPayload{enc: true, nonce: nonce, ct: ct}, "", ""
 }
 
-// chatFrameFor builds the server frame. n and atMs are the party counter and the
-// server clock; nothing else about the party is in it.
-func chatFrameFor(memberId, displayName string, payload chatPayload, n int, atMs int64) map[string]interface{} {
+// chatFrameFor builds the server frame. It carries the sender, the server clock
+// and the body; nothing else about the party is in it.
+func chatFrameFor(memberId, displayName string, payload chatPayload, atMs int64) map[string]interface{} {
 	f := map[string]interface{}{
 		"type":        protocol.FrameChat,
 		"memberId":    memberId,
 		"displayName": displayName,
 		"atMs":        atMs,
-		"n":           n,
 	}
 	if payload.enc {
 		f["enc"] = 1
@@ -1296,15 +1298,13 @@ func chatFrameFor(memberId, displayName string, payload chatPayload, n int, atMs
 	return f
 }
 
-// chatFanOut writes one chat frame to sockets copied under the party lock, and
-// must be called with that lock released.
-//
-// It never waits for a member: TryWriteJSON drops the frame for a socket that is
-// busy or does not take it inside chatWriteTimeout. That is what keeps chat from
-// delaying playback sync — a chat frame can be lost, a state frame cannot.
+// chatFanOut queues one chat frame on every socket copied under the party lock,
+// and must be called with that lock released. Each connection drains its own
+// bounded queue on its own goroutine, so chat never waits for a member and never
+// delays a state frame.
 func chatFanOut(targets []*hub.SafeConn, frame map[string]interface{}) {
 	for _, target := range targets {
-		_ = target.TryWriteJSON(frame, chatWriteTimeout)
+		target.EnqueueChat(frame)
 	}
 }
 
@@ -1466,7 +1466,9 @@ func applyControl(p *party.Party, member *party.Member, action string, frame map
 
 	case protocol.ActionSetMaxMembers:
 		value, ok := frame["maxMembers"].(float64)
-		if !ok { return false, "invalid_capacity", "Choose a party size between 2 and 10." }
+		if !ok {
+			return false, "invalid_capacity", "Choose a party size between 2 and 10."
+		}
 		if err := p.SetMaxMembers(member, int(value)); err != nil {
 			pe := err.(*party.PartyError)
 			return false, pe.Code, pe.Message
@@ -1494,9 +1496,15 @@ func applyControl(p *party.Party, member *party.Member, action string, frame map
 
 	case protocol.ActionKick:
 		targetID, _ := frame["memberId"].(string)
-		if !member.IsHost { return false, "host_only", "Only the host can remove listeners." }
-		if targetID == "" || targetID == member.MemberId { return false, "invalid_member", "Choose another listener to remove." }
-		if p.Remove(targetID) == nil { return false, "not_found", "That listener is no longer in this party." }
+		if !member.IsHost {
+			return false, "host_only", "Only the host can remove listeners."
+		}
+		if targetID == "" || targetID == member.MemberId {
+			return false, "invalid_member", "Choose another listener to remove."
+		}
+		if p.Remove(targetID) == nil {
+			return false, "not_found", "That listener is no longer in this party."
+		}
 		hubInst.Send(p.Code, targetID, map[string]interface{}{
 			"type":    protocol.FrameBye,
 			"reason":  "kicked",
@@ -1529,27 +1537,46 @@ func activityFrame(member *party.Member, action string, frame map[string]interfa
 	}
 	switch action {
 	case protocol.ActionSetTrack:
-		if title := trackTitle(frame["track"]); title != "" { detail = "Changed the song to \"" + title + "\"" }
+		if title := trackTitle(frame["track"]); title != "" {
+			detail = "Changed the song to \"" + title + "\""
+		}
 	case protocol.ActionQueueAdd:
 		if tracks, ok := frame["tracks"].([]interface{}); ok && len(tracks) > 0 {
 			title := trackTitle(tracks[0])
 			if title != "" {
-				if len(tracks) == 1 { detail = "Added \"" + title + "\" to the queue" } else { detail = fmt.Sprintf("Added \"%s\" and %d more to the queue", title, len(tracks)-1) }
+				if len(tracks) == 1 {
+					detail = "Added \"" + title + "\" to the queue"
+				} else {
+					detail = fmt.Sprintf("Added \"%s\" and %d more to the queue", title, len(tracks)-1)
+				}
 			}
 		}
 	case protocol.ActionSetQueue:
-		if tracks, ok := frame["queue"].([]interface{}); ok { detail = fmt.Sprintf("Replaced the queue with %d tracks", len(tracks)) }
-	case protocol.ActionQueueRemove: detail = "Removed a track from the queue"
-	case protocol.ActionQueueClear: detail = "Cleared upcoming tracks"
-	case protocol.ActionQueueMove: detail = "Reordered the upcoming queue"
-	case protocol.ActionNext: detail = "Skipped to the next song"
-	case protocol.ActionPrevious: detail = "Went back to the previous song"
-	case protocol.ActionPlay: detail = "Started playback"
-	case protocol.ActionPause: detail = "Paused playback"
-	case protocol.ActionSeek: detail = "Changed the playback position"
-	case protocol.ActionKick: detail = "Removed a listener from the party"
-	case protocol.ActionSetMaxMembers: detail = "Changed the party size"
-	case protocol.ActionSetAutoplay: detail = "Changed AutoPlay"
+		if tracks, ok := frame["queue"].([]interface{}); ok {
+			detail = fmt.Sprintf("Replaced the queue with %d tracks", len(tracks))
+		}
+	case protocol.ActionQueueRemove:
+		detail = "Removed a track from the queue"
+	case protocol.ActionQueueClear:
+		detail = "Cleared upcoming tracks"
+	case protocol.ActionQueueMove:
+		detail = "Reordered the upcoming queue"
+	case protocol.ActionNext:
+		detail = "Skipped to the next song"
+	case protocol.ActionPrevious:
+		detail = "Went back to the previous song"
+	case protocol.ActionPlay:
+		detail = "Started playback"
+	case protocol.ActionPause:
+		detail = "Paused playback"
+	case protocol.ActionSeek:
+		detail = "Changed the playback position"
+	case protocol.ActionKick:
+		detail = "Removed a listener from the party"
+	case protocol.ActionSetMaxMembers:
+		detail = "Changed the party size"
+	case protocol.ActionSetAutoplay:
+		detail = "Changed AutoPlay"
 	}
 	return map[string]interface{}{"type": protocol.FrameActivity, "action": action, "by": member.DisplayName, "detail": detail, "atMs": clock.NowMs()}
 }
