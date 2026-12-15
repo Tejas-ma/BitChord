@@ -62,6 +62,7 @@
 - **Listen Together** — host or join a synced listening party, with same-account LAN sync and hand-off between devices on the same network.
 - **Pluggable sources** — add, edit, test and health-check module sources.
 - **Google Drive backup** (Android) — your listening history, settings and custom covers sync between your own devices through BitChord's hidden app folder in your Drive. Restoring as a device writes its custom playlist and album covers back into this device's own cover directory and re-applies them, so they appear straight away; older backups without covers still restore.
+- **Proxy support** — HTTP and SOCKS5 proxies with optional authentication, plus per-source overrides. [Details](docs/PROXY.md).
 
     </td>
     <td width="50%" valign="top">

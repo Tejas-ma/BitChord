@@ -163,6 +163,7 @@ val SUPPORTED_LANGUAGES = listOf(
     AppLanguage("sl", R.string.slovenian),
     AppLanguage("sq", R.string.albanian),
     AppLanguage("sr", R.string.serbian),
+    AppLanguage("sv", R.string.swedish),
     AppLanguage("sw", R.string.swahili),
     AppLanguage("uk", R.string.ukrainian),
     AppLanguage("uz", R.string.uzbek),
