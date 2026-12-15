@@ -1,0 +1,7 @@
+# Third-party notices
+
+BitChord is licensed under the GNU General Public License v3.0 (see
+[LICENSE](LICENSE)). The work below is part of this repository under the same
+license; this file records where it comes from.
+
+- Chat protocol adapted from listen-hub (https://github.com/yubnrl1234-commits/Listen-hub-, commit 9c5bbbad83fb0a9af4433e116e7a5619d2d5634a), GPL-3.0, modified for BitChord
