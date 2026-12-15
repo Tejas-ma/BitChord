@@ -88,19 +88,19 @@ func TrackFromWire(raw map[string]interface{}) *Track {
 
 // PlaybackState tracks playhead, playback mode, anchor timestamps, and queue sequencing.
 type PlaybackState struct {
-	Track         *Track   `json:"track"`
-	Queue         []*Track `json:"-"`
-	QueueIndex    int      `json:"queueIndex"`
-	IsPlaying     bool     `json:"isPlaying"`
-	PositionMs    int64    `json:"positionMs"`
-	AnchorMs      int64    `json:"anchorMs"`
-	Seq           int      `json:"seq"`
-	QueueSeq      int      `json:"queueSeq"`
-	UpdatedBy     *string  `json:"updatedBy"`
-	UpdatedAtMs   int64    `json:"updatedAtMs"`
-	StartedBy     *string  `json:"startedBy"`
-	StartedByName *string  `json:"startedByName"`
-	AutoplayEnabled bool   `json:"autoplayEnabled"`
+	Track           *Track   `json:"track"`
+	Queue           []*Track `json:"-"`
+	QueueIndex      int      `json:"queueIndex"`
+	IsPlaying       bool     `json:"isPlaying"`
+	PositionMs      int64    `json:"positionMs"`
+	AnchorMs        int64    `json:"anchorMs"`
+	Seq             int      `json:"seq"`
+	QueueSeq        int      `json:"queueSeq"`
+	UpdatedBy       *string  `json:"updatedBy"`
+	UpdatedAtMs     int64    `json:"updatedAtMs"`
+	StartedBy       *string  `json:"startedBy"`
+	StartedByName   *string  `json:"startedByName"`
+	AutoplayEnabled bool     `json:"autoplayEnabled"`
 }
 
 func NewPlaybackState() *PlaybackState {
@@ -490,26 +490,31 @@ func (p *PlaybackState) QueueToWire() map[string]interface{} {
 
 // Member represents a joined device.
 type Member struct {
-	MemberId           string  `json:"memberId"`
-	UserId             string  `json:"userId"`
-	DeviceId           string  `json:"-"`
-	DisplayName        string  `json:"displayName"`
-	AvatarUrl          *string `json:"avatarUrl,omitempty"`
-	Token              string  `json:"-"`
-	IsHost             bool    `json:"isHost"`
-	Connected          bool    `json:"connected"`
-	JoinedAtMs         int64   `json:"joinedAtMs"`
-	LastSeenMs         int64   `json:"lastSeenMs"`
-	ControlBudget      float64 `json:"-"`
-	ControlBudgetAtMs  int64   `json:"-"`
-	FrameBudget        float64 `json:"-"`
-	FrameBudgetAtMs    int64   `json:"-"`
+	MemberId          string  `json:"memberId"`
+	UserId            string  `json:"userId"`
+	DeviceId          string  `json:"-"`
+	DisplayName       string  `json:"displayName"`
+	AvatarUrl         *string `json:"avatarUrl,omitempty"`
+	Token             string  `json:"-"`
+	IsHost            bool    `json:"isHost"`
+	Connected         bool    `json:"connected"`
+	JoinedAtMs        int64   `json:"joinedAtMs"`
+	LastSeenMs        int64   `json:"lastSeenMs"`
+	ControlBudget     float64 `json:"-"`
+	ControlBudgetAtMs int64   `json:"-"`
+	FrameBudget       float64 `json:"-"`
+	FrameBudgetAtMs   int64   `json:"-"`
 	// ChatBudget is the member's own chat bucket: messages, not frames. It is
 	// separate from FrameBudget and ControlBudget on purpose, so chat can never
 	// starve a sync frame and a chat flood can never answer rate_limited to a
 	// play or a pause (see SpendChatBudget).
 	ChatBudget     float64 `json:"-"`
 	ChatBudgetAtMs int64   `json:"-"`
+	// ChatFrameCount and ChatFrameWindowAtMs are the separate abuse cap: outside
+	// the message bucket, a member may send at most 30 chat frames in any one
+	// second, accepted or rejected. Over that the connection is closed.
+	ChatFrameCount      int   `json:"-"`
+	ChatFrameWindowAtMs int64 `json:"-"`
 }
 
 func (m *Member) ToWire() map[string]interface{} {
@@ -525,20 +530,10 @@ func (m *Member) ToWire() map[string]interface{} {
 	}
 }
 
-// Chat modes. A party picks one when it is created and keeps it for its whole
-// life: every member then sees one kind of chat frame, and a frame of the other
-// kind is refused with chat_mode_mismatch instead of being relayed.
-const (
-	// ChatModeNone means the party has no chat (the server has chat disabled).
-	ChatModeNone  = ""
-	ChatModePlain = "plain"
-	ChatModeE2EE  = "e2ee"
-)
-
-// ValidChatMode reports whether a requested chat mode names a supported one.
-func ValidChatMode(mode string) bool {
-	return mode == ChatModePlain || mode == ChatModeE2EE
-}
+// ChatFramesPerSecond is the hard per-member cap on chat frames, accepted or
+// rejected. It is not the message rate limit; it stops a flood that would
+// otherwise spend CPU on validation. Over it the socket is closed.
+const ChatFramesPerSecond = 30
 
 // Party holds members and playback state for a single room code.
 type Party struct {
@@ -554,34 +549,18 @@ type Party struct {
 	// seconds. It travels with MaxMembers on the members frame instead, which
 	// is only sent when something about the membership actually changes.
 	HostOnlyControl bool
-	// ChatMode and ChatSeq: the party's immutable chat kind, and the counter of
-	// accepted chat frames. See NewPartyWithChatMode and NextChatSeq.
-	ChatMode     string
-	ChatSeq      int
-	CreatedAtMs  int64
-	TouchedAtMs  int64
-	EmptySinceMs *int64
+	CreatedAtMs     int64
+	TouchedAtMs     int64
+	EmptySinceMs    *int64
 }
 
-// ChatMode is the kind of chat frame this party accepts, chosen at creation and
-// never changed afterwards. ChatModeNone when the server has chat disabled.
-//
-// On the party rather than on PlaybackState: it never changes, and it belongs
-// in the snapshot, not in the state frame that rides every heartbeat.
 func NewParty(code string) *Party {
 	return NewPartyWithMaxMembers(code, config.MaxMembers)
 }
 
 func NewPartyWithMaxMembers(code string, maxMembers int) *Party {
-	return NewPartyWithChatMode(code, maxMembers, ChatModeNone)
-}
-
-func NewPartyWithChatMode(code string, maxMembers int, chatMode string) *Party {
 	if maxMembers < 2 || maxMembers > 10 {
 		maxMembers = 5
-	}
-	if !ValidChatMode(chatMode) {
-		chatMode = ChatModeNone
 	}
 	now := clock.NowMs()
 	empty := now
@@ -590,7 +569,6 @@ func NewPartyWithChatMode(code string, maxMembers int, chatMode string) *Party {
 		Members:      make(map[string]*Member),
 		Playback:     NewPlaybackState(),
 		MaxMembers:   maxMembers,
-		ChatMode:     chatMode,
 		CreatedAtMs:  now,
 		TouchedAtMs:  now,
 		EmptySinceMs: &empty,
@@ -808,11 +786,21 @@ func (p *Party) SpendChatBudget(member *Member) bool {
 	return true
 }
 
-// NextChatSeq returns the number of the next accepted chat frame. Take it under
-// the party lock, after the header check and before the fan-out.
-func (p *Party) NextChatSeq() int {
-	p.ChatSeq++
-	return p.ChatSeq
+// AllowChatFrame applies the hard per-member cap of ChatFramesPerSecond chat
+// frames in a one-second window, counting accepted and rejected frames alike.
+// Take it under the party lock. A false result means the caller must close the
+// connection with a policy-violation close code.
+func (p *Party) AllowChatFrame(member *Member) bool {
+	now := clock.NowMs()
+	if now-member.ChatFrameWindowAtMs >= 1000 {
+		member.ChatFrameWindowAtMs = now
+		member.ChatFrameCount = 0
+	}
+	if member.ChatFrameCount >= ChatFramesPerSecond {
+		return false
+	}
+	member.ChatFrameCount++
+	return true
 }
 
 func (p *Party) MarkConnected(member *Member, connected bool) {
@@ -883,11 +871,6 @@ func (p *Party) ToWire() map[string]interface{} {
 		"queue":           p.Playback.QueueToWire(),
 		"serverMs":        now,
 	}
-	// Absent when chat is off, so a party on a server without chat snapshots
-	// byte for byte as it did before the extension.
-	if p.ChatMode != ChatModeNone {
-		wire["chatMode"] = p.ChatMode
-	}
 	return wire
 }
 
@@ -938,12 +921,6 @@ func (s *PartyStore) CreateWithLimit(maxParties int) (*Party, error) {
 }
 
 func (s *PartyStore) CreateWithLimits(maxParties, maxMembers int) (*Party, error) {
-	return s.CreateWithChat(maxParties, maxMembers, ChatModeNone)
-}
-
-// CreateWithChat creates a party with its chat mode already set, so no request
-// can ever observe it half-built.
-func (s *PartyStore) CreateWithChat(maxParties, maxMembers int, chatMode string) (*Party, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if maxParties > 0 && len(s.parties) >= maxParties {
@@ -952,8 +929,8 @@ func (s *PartyStore) CreateWithChat(maxParties, maxMembers int, chatMode string)
 
 	for i := 0; i < 12; i++ {
 		code := codes.NewCode()
-				if _, exists := s.parties[code]; !exists {
-			p := NewPartyWithChatMode(code, maxMembers, chatMode)
+		if _, exists := s.parties[code]; !exists {
+			p := NewPartyWithMaxMembers(code, maxMembers)
 			s.parties[code] = p
 			return p, nil
 		}

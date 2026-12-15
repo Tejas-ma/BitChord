@@ -86,30 +86,36 @@ var (
 	MaxQueueLength       = getInt("JAM_MAX_QUEUE_LENGTH", 1+MaxUpcomingQueue)
 	// Render Free has 0.1 CPU. Fifty rooms (at most 250 sockets) is a safe
 	// starting ceiling; raise it only after measuring CPU and memory usage.
-	MaxParties           = getInt("JAM_MAX_PARTIES", 50)
-	CreateRatePerMinute  = getInt("JAM_CREATE_RATE_PER_MINUTE", 2)
-	RateLimitMaxEntries  = getInt("JAM_RATE_LIMIT_MAX_ENTRIES", 10000)
-	RequestMaxBytes      = int64(getInt("JAM_REQUEST_MAX_BYTES", 16*1024))
-	WebSocketMaxBytes    = int64(getInt("JAM_WEBSOCKET_MAX_BYTES", 16*1024))
-	ConnectionIdleMs     = int64(getInt("JAM_CONNECTION_IDLE_MS", 15*60*1000))
-	FrameRatePerSecond   = float64(getInt("JAM_FRAME_RATE_PER_SECOND", 30))
-	AllowedOrigins       = getCSV("JAM_ALLOWED_ORIGINS", "")
-	TrustProxy           = getBool("JAM_TRUST_PROXY", false)
-	PublicOrigin         = getOrigin("JAM_PUBLIC_ORIGIN")
-	Port                 = getInt("PORT", 8000)
+	MaxParties          = getInt("JAM_MAX_PARTIES", 50)
+	CreateRatePerMinute = getInt("JAM_CREATE_RATE_PER_MINUTE", 2)
+	RateLimitMaxEntries = getInt("JAM_RATE_LIMIT_MAX_ENTRIES", 10000)
+	RequestMaxBytes     = int64(getInt("JAM_REQUEST_MAX_BYTES", 16*1024))
+	WebSocketMaxBytes   = int64(getInt("JAM_WEBSOCKET_MAX_BYTES", 16*1024))
+	ConnectionIdleMs    = int64(getInt("JAM_CONNECTION_IDLE_MS", 15*60*1000))
+	FrameRatePerSecond  = float64(getInt("JAM_FRAME_RATE_PER_SECOND", 30))
+	AllowedOrigins      = getCSV("JAM_ALLOWED_ORIGINS", "")
+	TrustProxy          = getBool("JAM_TRUST_PROXY", false)
+	PublicOrigin        = getOrigin("JAM_PUBLIC_ORIGIN")
+	Port                = getInt("PORT", 8000)
 )
 
 // Chat (docs: backend/README.md, "Chat"). Off by default: with ChatEnabled
 // false no chat frame is accepted and no frame changes shape, so a deployment
 // that never sets these behaves exactly as it did before chat existed.
 //
+// Chat is server-wide, as in the listen-hub reference. There is no per-party
+// chat mode. Encrypted chat and plaintext chat have their own switches; both
+// take effect only while chat is enabled.
+//
 // Chat has its own per-member bucket, measured in messages rather than in
 // frames, so it never spends the frame or control budgets above and a chat
 // flood cannot make a sync frame answer rate_limited.
 var (
 	ChatEnabled            = getBool("JAM_CHAT_ENABLED", false)
-	ChatMaxText            = getInt("JAM_CHAT_MAX_TEXT", 500)
-	ChatMaxCiphertextBytes = getInt("JAM_CHAT_MAX_CIPHERTEXT_BYTES", 2048)
+	ChatE2EEEnabled        = getBool("JAM_CHAT_E2EE_ENABLED", true)
+	ChatPlaintextAllowed   = getBool("JAM_CHAT_PLAINTEXT_ALLOWED", true)
+	ChatMaxText            = getInt("JAM_CHAT_MAX_TEXT", 300)
+	ChatMaxCiphertextBytes = getInt("JAM_CHAT_MAX_CIPHERTEXT_BYTES", 1280)
 	ChatBurst              = getInt("JAM_CHAT_BURST", 5)
 	ChatRefillPerSec       = getInt("JAM_CHAT_REFILL_PER_SEC", 1)
 )
