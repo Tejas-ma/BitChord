@@ -27,14 +27,37 @@ func (s *SafeConn) TryWriteJSON(v interface{}, deadline time.Duration) error {
 	return s.conn.WriteJSON(v)
 }
 
+// chatQueueSize bounds the per-connection chat backlog. When it is full the
+// oldest chat message is dropped, so one slow reader cannot grow memory without
+// bound or delay the writer. Playback frames never use this queue.
+const chatQueueSize = 32
+
 // SafeConn wraps *websocket.Conn with a mutex to prevent concurrent write panic.
+//
+// Each connection owns one chat writer goroutine. EnqueueChat only appends to a
+// bounded queue; the goroutine drains it through WriteJSON, the ordinary write
+// path. The goroutine starts with the connection and stops when it is detached.
 type SafeConn struct {
 	mu   sync.Mutex
 	conn *websocket.Conn
+
+	chatMu     sync.Mutex
+	chatQueue  []interface{}
+	chatSignal chan struct{}
+	stop       chan struct{}
+	stopOnce   sync.Once
+	stopped    chan struct{}
 }
 
 func NewSafeConn(conn *websocket.Conn) *SafeConn {
-	return &SafeConn{conn: conn}
+	s := &SafeConn{
+		conn:       conn,
+		chatSignal: make(chan struct{}, 1),
+		stop:       make(chan struct{}),
+		stopped:    make(chan struct{}),
+	}
+	go s.chatWriter()
+	return s
 }
 
 func (s *SafeConn) WriteJSON(v interface{}) error {
@@ -44,10 +67,73 @@ func (s *SafeConn) WriteJSON(v interface{}) error {
 	return s.conn.WriteJSON(v)
 }
 
+// EnqueueChat queues one chat frame without waiting for the socket. A full
+// queue drops its oldest message, never a newer one.
+func (s *SafeConn) EnqueueChat(v interface{}) {
+	s.chatMu.Lock()
+	if len(s.chatQueue) >= chatQueueSize {
+		s.chatQueue = s.chatQueue[1:]
+	}
+	s.chatQueue = append(s.chatQueue, v)
+	s.chatMu.Unlock()
+
+	select {
+	case s.chatSignal <- struct{}{}:
+	default:
+	}
+}
+
+func (s *SafeConn) chatWriter() {
+	defer close(s.stopped)
+	for {
+		select {
+		case <-s.stop:
+			return
+		case <-s.chatSignal:
+		}
+		for {
+			s.chatMu.Lock()
+			if len(s.chatQueue) == 0 {
+				s.chatMu.Unlock()
+				break
+			}
+			frame := s.chatQueue[0]
+			s.chatQueue = s.chatQueue[1:]
+			s.chatMu.Unlock()
+			_ = s.WriteJSON(frame)
+		}
+	}
+}
+
+// Stop ends the chat writer goroutine. It does not wait for a write in flight;
+// closing the socket is what unblocks one.
+func (s *SafeConn) Stop() {
+	s.stopOnce.Do(func() { close(s.stop) })
+}
+
+// WaitStopped waits until the chat writer goroutine has returned. Tests use it
+// to prove that a connection does not leak its goroutine.
+func (s *SafeConn) WaitStopped() { <-s.stopped }
+
 func (s *SafeConn) Close() error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.conn.Close()
+	err := s.conn.Close()
+	s.mu.Unlock()
+	s.Stop()
+	return err
+}
+
+// ClosePolicy sends a policy-violation close frame and closes the socket. It is
+// used for abuse limits that end the connection rather than answer one frame.
+func (s *SafeConn) ClosePolicy(message string) error {
+	s.mu.Lock()
+	_ = s.conn.WriteControl(websocket.CloseMessage,
+		websocket.FormatCloseMessage(websocket.ClosePolicyViolation, message),
+		time.Now().Add(time.Second))
+	err := s.conn.Close()
+	s.mu.Unlock()
+	s.Stop()
+	return err
 }
 
 // Hub coordinates active WebSocket connections across rooms.
@@ -83,17 +169,22 @@ func (h *Hub) Attach(code, memberId string, conn *websocket.Conn) *SafeConn {
 
 func (h *Hub) Detach(code, memberId string, sc *SafeConn) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
-
 	room, ok := h.sockets[code]
-	if !ok {
-		return
+	removed := false
+	if ok {
+		if room[memberId] == sc {
+			delete(room, memberId)
+			removed = true
+		}
+		if len(room) == 0 {
+			delete(h.sockets, code)
+		}
 	}
-	if room[memberId] == sc {
-		delete(room, memberId)
-	}
-	if len(room) == 0 {
-		delete(h.sockets, code)
+	h.mu.Unlock()
+
+	// The chat writer goroutine belongs to this connection, so it ends with it.
+	if removed {
+		sc.Stop()
 	}
 }
 
@@ -172,9 +263,13 @@ func (h *Hub) CloseMember(code, memberId string) {
 	h.mu.RLock()
 	room := h.sockets[code]
 	var target *SafeConn
-	if room != nil { target = room[memberId] }
+	if room != nil {
+		target = room[memberId]
+	}
 	h.mu.RUnlock()
-	if target != nil { _ = target.Close() }
+	if target != nil {
+		_ = target.Close()
+	}
 }
 
 func (h *Hub) Broadcast(code string, payload interface{}, skipMemberId string) {
