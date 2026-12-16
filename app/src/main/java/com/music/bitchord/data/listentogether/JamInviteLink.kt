@@ -1,6 +1,9 @@
 package com.music.bitchord.data.listentogether
 
 import android.content.Intent
+import com.music.bitchord.data.listentogether.invite.InviteKeyHolder
+import com.music.bitchord.data.listentogether.invite.InviteKeyParser
+import com.music.bitchord.data.listentogether.invite.InviteKeyResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +38,8 @@ object JamInviteLink {
         ) return false
 
         val invite = parseInvite(intent.dataString) ?: return false
+        val keyResult = InviteKeyParser.parse(intent.dataString.orEmpty())
+        if (keyResult is InviteKeyResult.Found) InviteKeyHolder.put(invite.code, invite.serverUrl, keyResult.key)
         intent.putExtra(EXTRA_CONSUMED, true)
         _pending.value = invite
         return true
