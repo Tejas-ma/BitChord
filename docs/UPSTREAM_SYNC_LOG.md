@@ -193,3 +193,25 @@ Both-side changed files: 63. Removed lines reviewed:
 - No Android/desktop/web code changed.
 
 ### 6-7. Toolchains and builds (in progress)
+
+Toolchains found/used in Ubuntu proot (official sources or preexisting in container; no repo files):
+- Go 1.27.0 auto-downloaded by Go 1.22.12 toolchain (go.mod requires 1.27.0), /root/go toolchain cache.
+- Temurin JDK 21.0.13.1+2 aarch64 downloaded 196 MB from api.adoptium.net to /tmp/jdk21 (a copy also exists at /tmp/tools/jdk21 from the earlier Ubuntu setup).
+- Android SDK already present at /tmp/tools/sdk from the earlier Ubuntu setup: platforms android-36/android-37/android-37.0, build-tools 35.0.0/37.0.0, NDK 27.0.12077973/27.3.13750724, cmake 3.22.1, platform-tools; aapt2 wrapper /tmp/tools/aapt2-bin/aapt2 (x86_64 via qemu).
+- Gradle 8.11.1 cache and dependencies already present at /tmp/gradle-home (3.3 GB).
+- Node v22.22.1/npm/corepack preexisting; web/ removed by upstream so no pnpm/web build applies.
+- No system packages installed; no root changes outside the proot filesystem. The only user-authorized download >0 was JDK 21 (196 MB, under 2 GB).
+
+### 8. Build and test results
+
+Backend (Ubuntu proot, working dir backend, Go 1.27.0):
+- `go build ./...` with default cgo -> FAIL: `net/cgo_resnew.go:20: cannot use C.socklen_t(len(b)) ... as C.size_t` (Go 1.27 + container C headers; environment issue, not merge-caused). The same failure reproduces on any branch with cgo.
+- `CGO_ENABLED=0 go build ./...` -> PASS (exit 0).
+- `CGO_ENABLED=0 go vet ./...` -> PASS (exit 0).
+- `CGO_ENABLED=0 go test ./...` -> PASS: backend, codes, config, hub, party, presence, protocol ok; clock no test files.
+
+Desktop CI workflow static verification (fork workflows unchanged):
+- build-linux.yml matrix: runner ubuntu-latest arch x64; runner ubuntu-24.04-arm arch arm64. Tasks used exist: :shared:jvmTest, :desktopUi:jvmTest, :desktopApp:test, :desktopApp:windowsNatives, :desktopApp:packageAppImage, :desktopApp:packageDeb, :desktopApp:packageLinuxRunInstaller (Compose packageDeb/Rpm from nativeDistributions targetFormats + custom tasks registered in desktopApp/build.gradle.kts). Scripts appimage.sh, linux/build-run-installer.sh, packaging/linux/install.sh exist.
+- build-macos.yml matrix: runner macos-15 arch arm64; runner macos-15-intel arch x64. Tasks: windowsNatives, tests, packageDmg (Compose), packageMacInstaller (custom). Packaging scripts and entitlements.plist exist.
+- windows-exe.yml matrix: runner windows-2025 arch x64; runner windows-11-arm arch arm64. Tasks: windowsNatives, tests, createDistributable, packageExe, packageMsi, windowsPortable (custom); installer.iss exists.
+- release.yml jobs unchanged: test (ubuntu-24.04), windows (matrix x64 + arm64), macos (matrix arm64 + x64), linux, android, publish. No incoming desktop or web jobs were added; incoming .github/workflows/desktop.yml was removed.
