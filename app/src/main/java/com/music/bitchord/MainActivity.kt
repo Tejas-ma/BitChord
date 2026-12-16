@@ -3548,6 +3548,10 @@ private fun BitChordApp(
             )
         }
 
+        // In a scope of its own, which is also a method of its own: inline as Row
+        // and Box are, this page area inlined into BitChordApp put its bytecode
+        // past the JVM's 64KB method limit ("Method too large") under Kotlin 2.4.
+        Isolated {
         Row(
             Modifier
                 .fillMaxSize()
@@ -5213,6 +5217,7 @@ private fun BitChordApp(
             }
             }
 
+        }
         }
 
         val playerRaised = showNowPlaying && playerSong != null
