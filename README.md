@@ -178,6 +178,8 @@ Signing and notarization are opt-in through `local.properties` or the environmen
 
 `BitChord-<version>-macos-arm64.pkg` and `-macos-arm64.dmg` (likewise `-macos-x64`) come from the **macOS** workflow (Apple Silicon and Intel runners); `BitChord-<version>-linux-x64.run`, `-linux-x64.deb`, `-linux-x64.AppImage` and their `-linux-arm64` counterparts come from the **Linux** workflow (`ubuntu-latest` and `ubuntu-24.04-arm`), which also installs the `.run` into a temporary prefix and uninstalls it as a smoke test.
 
+On Windows, macOS, Linux or the web? Get **[BitChord for PC](https://github.com/TeamBitChord/BitChord-PC)**.
+
 
 </div>
 
