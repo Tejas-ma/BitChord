@@ -12,6 +12,7 @@ import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.listentogether.chat.ChatInbox
 import com.music.bitchord.data.listentogether.chat.SendResult
+import com.music.bitchord.data.listentogether.keys.EncryptedRoomKeyStorage
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
@@ -697,6 +698,8 @@ object ListenTogether {
     fun init(context: Context) {
         appContext = context.applicationContext
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        chat.attachKeyStorage(EncryptedRoomKeyStorage(context)) { "${JamInviteLink.ORIGIN}/invite" }
+        chat.purgeExpiredKeys()
         val rawSaved = prefs.getString(KEY_SERVER, null)?.trim().orEmpty()
         val normalizedSaved = when (val res = parseAndNormalizeServerUrl(rawSaved)) {
             is ServerUrlValidationResult.Valid -> res.normalizedUrl
@@ -877,6 +880,7 @@ object ListenTogether {
                 connection = Connection.CONNECTING,
             )
         }
+        chat.markCreatedParty()
         connect()
         return membership.code
     }
