@@ -805,14 +805,48 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
             <script>
                 var intentUri = {{.IntentURI}};
                 var deepLink = {{.SafeDeepLink}};
+                var KEY_LENGTH = 43;
+                function buildLinks(hash, deepLink, intentUri) {
+                    var key = null;
+                    if (typeof hash === "string" && hash.indexOf("#k=") === 0) {
+                        var candidate = hash.slice(3);
+                        if (candidate.length === KEY_LENGTH && /^[A-Za-z0-9_-]+$/.test(candidate)) {
+                            key = candidate;
+                        }
+                    }
+                    if (key === null) {
+                        return { deepLink: deepLink, intentUri: intentUri };
+                    }
+                    var hashAt = intentUri.indexOf("#");
+                    var base = hashAt === -1 ? intentUri : intentUri.slice(0, hashAt);
+                    var tail = hashAt === -1 ? "" : intentUri.slice(hashAt);
+                    return {
+                        deepLink: deepLink + "&k=" + key,
+                        intentUri: base + "&k=" + key + tail
+                    };
+                }
+                function applyHashLinks() {
+                    var built = buildLinks(window.location.hash || "", deepLink, intentUri);
+                    var btn = document.getElementById("joinBtn");
+                    if (btn) {
+                        btn.setAttribute("href", built.intentUri);
+                    }
+                    if (window.history && window.history.replaceState) {
+                        window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+                    }
+                    return built;
+                }
                 function launch() {
+                    var built = applyHashLinks();
                     if (/Android/i.test(navigator.userAgent)) {
-                        window.location.href = intentUri;
+                        window.location.href = built.intentUri;
                     } else {
-                        window.location.href = deepLink;
+                        window.location.href = built.deepLink;
                     }
                 }
-                setTimeout(launch, 100);
+                if (typeof window !== "undefined" && typeof document !== "undefined") {
+                    setTimeout(launch, 100);
+                }
             </script>
         {{else}}
             <div class="badge">
@@ -857,6 +891,8 @@ func handleInviteLanding(w http.ResponseWriter, r *http.Request) {
 	code := codes.Normalise(r.PathValue("code"))
 	origin := requestOrigin(r)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
 
 	if len(code) != codes.CodeLength {
 		w.WriteHeader(http.StatusBadRequest)
