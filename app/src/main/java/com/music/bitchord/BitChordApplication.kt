@@ -80,6 +80,10 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // Blend: the saved profiles and Blends, and the LAN pairing server
         // that runs only while its sheet is open.
         AndroidBlend.install(this)
+        // BitChord Connect: the desktop app on the same network finds this
+        // phone while the process is up. Keys are read lazily off disk here;
+        // the server itself starts on IO.
+        com.music.bitchord.connect.LanConnect.init(this)
         // The shared data layer (lyrics, the YouTube Music client) logs to
         // logcat on debug builds only, as the app's own DebugLog always has.
         if (BuildConfig.DEBUG) {
