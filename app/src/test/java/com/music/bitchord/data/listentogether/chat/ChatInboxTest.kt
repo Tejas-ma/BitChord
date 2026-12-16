@@ -119,17 +119,139 @@ class ChatInboxTest {
     }
 
     @Test
-    fun `welcome clears old messages and pending ciphertexts`() {
+    fun `welcome for a different party clears old messages and pending ciphertexts`() {
         val box = inbox()
         box.onWelcome(readyFeatures(), code, null, selfId)
         val encrypted = encryptFor("before", "m-other")
         box.onFrame(encryptedFrame("m-other", encrypted.nonce, encrypted.ct))
         box.onFrame(plainFrame(memberId = "m-other", text = "plain"))
         assertEquals(2, box.messages.value.size)
-        box.onWelcome(readyFeatures(), code, null, selfId)
+        box.onWelcome(readyFeatures(), "OTHER1", null, selfId)
         assertTrue(box.messages.value.isEmpty())
         box.setKey(key)
         assertTrue(box.messages.value.isEmpty())
+    }
+
+    @Test
+    fun `reconnect to the same party keeps messages guard key and mode`() {
+        val server = "https://s.example"
+        val box = inbox()
+        box.onWelcome(readyFeatures(), code, server, selfId)
+        box.setKey(key)
+        box.setMode(ChatMode.Plain)
+        val e = encryptFor("once", "m-other")
+        val encrypted = encryptedFrame("m-other", e.nonce, e.ct)
+        box.onFrame(encrypted)
+        for (i in 1..4) {
+            box.onFrame(plainFrame(memberId = "m-other", text = "msg$i"))
+        }
+        assertEquals(5, box.messages.value.size)
+
+        box.onWelcome(readyFeatures(), code, server, selfId)
+
+        assertEquals(5, box.messages.value.size)
+        assertEquals(ChatAvailability.EncryptedReady, box.availability.value)
+        assertEquals(ChatMode.Plain, box.mode.value)
+        box.onFrame(encrypted)
+        assertEquals(5, box.messages.value.size)
+    }
+
+    @Test
+    fun `reconnect takes a new key from the invite holder when one is waiting`() {
+        val server = "https://s.example"
+        val box = inbox()
+        box.onWelcome(readyFeatures(), code, server, selfId)
+        box.setKey(wrongKey)
+        box.onFrame(plainFrame(memberId = "m-other", text = "kept"))
+        InviteKeyHolder.put(code, server, key)
+
+        box.onWelcome(readyFeatures(), code, server, selfId)
+
+        assertEquals(1, box.messages.value.size)
+        assertEquals(ChatAvailability.EncryptedReady, box.availability.value)
+        val sent = mutableListOf<JsonObject>()
+        assertEquals(SendResult.Sent, box.sendChat("hi") { sent.add(it); true })
+        val frame = sent.single()
+        val nonce = (frame["nonce"] as kotlinx.serialization.json.JsonPrimitive).content
+        val ct = (frame["ct"] as kotlinx.serialization.json.JsonPrimitive).content
+        val opened = ChatCipher.decrypt(nonce, ct, code, selfId, key)
+        assertEquals(ChatCipher.DecryptResult.Decrypted("hi"), opened)
+    }
+
+    @Test
+    fun `same code on a different server clears messages guard and key`() {
+        val box = inbox()
+        box.onWelcome(readyFeatures(), code, "https://a.example", selfId)
+        box.setKey(key)
+        val e = encryptFor("once", "m-other")
+        val encrypted = encryptedFrame("m-other", e.nonce, e.ct)
+        box.onFrame(encrypted)
+        box.onFrame(plainFrame(memberId = "m-other", text = "hello"))
+        assertEquals(2, box.messages.value.size)
+
+        box.onWelcome(readyFeatures(), code, "https://b.example", selfId)
+
+        assertTrue(box.messages.value.isEmpty())
+        assertEquals(ChatAvailability.EncryptedNeedsKey, box.availability.value)
+        box.setKey(key)
+        box.onFrame(encrypted)
+        assertEquals(1, box.messages.value.size)
+    }
+
+    @Test
+    fun `different code on the same server clears messages guard and key`() {
+        val server = "https://s.example"
+        val box = inbox()
+        box.onWelcome(readyFeatures(), code, server, selfId)
+        box.setKey(key)
+        val e = encryptFor("once", "m-other")
+        val encrypted = encryptedFrame("m-other", e.nonce, e.ct)
+        box.onFrame(encrypted)
+        box.onFrame(plainFrame(memberId = "m-other", text = "hello"))
+        assertEquals(2, box.messages.value.size)
+
+        box.onWelcome(readyFeatures(), "XYZ789", server, selfId)
+
+        assertTrue(box.messages.value.isEmpty())
+        assertEquals(ChatAvailability.EncryptedNeedsKey, box.availability.value)
+    }
+
+    @Test
+    fun `reconnect without chat feature hides messages from sending`() {
+        val server = "https://s.example"
+        val box = inbox()
+        box.onWelcome(readyFeatures(), code, server, selfId)
+        box.setKey(key)
+        box.onFrame(plainFrame(memberId = "m-other", text = "kept"))
+        assertEquals(1, box.messages.value.size)
+
+        box.onWelcome(setOf("chat-e2ee"), code, server, selfId)
+
+        assertEquals(ChatAvailability.Unavailable, box.availability.value)
+        assertEquals(1, box.messages.value.size)
+        val sent = mutableListOf<JsonObject>()
+        assertEquals(SendResult.ChatUnavailable, box.sendChat("hi") { sent.add(it); true })
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test
+    fun `messages after a reconnect keep ordering and the 200 cap`() {
+        val server = "https://s.example"
+        val box = inbox()
+        box.onWelcome(readyFeatures(), code, server, selfId)
+        for (i in 1..150) {
+            box.onFrame(plainFrame(memberId = "m-$i", text = "msg$i", atMs = i.toLong()))
+        }
+        box.onWelcome(readyFeatures(), code, server, selfId)
+        for (i in 151..250) {
+            box.onFrame(plainFrame(memberId = "m-$i", text = "msg$i", atMs = i.toLong()))
+        }
+        val messages = box.messages.value
+        assertEquals(200, messages.size)
+        assertEquals("m-51", messages.first().memberId)
+        assertEquals("m-250", messages.last().memberId)
+        assertEquals((51..250).map { "m-$it" }, messages.map { it.memberId })
+        assertEquals(messages.map { it.localId }.sorted(), messages.map { it.localId })
     }
 
     // ------------------------------------------------------------- receive --
