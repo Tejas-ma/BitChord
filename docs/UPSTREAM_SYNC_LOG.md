@@ -118,3 +118,78 @@ Upstream first-parent checkpoints from base to upstream/v1.11.1:
 - Measured conflicts: `git merge --no-commit --no-ff upstream/v1.11.1` -> 35 conflicted files (>25) -> BATCHES.
 - Batches are the six upstream first-parent checkpoints listed in 2c (upstream's first-parent history contains only
   these 6 commits; the large segments are single GitHub PR merge commits, so they cannot be split at first-parent).
+
+### 5. Batches, conflicts and decisions
+
+Note: an older integration branch `merge/upstream-20261216-114056` (upstream/v1.11) exists in the Ubuntu proot workspace at `/root/BitChord`. This run uses `upstream/v1.11.1` as selected by the user in this session. Its uncommitted localization fill was reviewed and reproduced here.
+
+Batch commits:
+1. `23ef6648` Merge upstream batch 1 (a085ac6f..06b65858)
+2. `1847b7f2` Merge upstream batch 2 (06b65858..84e796cd)
+3. `c6078032` Merge upstream batch 3 (84e796cd..00da331e)
+4. `1c3e8512` Merge upstream batch 4 (824b4334)
+5. `5dadd83f` Merge upstream batch 5 (824b4334..2e7d9d37)
+6. `2c0d71d1` Merge upstream batch 6 (2e7d9d37..a1e50fde)
+
+Batch 1 (`06b65858`, 124 commits):
+- `.github/workflows/android.yml` conflict -> kept fork workflow (triggers/jobs/secrets), added incoming `ADDON_AUTH_SERVER` env and local.properties line. Reason: fork triggers/secret names win; incoming line was additive.
+- `.github/workflows/check.yml` conflict -> kept fork backend-only check.yml; incoming addition belonged to the Android job the fork deliberately removed.
+- `.github/workflows/desktop.yml` (incoming new) -> removed (`git rm`). Reason: desktop CI policy; incoming Electron desktop installer workflow must not be kept.
+- `app/build.gradle.kts`, `AddonAuth.kt` auto-merged (ADDON_AUTH_SERVER empty fallback).
+
+Batch 2 (`84e796cd`, 303 commits; 29 conflicts):
+- `README.md` -> kept both bullets (fork Drive backup + upstream Proxy support).
+- `app/build.gradle.kts` -> kept fork biometric/CameraX/ML Kit dependencies and upstream `androidx.webkit`.
+- `app/src/main/AndroidManifest.xml` -> combined one `<queries>` with fork Google Sound Search package + upstream Android Auto provider.
+- `MainActivity.kt` (5 hunks) -> kept both vars; kept fork unifiedSources + addonCeiling block; kept both BackHandlers; combined AcrCloud editor + upstream Resonance login + upstream LastfmSignInHost; combined trailing helper blocks (fork AcrCloud/cover/Explore helpers + upstream UpdateDialogHost/HomeLayout helpers).
+- `AppSettings.kt` (5 hunks) -> both imports; both canvasEnabled/disableArtistVideo init; kept AcrCloud block + added Resonance block; both setter functions; both keys.
+- `PlaybackService.kt` (8 hunks) -> lyrics keeps LiveWallpaperBridge + upstream serviceLyricsFor update; media session keeps fork playerCommands with upstream `AcceptedResultBuilder(session, controller)`; onGetChildren playlist block uses upstream new logic with fork `CollectionLocks.isGated` visibility filter; onSearch uses upstream ranked search plus fork `notifySearchResultChanged`; resolveMediaItems keeps fork voiceRequest branch (fallback adapted to upstream `voiceSongs`) and upstream `!searchQuery.isNullOrBlank()` branch; playlist/browse branches keep fork CollectionLocks guards; search/offline uses upstream ranked pipeline (superset); kept fork HIGHLIGHT_VIDEO_ID, MAX_OFFLINE_VOICE_RESULTS, ROOT_CHILDREN and upstream KARAOKE_TICK_MS.
+- `AppLanguageDialog.kt` -> kept fork full language list, added upstream Swedish ("ko" already in fork list).
+- `SettingsSheet.kt` (2 hunks) -> both state vals; kept both rows (fork BitChord Canvas switch + upstream disable artist video switch).
+- `locales_config.xml` -> kept fork locale list, added `sv`.
+- `app/src/main/res/values/strings.xml` + 19 locale strings -> combined both blocks; checked no duplicate keys / valid XML.
+
+Batch 3 (`00da331e`, 1 commit; 6 conflicts):
+- `BitChordApplication.kt` -> kept both `AndroidBlend.install(this)` and `LanConnect.init(this)`.
+- `AppUpdateChecker.kt` -> kept fork repository URL (`Tejas-ma/BitChord`) in RELEASES_URL, added upstream RECENT_RELEASES_URL and TV_APK_PREFIX.
+- `AppLanguageDialog.kt` -> kept fork list (already contains fa).
+- `SettingsSheet.kt` -> kept both rows: fork LAN Sync + upstream Connect to PC.
+- `MainActivity.kt` -> kept fork topBarTitleFor call; added upstream `AppRoute.Connect` branch to the helper.
+- `app/src/main/res/values-fa/strings.xml` -> merged upstream Persian translations for matching keys + fork-only keys; 1589 keys, 0 duplicates, valid XML.
+
+Batch 4 (`824b4334`, release v1.11) -> clean. Root version becomes versionCode 45 / versionName 1.11.
+
+Batch 5 (`2e7d9d37`, move web/) -> `README.md` kept fork desktop docs + upstream BitChord-PC link; accepted upstream deletion of `.github/workflows/web.yml` and web/ (fork had 0 changes under web/; fork web.yml trigger tweaks dropped with the app). Deleted 278 web/* files + docs/web-app-build-prompt.md per upstream.
+
+Batch 6 (`a1e50fde`, source proxy fix) -> clean.
+
+### 5. Feature-loss guard (final)
+
+Key symbol file counts (origin/Devlopment -> HEAD):
+EntranceOverlay 3->4; YoutubeHighlightCanvas 5->6; ClipDecode 4->5; BitChordLiveWallpaperService 6->7;
+LiveWallpaperVideoRenderer 2->3; LiveMediaCoverWallpaper 4->5; AndroidBlend 5->6; BlendHubScreen 4->5;
+BlendDetailScreen 4->5; LockPrefs 4->5; LanSyncAndroid 2->3; VoiceInputDialog 2->3; BackupCipher 4->5;
+AccountKeyVault 2->3; TitleLogoStore 4->5; PlaylistCoverStore 8->9; CanvasRepository 13->14; HIGHLIGHT_VIDEO_ID 1->1;
+build-linux.yml 3->4; build-macos.yml 3->4; windows-exe.yml 6->7; tvos.yml 3->4.
+All key files exist: EntranceOverlay.kt, YoutubeHighlightCanvas.kt, BitChordLiveWallpaperService.kt, LockPrefs.kt,
+LanSyncAndroid.kt, entrance_portrait.mp4, desktop workflows, tvos.yml, desktopApp/build.gradle.kts, desktopUi/build.gradle.kts.
+
+Deleted files vs origin/Devlopment: 280 = 278 web/* + docs/web-app-build-prompt.md + .github/workflows/web.yml.
+Reasons: upstream deleted web/ (moved to TeamBitChord/BitChord-PC) and web.yml; fork never touched web/ or the docs file;
+web.yml fork trigger change dropped with the web app deletion. No other deletions.
+
+Both-side changed files: 63. Removed lines reviewed:
+- PlaybackService: removed old duplicate `offlineMatches`/`searchAll()` Pair and `searchResults`/`searchBrowseResults` caches -> replaced by upstream ranked pipeline (`searchRanked`, `searchItems`, `storeSearchResults(query, List<SearchResult>)`, `voiceSongs`, upstream offlineMatches superset), which keeps fork behavior. Kept CollectionLocks guards, VoicePlayback branch, LiveWallpaperBridge, HIGHLIGHT_VIDEO_ID, MAX_OFFLINE_VOICE_RESULTS, ROOT_CHILDREN.
+- AndroidAppUiHost.kt / DetailScreen.kt removed canvas lines were upstream refinements adding `disableArtistVideo` guards; fork animatedCanvas/canvasEnabled/CanvasArtwork remain.
+- `values/strings.xml` removed lines were upstream string updates (e.g. Local music, Automix wording); fork strings (lock, backup, LAN sync, Diwali, custom logo/cover) remain.
+- AppSettings removed lines were comment rewording only.
+- No fork feature line removed by conflict resolution.
+- `git grep -n -E '^(<<<<<<< |>>>>>>> )'` -> nothing. `git ls-files -u` -> empty. `git merge upstream/v1.11.1` -> Already up to date.
+
+### 5b. Post-merge build/test pre-fix (localization)
+
+- `values/strings.xml` had duplicate `persian` (translatable=false autonym + "Persian"). Removed the non-autonym entry; kept `R.string.persian` autonym so LocalizationTest still resolves it.
+- LocaleStringsTest requires every locale catalogue to contain every translatable base key. Added 8,928 missing English fallback `<string>` entries from values/strings.xml to 75 locale files (covers 1,476 translatable strings + 29 plurals); all app locale XML valid, 0 duplicate keys, full key parity.
+- No Android/desktop/web code changed.
+
+### 6-7. Toolchains and builds (in progress)
