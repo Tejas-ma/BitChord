@@ -132,6 +132,7 @@ class ChatInbox(
             this.selfMemberId = selfMemberId
             if (!hasE2ee) {
                 key = null
+                currentManager?.remove(partyCode, serverBase)
             } else if (taken != null) {
                 key = taken
             }
