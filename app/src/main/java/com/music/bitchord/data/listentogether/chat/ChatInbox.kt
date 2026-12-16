@@ -14,6 +14,11 @@ import com.music.bitchord.data.listentogether.crypto.ChatTextCleaner
 import com.music.bitchord.data.listentogether.crypto.NonceGuard
 import com.music.bitchord.data.listentogether.crypto.RoomKey
 import com.music.bitchord.data.listentogether.invite.InviteKeyHolder
+import com.music.bitchord.data.listentogether.invite.InviteKeyParser
+import com.music.bitchord.data.listentogether.invite.InviteKeyResult
+import com.music.bitchord.data.listentogether.invite.InviteLinks
+import com.music.bitchord.data.listentogether.keys.RoomKeyManager
+import com.music.bitchord.data.listentogether.keys.RoomKeyStorage
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -54,8 +59,10 @@ class ChatInbox(
         InviteKeyHolder.take(code, serverBase)
     },
     nextLocalId: (() -> Long)? = null,
+    keyManager: RoomKeyManager? = null,
 ) {
     private val lock = Any()
+    @Volatile private var manager: RoomKeyManager? = keyManager
     private val localIdSeq = AtomicLong(0)
     private val nextId: () -> Long = nextLocalId ?: { localIdSeq.incrementAndGet() }
 
@@ -81,6 +88,7 @@ class ChatInbox(
     private var selfMemberId: String? = null
     private var key: RoomKey? = null
     private var nonceGuard: NonceGuard = nonceGuardFactory()
+    private var pendingCreatedParty: Boolean = false
 
     private data class Pending(val nonce: String, val ct: String)
 
@@ -95,7 +103,19 @@ class ChatInbox(
      * clears the previous party state before it takes a new key.
      */
     fun onWelcome(features: Set<String>, partyCode: String, serverBase: String?, selfMemberId: String?) {
-        val taken = takeKey(partyCode, serverBase)
+        val created = synchronized(lock) {
+            val flag = pendingCreatedParty
+            pendingCreatedParty = false
+            flag
+        }
+        val currentManager = synchronized(lock) { manager }
+        val hasE2ee = "chat-e2ee" in features
+        val taken = if (hasE2ee) {
+            currentManager?.resolveForJoin(partyCode, serverBase)
+                ?: if (currentManager == null) takeKey(partyCode, serverBase) else null
+        } else {
+            null
+        }
         synchronized(lock) {
             val sameSession = this.partyCode != null &&
                 this.partyCode == partyCode &&
@@ -110,11 +130,56 @@ class ChatInbox(
             this.partyCode = partyCode
             this.serverBase = serverBase
             this.selfMemberId = selfMemberId
-            if (taken != null) {
+            if (!hasE2ee) {
+                key = null
+            } else if (taken != null) {
                 key = taken
+            }
+            if (hasE2ee && created && _mode.value == ChatMode.Encrypted && key == null) {
+                key = currentManager?.createForNewParty(partyCode, serverBase)
             }
             recomputeAvailabilityLocked()
         }
+    }
+
+    /** Attaches persistent room key storage and the public base used for invite links. */
+    fun attachKeyStorage(storage: RoomKeyStorage, publicInviteBase: () -> String) {
+        val attached = RoomKeyManager(
+            storage = storage,
+            holder = InviteKeyHolder,
+            nowMs = clock,
+            random = { RoomKey.generate() },
+            publicInviteBase = publicInviteBase,
+        )
+        synchronized(lock) { manager = attached }
+    }
+
+    fun purgeExpiredKeys() {
+        manager?.purgeExpired()
+    }
+
+    /** Marks that this device creates the next party; the next welcome consumes it. */
+    fun markCreatedParty() {
+        synchronized(lock) { pendingCreatedParty = true }
+    }
+
+    /** Accepts a bare 43-character key or an invite link. Returns false on bad input. */
+    fun submitKeyText(text: String): Boolean {
+        val trimmed = text.trim()
+        val parsed = if (trimmed.length == 43) RoomKey.fromBase64Url(trimmed) else null
+        val key = parsed ?: when (val result = InviteKeyParser.parse(trimmed)) {
+            is InviteKeyResult.Found -> result.key
+            else -> return false
+        }
+        setKey(key)
+        return true
+    }
+
+    /** Invite links for the current room when a room key is held. */
+    fun currentInviteLinks(): InviteLinks? = synchronized(lock) {
+        val code = partyCode ?: return@synchronized null
+        val held = key ?: return@synchronized null
+        manager?.inviteLinks(code, serverBase, held)
     }
 
     /** Stores [key] and decrypts every retained message that failed for want of one. */
@@ -123,6 +188,7 @@ class ChatInbox(
             this.key = key
             val code = partyCode
             if (code != null) {
+                manager?.storeKey(code, serverBase, key)
                 _messages.value = _messages.value.map { message ->
                     decryptRetainedLocked(message, code, key)
                 }
@@ -228,6 +294,8 @@ class ChatInbox(
     /** Clears every piece of party chat state. */
     fun onLeave() {
         synchronized(lock) {
+            val code = partyCode
+            val server = serverBase
             _messages.value = emptyList()
             pending.clear()
             key = null
@@ -236,8 +304,10 @@ class ChatInbox(
             serverBase = null
             selfMemberId = null
             nonceGuard.clear()
+            pendingCreatedParty = false
             _mode.value = ChatMode.Encrypted
             _availability.value = ChatAvailability.Unavailable
+            if (code != null) manager?.remove(code, server)
         }
     }
 
