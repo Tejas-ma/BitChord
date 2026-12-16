@@ -10,6 +10,8 @@ import com.music.bitchord.BuildConfig
 import com.music.bitchord.auth.EncryptedPrefs
 import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.listentogether.chat.ChatInbox
+import com.music.bitchord.data.listentogether.chat.SendResult
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
@@ -256,6 +258,8 @@ object ListenTogether {
     private val _activity = MutableStateFlow<List<PartyActivity>>(emptyList())
     /** Last 100 actions for this app session only. */
     val activity: StateFlow<List<PartyActivity>> = _activity.asStateFlow()
+
+    val chat = ChatInbox()
 
     /**
      * A server the user has pointed this install at instead of the built-in one.
@@ -1087,6 +1091,7 @@ object ListenTogether {
             prefs.edit().remove(KEY_CODE).apply()
             writeStoredToken(null)
             _state.value = State()
+            chat.onLeave()
             if (code != null && held != null) {
                 releaseStaleSlotOnServer(currentServer, code, held)
             }
@@ -1157,6 +1162,9 @@ object ListenTogether {
         }
         send(frame)
     }
+
+    fun sendChat(text: String): SendResult =
+        chat.sendChat(text) { frame -> if (session == null) false else { send(frame); true } }
 
     private fun send(frame: JsonObject) {
         val live = session ?: return
@@ -1361,6 +1369,8 @@ object ListenTogether {
                     connection = Connection.LIVE,
                     error = null,
                 ) }
+                val features = (frame["features"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { p -> p.isString }?.content }?.toSet().orEmpty()
+                chat.onWelcome(features, party.code, activePartyServerBase, _state.value.you?.memberId)
             }
 
             "pong" -> {
@@ -1442,7 +1452,10 @@ object ListenTogether {
                 recordActivity(PartyActivity(action, by, atMs, detail))
             }
 
+            "chat" -> chat.onFrame(frame)
+
             "error" -> {
+                if (chat.onError(frame)) return
                 val reason = frame["error"]?.jsonPrimitive?.content
                 val message = frame["message"]?.jsonPrimitive?.content
                 Log.w(TAG, "party server refused a frame: $reason ${redact(message)}")
