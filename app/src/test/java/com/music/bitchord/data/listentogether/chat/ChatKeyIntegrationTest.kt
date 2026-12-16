@@ -126,6 +126,13 @@ class ChatKeyIntegrationTest {
         box.onWelcome(emptySet(), otherCode, server, selfId)
         assertEquals(ChatAvailability.Unavailable, box.availability.value)
         assertNull(storage.get(server, otherCode, now))
+
+        storage.put(server, otherCode, key, now)
+        InviteKeyHolder.put(otherCode, server, key, now)
+        box.onWelcome(setOf("chat"), otherCode, server, selfId)
+        assertEquals(ChatAvailability.PlainOnly, box.availability.value)
+        assertNull(storage.get(server, otherCode, now))
+        assertNull(box.currentInviteLinks())
     }
 
     @Test
