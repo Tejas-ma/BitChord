@@ -106,6 +106,7 @@ val SUPPORTED_LANGUAGES = listOf(
     AppLanguage("tr", R.string.turkish),
     AppLanguage("it", R.string.italian),
     AppLanguage("pl", R.string.polish),
+    AppLanguage("sv", R.string.swedish),
 
     // Tier 2: remaining Indian regional languages.
     AppLanguage("bho", R.string.bhojpuri),
