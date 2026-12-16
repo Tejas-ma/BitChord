@@ -77,6 +77,7 @@ class ChatInbox(
 
     private var features: Set<String> = emptySet()
     private var partyCode: String? = null
+    private var serverBase: String? = null
     private var selfMemberId: String? = null
     private var key: RoomKey? = null
     private var nonceGuard: NonceGuard = nonceGuardFactory()
@@ -86,22 +87,32 @@ class ChatInbox(
     /** Nonce and ciphertext of retained encrypted messages that are still unreadable. */
     private val pending = HashMap<Long, Pending>()
 
-    /** Clears the inbox and applies the features and identity of a new welcome. */
+    /**
+     * Applies the features and identity of a welcome.
+     *
+     * A reconnect to the same party on the same server keeps the messages,
+     * pending ciphertexts, nonce guard, held key and mode. Any other welcome
+     * clears the previous party state before it takes a new key.
+     */
     fun onWelcome(features: Set<String>, partyCode: String, serverBase: String?, selfMemberId: String?) {
         val taken = takeKey(partyCode, serverBase)
         synchronized(lock) {
-            val sameParty = this.partyCode == partyCode
-            _messages.value = emptyList()
-            pending.clear()
+            val sameSession = this.partyCode != null &&
+                this.partyCode == partyCode &&
+                this.serverBase == serverBase
+            if (!sameSession) {
+                _messages.value = emptyList()
+                pending.clear()
+                nonceGuard.clear()
+                key = null
+            }
             this.features = features.toSet()
             this.partyCode = partyCode
+            this.serverBase = serverBase
             this.selfMemberId = selfMemberId
             if (taken != null) {
                 key = taken
-            } else if (!sameParty) {
-                key = null
             }
-            nonceGuard.clear()
             recomputeAvailabilityLocked()
         }
     }
@@ -222,6 +233,7 @@ class ChatInbox(
             key = null
             features = emptySet()
             partyCode = null
+            serverBase = null
             selfMemberId = null
             nonceGuard.clear()
             _mode.value = ChatMode.Encrypted
