@@ -19,7 +19,9 @@ class ServerPool(
     internal val lock = Any()
     internal val failures = mutableMapOf<String, Int>()
     internal var previousBestId: String? = null
+    internal var lastProbeAtMs: Long = 0L
     private var autoRefreshJob: Job? = null
+    private var foregroundJob: Job? = null
 
     internal val _servers = MutableStateFlow<List<PoolServer>>(emptyList())
     val servers: StateFlow<List<PoolServer>> = _servers.asStateFlow()
@@ -190,6 +192,16 @@ class ServerPool(
 
     suspend fun invalidate() = invalidateImpl()
 
+    fun onForeground() {
+        val now = clock()
+        synchronized(lock) {
+            if (foregroundJob?.isActive == true) return
+            val last = lastProbeAtMs
+            if (last != 0L && now - last <= STALE_ON_RESUME_MS) return
+            foregroundJob = scope.launch { invalidate() }
+        }
+    }
+
     fun candidatesForCreate(): List<ServerEntry> = synchronized(lock) {
         val selection = selectCandidates(
             _servers.value,
@@ -224,5 +236,9 @@ class ServerPool(
             autoRefreshJob?.cancel()
             autoRefreshJob = null
         }
+    }
+
+    companion object {
+        const val STALE_ON_RESUME_MS = 30_000L
     }
 }
