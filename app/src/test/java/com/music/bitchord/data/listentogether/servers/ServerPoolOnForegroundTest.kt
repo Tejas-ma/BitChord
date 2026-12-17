@@ -60,6 +60,28 @@ class ServerPoolOnForegroundTest {
     }
 
     @Test
+    fun `does not refresh when there are no enabled servers`() = runTest {
+        var calls = 0
+        val disabled = ServerPool(
+            this,
+            InMemoryServerListStore(listOf(entry("a").copy(enabled = false))),
+            probe = { calls++; ProbeResult.Up(10L) },
+            clock = { 1_000L },
+        )
+        disabled.onForeground()
+        advanceUntilIdle()
+        val empty = ServerPool(
+            this,
+            InMemoryServerListStore(emptyList()),
+            probe = { calls++; ProbeResult.Up(10L) },
+            clock = { 1_000L },
+        )
+        empty.onForeground()
+        advanceUntilIdle()
+        assertEquals(0, calls)
+    }
+
+    @Test
     fun `never probed pool refreshes on foreground`() = runTest {
         var calls = 0
         val pool = ServerPool(

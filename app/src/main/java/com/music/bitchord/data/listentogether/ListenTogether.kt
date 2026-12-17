@@ -5,6 +5,9 @@ import android.os.SystemClock
 import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.Network
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.music.bitchord.BitChordApplication
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.auth.EncryptedPrefs
@@ -713,6 +716,7 @@ object ListenTogether {
     @Volatile
     private var session: DefaultClientWebSocketSession? = null
     private var socketJob: Job? = null
+    private var foregroundObserverRegistered = false
 
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -763,6 +767,7 @@ object ListenTogether {
                             ) {
                                 refreshServerHealth(showChecking = false)
                             }
+                            onNetworkChanged()
                         }
                         override fun onLost(network: Network) {
                             _serverConnectionState.value = ServerConnectionState.Offline
@@ -781,6 +786,12 @@ object ListenTogether {
         // (custom vs default fallback) without opening the screen first. The
         // periodic monitor above is what was draining in #788, not this.
         refreshServerHealth(showChecking = true)
+        if (!foregroundObserverRegistered) {
+            foregroundObserverRegistered = true
+            ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+                override fun onStart(owner: LifecycleOwner) { onAppForeground() }
+            })
+        }
     }
 
     /**

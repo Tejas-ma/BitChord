@@ -55,11 +55,17 @@ class ResumeCoordinator(
     }
 
     private fun startVerification(t0: Long) {
-        try {
+        val sent = try {
             hooks.sendPing()
         } catch (failure: Exception) {
             synchronized(lock) { verifying = false }
             throw failure
+        }
+        if (!sent) {
+            synchronized(lock) { verifying = false }
+            hooks.forceReconnect()
+            hooks.wakeBackoff()
+            return
         }
         scope.launch {
             try {

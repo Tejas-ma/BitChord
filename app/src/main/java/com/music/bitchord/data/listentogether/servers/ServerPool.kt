@@ -196,6 +196,7 @@ class ServerPool(
         val now = clock()
         synchronized(lock) {
             if (foregroundJob?.isActive == true) return
+            if (_servers.value.none { it.entry.enabled }) return
             val last = lastProbeAtMs
             if (last != 0L && now - last <= STALE_ON_RESUME_MS) return
             foregroundJob = scope.launch { invalidate() }
