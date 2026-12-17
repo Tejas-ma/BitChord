@@ -21,6 +21,7 @@ import com.music.bitchord.data.listentogether.servers.PoolCreateResult
 import com.music.bitchord.data.listentogether.servers.PrefsServerListStore
 import com.music.bitchord.data.listentogether.servers.ProbeResult as PoolProbeResult
 import com.music.bitchord.data.listentogether.servers.ServerPool
+import com.music.bitchord.data.listentogether.router.*
 import com.music.bitchord.data.listentogether.servers.createOutcomeForFailure
 import com.music.bitchord.data.listentogether.servers.createServerPool
 import io.ktor.client.HttpClient
@@ -1753,6 +1754,15 @@ object ListenTogether {
      * on screen. Rejoining is authenticated with it: the server no longer hands
      * a membership to whoever presents its device id.
      */
+    suspend fun findServerForCode(code: String, includeUntrusted: Boolean = false): RouteResult {
+        val pool = serverPool
+        val candidates = { pool?.servers?.value.orEmpty().filter { it.entry.enabled }.map { s ->
+            RouteCandidate(s.entry.id, s.entry.address, s.status, pool?.best?.value?.id == s.entry.id, true)
+        } }
+        val preview: suspend (String, String) -> PreviewOutcome = { address, c -> previewOutcomeOf(previewParty(c, address)) }
+        return CodeRouter(candidates, preview, clock = clock::nowMs).findServer(code, includeUntrusted)
+    }
+
     private fun storedTokenFor(code: String): String? {
         if (prefs.getString(KEY_CODE, null) != code) return null
         // The live membership's token first. Where the Keystore is unusable
