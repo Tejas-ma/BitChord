@@ -817,14 +817,17 @@ object ListenTogether {
     }
 
     /** Points this install at another server, or back at the default one if blank. */
-    suspend fun setCustomServerUrl(normalizedUrl: String): ServerConnectionState {
+    suspend fun setCustomServerUrl(normalizedUrl: String): ServerConnectionState =
+        applyCustomServerUrl(normalizedUrl, syncList = true)
+
+    private suspend fun applyCustomServerUrl(normalizedUrl: String, syncList: Boolean): ServerConnectionState {
         require(parseAndNormalizeServerUrl(normalizedUrl) == ServerUrlValidationResult.Valid(normalizedUrl)) {
             "setCustomServerUrl accepts only canonical URLs produced by parseAndNormalizeServerUrl"
         }
 
         prefs.edit().putString(KEY_SERVER, normalizedUrl).apply()
         _customServer.value = normalizedUrl
-        serverPool?.setLegacyServer(normalizedUrl)
+        if (syncList) serverPool?.setLegacyServer(normalizedUrl)
 
         val (job, _) = resolutionMutex.withLock {
             activeResolutionJob?.cancel()
@@ -1084,7 +1087,7 @@ object ListenTogether {
                 activePartyServerBase = targetBase
 
                 // Commit new server URL setting
-                setCustomServerUrl(normTarget)
+                applyCustomServerUrl(normTarget, syncList = false)
 
                 // Commit new party session
                 token = membership.token
