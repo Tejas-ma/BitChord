@@ -192,7 +192,11 @@ Both-side changed files: 63. Removed lines reviewed:
 - LocaleStringsTest requires every locale catalogue to contain every translatable base key. Added 8,928 missing English fallback `<string>` entries from values/strings.xml to 75 locale files (covers 1,476 translatable strings + 29 plurals); all app locale XML valid, 0 duplicate keys, full key parity.
 - No Android/desktop/web code changed.
 
-### 6-7. Toolchains and builds (in progress)
+### 5c. Post-merge compile fix (desktop Top Picks)
+
+- `desktopApp/src/main/kotlin/com/music/bitchord/desktop/DesktopApp.kt`: upstream changed `TopPicks.build` to return `TopPicks.Build` (with `.picks`) instead of `List<TopPick>`. Updated the fork-only desktop call to `TopPicks.build(shelves, TopPicks.LocalTaste()).picks`.
+
+### 6-7. Toolchains and builds
 
 Toolchains found/used in Ubuntu proot (official sources or preexisting in container; no repo files):
 - Go 1.27.0 auto-downloaded by Go 1.22.12 toolchain (go.mod requires 1.27.0), /root/go toolchain cache.
@@ -200,9 +204,20 @@ Toolchains found/used in Ubuntu proot (official sources or preexisting in contai
 - Android SDK already present at /tmp/tools/sdk from the earlier Ubuntu setup: platforms android-36/android-37/android-37.0, build-tools 35.0.0/37.0.0, NDK 27.0.12077973/27.3.13750724, cmake 3.22.1, platform-tools; aapt2 wrapper /tmp/tools/aapt2-bin/aapt2 (x86_64 via qemu).
 - Gradle 8.11.1 cache and dependencies already present at /tmp/gradle-home (3.3 GB).
 - Node v22.22.1/npm/corepack preexisting; web/ removed by upstream so no pnpm/web build applies.
-- No system packages installed; no root changes outside the proot filesystem. The only user-authorized download >0 was JDK 21 (196 MB, under 2 GB).
+- No system packages installed initially; no root changes outside the proot filesystem. The only user-authorized download >0 was JDK 21 (196 MB, under 2 GB).
+- Later installed `libva2 libva-drm2 libdrm2` in the Ubuntu container, needed by the desktop FFmpeg (JavaCPP) native library: without them `libjniavutil.so` failed to load (`libva-drm.so.2`, `libva.so.2`, `libdrm.so.2` not found).
 
 ### 8. Build and test results
+
+Gradle (Ubuntu proot, JDK 21, Android SDK, GRADLE_USER_HOME=/tmp/gradle-home):
+- `:shared:jvmTest` -> PASS (452 tests, 0 failures).
+- `:sharedUi:testDebugUnitTest` -> NO-SOURCE (no unit tests).
+- `:app:testDevDebugUnitTest` -> PASS (1811 tests, 0 failures, 1 skipped).
+- `:desktopUi:jvmTest` -> PASS (49 tests, 0 failures).
+- `:desktopApp:test` -> PASS after the 5c fix and installing libva2/libva-drm2/libdrm2 (368 tests, 0 failures).
+- `:desktopApp:compileKotlin` -> PASS.
+- `:app:compileDevDebugKotlin` -> PASS.
+- `:app:assembleDevDebug` -> FAIL at `:app:configureCMakeDebug[arm64-v8a]`: the Android NDK r27.3 toolchain is linux-x86_64 only and its `clang` cannot run in this arm64 proot environment (not merge-caused; no NDK wrapper is set up). Kotlin/resource compile stages before the native configure pass.
 
 Backend (Ubuntu proot, working dir backend, Go 1.27.0):
 - `go build ./...` with default cgo -> FAIL: `net/cgo_resnew.go:20: cannot use C.socklen_t(len(b)) ... as C.size_t` (Go 1.27 + container C headers; environment issue, not merge-caused). The same failure reproduces on any branch with cgo.

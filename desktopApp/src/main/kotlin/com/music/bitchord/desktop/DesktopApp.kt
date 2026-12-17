@@ -2825,7 +2825,7 @@ fun BitChordDesktopApp() {
         topPicksLoading = topPicks == null
         scope.launch {
             val shelves = (homeState as? UiState.Success)?.data.orEmpty()
-            val picks = runCatching { TopPicks.build(shelves, TopPicks.LocalTaste()) }.getOrNull()
+            val picks = runCatching { TopPicks.build(shelves, TopPicks.LocalTaste()).picks }.getOrNull()
             if (generation != topPicksGeneration) return@launch
             topPicksLoading = false
             topPicks = picks?.takeIf { it.isNotEmpty() } ?: emptyList()
