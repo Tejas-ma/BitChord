@@ -13,6 +13,13 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.listentogether.chat.ChatInbox
 import com.music.bitchord.data.listentogether.chat.SendResult
 import com.music.bitchord.data.listentogether.keys.EncryptedRoomKeyStorage
+import com.music.bitchord.data.listentogether.servers.CreateOutcome
+import com.music.bitchord.data.listentogether.servers.PoolCreateResult
+import com.music.bitchord.data.listentogether.servers.PrefsServerListStore
+import com.music.bitchord.data.listentogether.servers.ProbeResult as PoolProbeResult
+import com.music.bitchord.data.listentogether.servers.ServerPool
+import com.music.bitchord.data.listentogether.servers.createOutcomeForFailure
+import com.music.bitchord.data.listentogether.servers.createServerPool
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
@@ -381,7 +388,8 @@ object ListenTogether {
      * Probes custom server first if configured; falls back to [defaultServer] if custom is down.
      */
     private val _effectiveIdleServer = MutableStateFlow(defaultServer)
-    fun effectiveIdleServerBase(): String = _effectiveIdleServer.value
+    @Volatile private var serverPool: ServerPool? = null
+    fun effectiveIdleServerBase(): String = serverPool?.let { it.best.value?.address ?: it.candidatesForCreate().firstOrNull()?.address } ?: _effectiveIdleServer.value
 
     /**
      * The server a party switch should target when the invite itself does not
@@ -711,6 +719,12 @@ object ListenTogether {
         } else {
             defaultServer
         }
+        val serverStore = PrefsServerListStore(appContext)
+        serverPool = createServerPool(scope, serverStore, { address ->
+            probeHealthWithLatency(address, 3_000L).let {
+                if (it.isOnline) PoolProbeResult.Up(it.latencyMs) else PoolProbeResult.Failed("offline")
+            }
+        }, clock::nowMs, normalizedSaved.ifBlank { null }, defaultServer)
 
         val code = prefs.getString(KEY_CODE, null)
         val saved = readStoredToken()
@@ -788,6 +802,7 @@ object ListenTogether {
 
         prefs.edit().putString(KEY_SERVER, normalizedUrl).apply()
         _customServer.value = normalizedUrl
+        serverPool?.setLegacyServer(normalizedUrl)
 
         val (job, _) = resolutionMutex.withLock {
             activeResolutionJob?.cancel()
@@ -823,32 +838,19 @@ object ListenTogether {
     // ------------------------------------------------------------ joining --
 
     suspend fun createParty(nickname: String = nickname(), maxMembers: Int = 5): Result<String> = switchMutex.withLock {
-        val primary = effectiveIdleServerBase()
-        val primaryNormalized = resolveHttpBase(primary)
-        val attempt = runCatching {
-            doCreateOnServer(primaryNormalized, nickname, maxMembers)
+        var lastFailure: Throwable? = null
+        val outcome = serverPool?.createWithFallback<Any> { address ->
+            runCatching { doCreateOnServer(resolveHttpBase(address), nickname, maxMembers) }.fold(
+                onSuccess = { CreateOutcome.Success(it) },
+                onFailure = { error ->
+                    lastFailure = error
+                    createOutcomeForFailure(error, ::isEligibleForFallback)
+                },
+            )
         }
-
-        if (attempt.isSuccess) {
-            return@withLock Result.success(attempt.getOrThrow())
-        }
-
-        val failure = attempt.exceptionOrNull() ?: return@withLock Result.failure(IllegalStateException("Unknown create failure"))
-
-        if (normalizeServerBase(primary) != defaultServer && isEligibleForFallback(failure)) {
-            Log.w(TAG, "createParty failed on custom server, falling back to default: ${redact(failure.message)}")
-            val fallbackNormalized = resolveHttpBase(defaultServer)
-            val fallbackAttempt = runCatching {
-                doCreateOnServer(fallbackNormalized, nickname, maxMembers)
-            }
-            if (fallbackAttempt.isSuccess) {
-                return@withLock Result.success(fallbackAttempt.getOrThrow())
-            }
-            val fallbackFailure = fallbackAttempt.exceptionOrNull() ?: failure
-            _state.update { it.copy(error = fallbackFailure.displayMessage()) }
-            return@withLock Result.failure(fallbackFailure)
-        }
-
+        if (outcome is PoolCreateResult.Created<*>) return@withLock Result.success(outcome.value as String)
+        val failure = (outcome as? PoolCreateResult.ClientError<*>)?.value as? Throwable
+            ?: lastFailure ?: IllegalStateException("Unknown create failure")
         _state.update { it.copy(error = failure.displayMessage()) }
         Result.failure(failure)
     }
