@@ -28,7 +28,9 @@ import com.music.bitchord.data.model.VersionTimeMap
 import com.music.bitchord.data.model.WatchTarget
 import com.music.bitchord.data.sources.TrackMatcher
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -55,6 +57,12 @@ object YtMusicRepository {
     // (from, to) -> YouTube's own alignment between two versions, kept for
     // both directions so switching back lines up without asking again.
     private val versionTimeMaps = ConcurrentHashMap<Pair<String, String>, VersionTimeMap>()
+
+    // Prefetch, the foreground switch and the wallpaper resolver all look up
+    // a track's video. One search per audio id runs, and no more than two
+    // searches run at once across all tracks; the rest wait their turn.
+    private val videoResolveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val videoResolves = ResolveJobGate<Song?>(maxInFlight = 2, scope = videoResolveScope)
 
     fun cachedAudioVersion(videoId: String): Song? = audioVersionCache[videoId]
     fun cachedVideoVersion(videoId: String): Song? = videoVersionCache[videoId]
@@ -527,6 +535,11 @@ object YtMusicRepository {
      */
     suspend fun resolveVideo(song: Song): Song? {
         if (song.isVideo) return null
+        videoVersionCache[song.videoId]?.let { return it }
+        return videoResolves.run(song.videoId) { resolveVideoNow(song) }
+    }
+
+    private suspend fun resolveVideoNow(song: Song): Song? {
         videoVersionCache[song.videoId]?.let { return it }
         officialVersion(song, wantAudio = false)?.let { video ->
             videoVersionCache[song.videoId] = video

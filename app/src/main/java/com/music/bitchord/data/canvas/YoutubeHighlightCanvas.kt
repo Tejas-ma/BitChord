@@ -40,6 +40,9 @@ import com.music.bitchord.ui.replay.year.BestPartStart
 import com.music.bitchord.ui.replay.year.BestParts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
@@ -67,6 +70,24 @@ import java.util.concurrent.ConcurrentHashMap
 object YoutubeHighlightCanvas {
 
     private const val TAG = "YoutubeHighlightCanvas"
+
+    /** Why the highlight search came back without a clip. */
+    internal enum class Miss { NONE, STILL, TIMEOUT, NETWORK, BLOCKED }
+
+    /** What [search] found: the clip, or the reason there is none. */
+    internal data class SearchResult(
+        val artwork: CanvasArtwork?,
+        val miss: Miss = Miss.NONE,
+    )
+
+    private val clipReadyFlow = MutableSharedFlow<String>(extraBufferCapacity = 16)
+
+    /**
+     * Song ids whose clip has just been saved or found in the cache, including
+     * from prefetch. The wallpaper listens so a clip that arrives after its
+     * timeout can still be shown.
+     */
+    val clipReady: SharedFlow<String> = clipReadyFlow.asSharedFlow()
 
     private var repository: ClipRepository? = null
     private var loop: com.music.bitchord.data.canvas.HighlightLoop? = null
@@ -195,6 +216,7 @@ object YoutubeHighlightCanvas {
             times = prismTimes,
             log = { message -> Log.d(TAG, message) },
             refiner = ClipDecode,
+            onClip = { songId -> clipReadyFlow.tryEmit(songId) },
         )
     }
 
@@ -425,7 +447,11 @@ object YoutubeHighlightCanvas {
      * answer is kept on disk — it does not change, and neither does "this track
      * has no video", which is kept for a week since a new upload may appear.
      */
-    private suspend fun mvIdFor(song: Song, timeoutMs: Long = MV_RESOLVE_TIMEOUT_MS): String? {
+    private suspend fun mvIdFor(
+        song: Song,
+        timeoutMs: Long = MV_RESOLVE_TIMEOUT_MS,
+        onMiss: (Miss) -> Unit = {},
+    ): String? {
         if (song.isVideo) return song.videoId
         val audioId = song.videoId
         return withContext(Dispatchers.IO) {
@@ -437,6 +463,7 @@ object YoutubeHighlightCanvas {
                     TAG,
                     "mv: paused $audioId for ${(paused - now) / 1000}s after repeated timeouts",
                 )
+                onMiss(Miss.TIMEOUT)
                 return@withContext null
             }
             val kept = mvIds[audioId]
@@ -446,6 +473,7 @@ object YoutubeHighlightCanvas {
             }
             if (kept != null && now - kept.atMs < NO_VIDEO_TTL_MS) {
                 Log.d(TAG, "mv: none (remembered) $audioId")
+                onMiss(Miss.NONE)
                 return@withContext null
             }
             // The player may already have resolved this track's video.
@@ -476,6 +504,7 @@ object YoutubeHighlightCanvas {
             if (!answered) {
                 if (failed) {
                     Log.d(TAG, "mv: no answer (failure) $audioId")
+                    onMiss(Miss.NETWORK)
                     return@withContext null
                 }
                 // One slow search is the network. Three in a row for the same
@@ -493,6 +522,7 @@ object YoutubeHighlightCanvas {
                 } else {
                     Log.d(TAG, "mv: timeout $streak/$TIMEOUT_STREAK_LIMIT for $audioId")
                 }
+                onMiss(Miss.TIMEOUT)
                 return@withContext null
             }
             resolveTimeouts.remove(audioId)
@@ -500,6 +530,7 @@ object YoutubeHighlightCanvas {
             if (matched == null) Log.d(TAG, "mv: none $audioId")
             else Log.d(TAG, "mv: resolved $audioId -> $matched")
             remember(audioId, matched)
+            if (matched == null) onMiss(Miss.NONE)
             matched
         }
     }
@@ -620,26 +651,40 @@ object YoutubeHighlightCanvas {
         loop?.prefetch(musicVideo)
     }
 
-    /** The highlight loop for [song], or null. Never throws. */
-    suspend fun search(song: Song): CanvasArtwork? {
-        if (!YT_VIDEO_ID.matches(song.videoId)) return null
-        if (!allowed(song)) return null
+    /** The highlight loop for [song], or the reason there is none. Never throws. */
+    internal suspend fun search(song: Song): SearchResult {
+        if (!YT_VIDEO_ID.matches(song.videoId)) return SearchResult(null, Miss.NONE)
+        if (!allowed(song)) return SearchResult(null, Miss.BLOCKED)
         if (USE_PRISM_PIPELINE) {
-            val pipeline = prism ?: return null
-            mvIdFor(song) ?: return null
-            return pipeline.fetch(song, PRISM_MAX_HEIGHT, { true })
+            val pipeline = prism ?: return SearchResult(null, Miss.BLOCKED)
+            var mvMiss: Miss? = null
+            val musicVideo = mvIdFor(song, MV_RESOLVE_TIMEOUT_MS) { mvMiss = it }
+                ?: return SearchResult(null, mvMiss ?: Miss.NONE)
+            val outcome = pipeline.fetchOutcome(song, PRISM_MAX_HEIGHT, { true })
+            val art = outcome.artwork ?: return SearchResult(null, outcome.miss.toMiss())
+            return SearchResult(art, Miss.NONE)
         }
-        val pipeline = loop ?: return null
-        val musicVideo = mvIdFor(song) ?: return null
-        val clip = pipeline.find(musicVideo) ?: return null
-        val file = clip.file ?: return null
-        return CanvasArtwork(
-            url = Uri.fromFile(file).toString(),
-            title = song.title,
-            artist = song.artist,
-            album = song.albumName,
-            source = CanvasSource.BITCHORD,
+        val pipeline = loop ?: return SearchResult(null, Miss.BLOCKED)
+        val musicVideo = mvIdFor(song) ?: return SearchResult(null, Miss.NONE)
+        val clip = pipeline.find(musicVideo) ?: return SearchResult(null, Miss.NONE)
+        val file = clip.file ?: return SearchResult(null, Miss.NONE)
+        return SearchResult(
+            CanvasArtwork(
+                url = Uri.fromFile(file).toString(),
+                title = song.title,
+                artist = song.artist,
+                album = song.albumName,
+                source = CanvasSource.BITCHORD,
+            ),
+            Miss.NONE,
         )
+    }
+
+    private fun PrismClips.Miss.toMiss(): Miss = when (this) {
+        PrismClips.Miss.NONE -> Miss.NONE
+        PrismClips.Miss.STILL -> Miss.STILL
+        PrismClips.Miss.NETWORK -> Miss.NETWORK
+        PrismClips.Miss.BLOCKED -> Miss.BLOCKED
     }
 
     private val YT_VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")

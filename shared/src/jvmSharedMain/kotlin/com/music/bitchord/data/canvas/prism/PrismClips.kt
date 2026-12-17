@@ -38,12 +38,20 @@ class PrismClips(
     private val log: (String) -> Unit,
     /** Reads a kept loop's real frames; the app's MediaCodec pass. Absent in tests. */
     private val refiner: ClipRefiner? = null,
+    /** Called with the song id whenever a clip is saved or found in the cache, including from prefetch. */
+    private val onClip: (String) -> Unit = {},
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val inFlight = ConcurrentHashMap<String, Deferred<Stored?>>()
+    private val inFlight = ConcurrentHashMap<String, Deferred<Outcome>>()
 
     /** What a run found: the artwork, and the row it stored. */
     class Stored(val artwork: CanvasArtwork, val clip: VideoClip)
+
+    /** Why a run left without a loop, when the caller needs to tell a miss from a failure. */
+    enum class Miss { NONE, STILL, NETWORK, BLOCKED }
+
+    /** What a run ended with: the artwork, or the reason there is none. */
+    class Outcome(val artwork: CanvasArtwork?, val miss: Miss = Miss.NONE)
 
     /**
      * The loop for [song] at up to [height] lines, or null. [allowed] is asked
@@ -56,7 +64,16 @@ class PrismClips(
         allowed: () -> Boolean,
         chorusMs: Long? = null,
         now: Long = System.currentTimeMillis(),
-    ): CanvasArtwork? {
+    ): CanvasArtwork? = fetchOutcome(song, height, allowed, chorusMs, now).artwork
+
+    /** Like [fetch], but keeps the reason a loop was not found. */
+    suspend fun fetchOutcome(
+        song: Song,
+        height: Int,
+        allowed: () -> Boolean,
+        chorusMs: Long? = null,
+        now: Long = System.currentTimeMillis(),
+    ): Outcome {
         val key = "${song.videoId}|$height"
         val job = inFlight[key] ?: run {
             val fresh = scope.async(start = CoroutineStart.LAZY) { run(song, height, allowed, chorusMs, now) }
@@ -69,7 +86,7 @@ class PrismClips(
                 fresh
             }
         }
-        return job.await()?.artwork
+        return job.await()
     }
 
     /** Looks the song's video up ahead of time, so the player's own ask finds the row done. */
@@ -98,22 +115,31 @@ class PrismClips(
         allowed: () -> Boolean,
         chorusMs: Long?,
         now: Long,
-    ): Stored? {
+    ): Outcome {
         val run = times.asked(song.videoId)
         run.step("cover")
         run.step("wait")
         return try {
-            val stored = loopFor(song, height, allowed, chorusMs, now, retried = false, run)
-            if (stored == null) run.end("no loop") else times.handed(run, stored.artwork.url)
-            stored
+            val miss = MissHolder()
+            val stored = loopFor(song, height, allowed, chorusMs, now, retried = false, run, miss)
+            if (stored == null) {
+                run.end("no loop")
+                Outcome(null, miss.reason)
+            } else {
+                times.handed(run, stored.artwork.url)
+                onClip(song.videoId)
+                Outcome(stored.artwork, Miss.NONE)
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
             run.end("failed")
             log("clip: none (${failure.message})")
-            null
+            Outcome(null, Miss.NETWORK)
         }
     }
+
+    private class MissHolder(var reason: Miss = Miss.NONE)
 
     private suspend fun loopFor(
         song: Song,
@@ -123,13 +149,19 @@ class PrismClips(
         now: Long,
         retried: Boolean,
         run: CanvasTimes.Run,
+        miss: MissHolder,
     ): Stored? {
         var row = repository.row(song.videoId, now)
         if (needsFinding(row, now) && allowed()) {
-            row = find(song, row, height, chorusMs, now) { s -> run.note("find", s) } ?: row
+            row = find(
+                song, row, height, chorusMs, now,
+                steps = { s -> run.note("find", s) },
+                onFailure = { miss.reason = Miss.NETWORK },
+            ) ?: row
         }
         run.step("find")
         var clip = row?.clip() ?: run {
+            if (miss.reason == Miss.NONE) miss.reason = missFromWhy(row?.why)
             log("clip: none (${row?.why?.lowercase() ?: NoClip.NO_VIDEO.name.lowercase()})")
             return null
         }
@@ -138,7 +170,11 @@ class PrismClips(
         run.note("fetch", fetchNote(got))
         if (got is ClipFetch.None && got.why in GONE && allowed() && row?.picked != true) {
             // The video went away or changed under the row: look once more, and take what that finds.
-            row = find(song, row, height, chorusMs, now) { s -> run.note("find", s) } ?: return null
+            row = find(
+                song, row, height, chorusMs, now,
+                steps = { s -> run.note("find", s) },
+                onFailure = { miss.reason = Miss.NETWORK },
+            ) ?: return null
             run.step("find")
             clip = row.clip() ?: return null
             got = fetcher.fetch(clip.videoId, clip.startMs, clip.endMs, height, saved = false, allowed = allowed)
@@ -152,6 +188,7 @@ class PrismClips(
             // block. Nothing about this is stored — it is only the log line.
             val detail = none.detail.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()
             log("clip: none (${none.why.name.lowercase()})$detail")
+            miss.reason = missFromFetch(none)
             return null
         }
         var loop = loopIn(clip, got.startMs, got.endMs, got.keyFramesMs).copy(height = got.height)
@@ -181,6 +218,7 @@ class PrismClips(
                         repository.putRow(clipRow(song.videoId, null, NoClip.FLASHING, current, now, videoType = current.videoType))
                         run.step("write")
                         log("clip: none (${NoClip.FLASHING.name.lowercase()})")
+                        miss.reason = Miss.NONE
                         return null
                     }
                     repository.putRow(
@@ -194,7 +232,7 @@ class PrismClips(
                         ),
                     )
                     run.step("write")
-                    return loopFor(song, height, allowed, chorusMs, now, retried = true, run)
+                    return loopFor(song, height, allowed, chorusMs, now, retried = true, run, miss)
                 }
                 // Mostly a face filling the frame: the next part is tried once, unless the listener picked this one.
                 judged.closeUp && !retried && !current.picked && allowed() &&
@@ -211,7 +249,7 @@ class PrismClips(
                         ),
                     )
                     run.step("write")
-                    return loopFor(song, height, allowed, chorusMs, now, retried = true, run)
+                    return loopFor(song, height, allowed, chorusMs, now, retried = true, run, miss)
                 }
                 else -> loop = loop.copy(
                     endMs = judged.endMs.coerceIn(loop.startMs + 1, got.endMs.coerceAtLeast(loop.startMs + 1)),
@@ -257,7 +295,8 @@ class PrismClips(
     }
 
     private suspend fun find(
-        song: Song, old: ClipRow?, height: Int, chorusMs: Long?, now: Long, steps: (String) -> Unit = {},
+        song: Song, old: ClipRow?, height: Int, chorusMs: Long?, now: Long,
+        steps: (String) -> Unit = {}, onFailure: () -> Unit = {},
     ): ClipRow? = try {
         val found = finder.findWithCost(song, old, height, chorusMs, now)
         steps(found.steps)
@@ -267,7 +306,19 @@ class PrismClips(
     } catch (e: Exception) {
         // Offline or a hiccup: what was known stays, and it is asked again next time.
         log("clip: find failed for ${song.videoId} — ${e.message}")
+        onFailure()
         null
+    }
+
+    private fun missFromWhy(why: String?): Miss = when (why?.uppercase()) {
+        NoClip.STILL.name -> Miss.STILL
+        else -> Miss.NONE
+    }
+
+    private fun missFromFetch(got: ClipFetch.None): Miss = when (got.why) {
+        ClipFetch.Why.NETWORK -> Miss.NETWORK
+        ClipFetch.Why.NOT_ALLOWED -> Miss.BLOCKED
+        else -> Miss.NONE
     }
 
     private fun fetchNote(got: ClipFetch): String = when (got) {

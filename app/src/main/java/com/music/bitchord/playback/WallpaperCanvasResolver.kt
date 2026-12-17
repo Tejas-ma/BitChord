@@ -1,0 +1,217 @@
+package com.music.bitchord.playback
+
+import com.music.bitchord.data.canvas.CanvasArtwork
+import com.music.bitchord.data.canvas.CanvasResult
+import com.music.bitchord.data.canvas.YoutubeHighlightCanvas
+import com.music.bitchord.data.model.Song
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * The live wallpaper's clip lookup, kept off the service class so it can be
+ * driven in tests.
+ *
+ * One job runs per song id. Repeated requests for the same song — the engine
+ * becoming visible, a settings change — reuse that job instead of cancelling
+ * and starting again. Only a song change cancels it.
+ */
+internal class WallpaperCanvasResolver(
+    private val scope: CoroutineScope,
+    private val currentSong: () -> Song?,
+    private val cached: (Song) -> CanvasArtwork?,
+    private val networkAllowed: () -> Boolean,
+    private val lookup: suspend (Song) -> CanvasResult,
+    private val lateLookup: suspend (Song) -> CanvasArtwork?,
+    private val publish: (String?) -> Unit,
+    private val log: (String) -> Unit,
+    private val timeoutMs: Long = 30_000L,
+    private val waitLogsMs: List<Long> = listOf(10_000L, 20_000L),
+    private val scheme: (String) -> String = ::wallpaperScheme,
+) {
+    private val lock = Any()
+    private var job: Job? = null
+    private var jobSongId: String? = null
+    private var loggedKey: String? = null
+
+    /** The queue moved to another song: drop the clip and cancel its lookup. */
+    fun onSongChanged(newSongId: String?) {
+        synchronized(lock) {
+            job?.cancel()
+            job = null
+            jobSongId = null
+            loggedKey = null
+        }
+        publish(null)
+    }
+
+    /**
+     * Asks for the current song's clip. [blocked] is a setting reason
+     * ("off"/"lyrics"/"none"), or null when a lookup is allowed.
+     */
+    fun request(song: Song?, blocked: String?) {
+        val videoId = song?.videoId
+        if (blocked != null) {
+            synchronized(lock) {
+                job?.cancel()
+                job = null
+                jobSongId = null
+            }
+            publish(null)
+            logNoCanvas(videoId, blocked)
+            return
+        }
+        if (song == null) {
+            synchronized(lock) {
+                job?.cancel()
+                job = null
+                jobSongId = null
+            }
+            publish(null)
+            logNoCanvas(null, "none")
+            return
+        }
+
+        val id = song.videoId
+        synchronized(lock) {
+            val oldId = jobSongId
+            if (oldId != null && oldId != id) {
+                job?.cancel()
+                job = null
+                jobSongId = null
+                loggedKey = null
+            }
+            if (job?.isActive == true && jobSongId == id) return
+        }
+
+        val fresh = scope.launch(start = CoroutineStart.LAZY) {
+            resolveAndPublish(song, id)
+        }
+        val accepted = synchronized(lock) {
+            if (job?.isActive == true && jobSongId == id) {
+                false
+            } else {
+                job = fresh
+                jobSongId = id
+                true
+            }
+        }
+        if (!accepted) {
+            fresh.cancel()
+            return
+        }
+        fresh.invokeOnCompletion {
+            synchronized(lock) { if (job === fresh) job = null }
+        }
+        fresh.start()
+    }
+
+    /** A clip arrived after the wait ended. Show it only for the current song. */
+    suspend fun onClipReady(readySongId: String) {
+        val current = currentSong() ?: return
+        if (current.videoId != readySongId) return
+        val artwork = lateLookup(current) ?: return
+        if (currentSong()?.videoId != readySongId) return
+        val url = clipUrl(artwork) ?: return
+        publish(url)
+        logCanvas(readySongId, artwork, url, late = true)
+    }
+
+    private suspend fun resolveAndPublish(song: Song, videoId: String) {
+        val known = cached(song)
+        if (known == null && !networkAllowed()) {
+            publish(null)
+            logNoCanvas(videoId, "offline")
+            return
+        }
+        var answered = true
+        val result = if (known != null) {
+            CanvasResult(known)
+        } else {
+            answered = false
+            val value = withWaitingLogs(videoId) {
+                withTimeoutOrNull(timeoutMs) {
+                    lookup(song).also { answered = true }
+                }
+            }
+            value ?: CanvasResult(null)
+        }
+        if (currentSong()?.videoId != videoId) {
+            logNoCanvas(videoId, "stale-song")
+            return
+        }
+        val found = result.artwork
+        val url = found?.let(::clipUrl)
+        if (found == null || url == null) {
+            publish(null)
+            val reason = when {
+                !answered -> "timeout"
+                result.miss == YoutubeHighlightCanvas.Miss.STILL -> "still"
+                result.miss == YoutubeHighlightCanvas.Miss.NETWORK -> "network"
+                result.miss == YoutubeHighlightCanvas.Miss.TIMEOUT -> "timeout"
+                result.miss == YoutubeHighlightCanvas.Miss.BLOCKED -> "offline"
+                else -> "none"
+            }
+            logNoCanvas(videoId, reason)
+            return
+        }
+        publish(url)
+        logCanvas(videoId, found, url, late = false)
+    }
+
+    private suspend fun <T> withWaitingLogs(videoId: String, block: suspend () -> T): T = coroutineScope {
+        val waiter = launch {
+            var waited = 0L
+            for (markMs in waitLogsMs) {
+                val step = markMs - waited
+                if (step > 0) delay(step)
+                waited = markMs
+                log("wallpaper: waiting for canvas $videoId ${markMs / 1000}s")
+            }
+        }
+        try {
+            block()
+        } finally {
+            waiter.cancel()
+        }
+    }
+
+    private fun clipUrl(artwork: CanvasArtwork): String? =
+        (artwork.portraitUrl ?: artwork.url).takeIf { it.isNotBlank() }
+
+    private fun logNoCanvas(videoId: String?, reason: String) {
+        val line = if (videoId == null) {
+            "wallpaper: no canvas (none)"
+        } else {
+            "wallpaper: no canvas ($reason) for $videoId"
+        }
+        logOnce("$videoId|no|$reason", line)
+    }
+
+    private fun logCanvas(videoId: String, artwork: CanvasArtwork, url: String, late: Boolean) {
+        val source = artwork.source.name.lowercase()
+        val linkScheme = scheme(url)
+        val suffix = if (late) " (late)" else ""
+        val line = "wallpaper: canvas $source $linkScheme for $videoId$suffix"
+        logOnce("$videoId|canvas|$source|$linkScheme|$late", line)
+    }
+
+    private fun logOnce(key: String, line: String) {
+        synchronized(lock) {
+            if (loggedKey == key) return
+            loggedKey = key
+        }
+        log(line)
+    }
+}
+
+internal fun wallpaperScheme(url: String): String =
+    if (url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)) {
+        "hls"
+    } else {
+        Regex("^([A-Za-z][A-Za-z0-9+.-]*):").find(url)?.groupValues?.get(1)?.lowercase() ?: "unknown"
+    }
