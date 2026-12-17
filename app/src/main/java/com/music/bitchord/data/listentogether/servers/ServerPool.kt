@@ -171,7 +171,6 @@ class ServerPool(
                         stale = false,
                     )
                     failures.remove(old.entry.id)
-                    if (myIndex != 0) next.add(0, next.removeAt(myIndex))
                 }
                 current.size >= options.maxServers -> return
                 else -> {
