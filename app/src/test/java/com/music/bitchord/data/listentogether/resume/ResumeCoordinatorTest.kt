@@ -17,6 +17,7 @@ class ResumeCoordinatorTest {
     ) : ResumeCoordinator.Hooks {
         val events = mutableListOf<String>()
         var pings = 0
+        var pingSucceeds = true
         var lastPong = 0L
         override fun hasParty() = party
         override fun isConnected() = connected
@@ -24,7 +25,7 @@ class ResumeCoordinatorTest {
         override fun sendPing(): Boolean {
             pings++
             events += "ping"
-            return true
+            return pingSucceeds
         }
         override fun lastPongAtMs() = lastPong
         override fun forceReconnect() { events += "force" }
@@ -61,6 +62,19 @@ class ResumeCoordinatorTest {
         runCurrent()
         assertEquals(1, hooks.pings)
         assertEquals(emptyList<String>(), hooks.events.filter { it != "ping" })
+    }
+
+    @Test
+    fun `failed ping forces reconnect and wakes immediately`() = runTest {
+        var now = 1_000L
+        var delays = 0
+        val hooks = FakeHooks(connected = true).apply { pingSucceeds = false }
+        val coordinator = ResumeCoordinator(this, { now }, { delays++; now += it }, hooks)
+        coordinator.onForeground()
+        runCurrent()
+        assertEquals(0, delays)
+        assertEquals(1_000L, now)
+        assertEquals(listOf("ping", "force", "wake"), hooks.events)
     }
 
     @Test
