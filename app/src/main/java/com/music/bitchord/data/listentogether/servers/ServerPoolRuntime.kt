@@ -26,13 +26,17 @@ internal suspend fun ServerPool.refreshImpl() {
         publishLocked(checked)
         checked.filter { it.entry.enabled }.map { it.entry }
     }
-    if (entries.isEmpty()) return
+    if (entries.isEmpty()) {
+        synchronized(lock) { lastProbeAtMs = clock() }
+        return
+    }
 
     val results = coroutineScope {
         entries.map { entry -> async { entry.id to probeOne(entry) } }.awaitAll()
     }
 
     synchronized(lock) {
+        lastProbeAtMs = clock()
         val byId = results.toMap()
         val updated = _servers.value.map { server ->
             when (val result = byId[server.entry.id]) {

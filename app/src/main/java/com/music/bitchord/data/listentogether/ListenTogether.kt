@@ -258,6 +258,17 @@ object ListenTogether {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val clock = ServerClock(SystemClock::elapsedRealtime)
+    val latency = com.music.bitchord.data.listentogether.latency.LatencyTracker()
+    private val wakeBackoff = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+    private val resume = com.music.bitchord.data.listentogether.resume.ResumeCoordinator(scope, clock::nowMs, { delay(it) }, object : com.music.bitchord.data.listentogether.resume.ResumeCoordinator.Hooks {
+        override fun hasParty() = _state.value.code != null && token != null
+        override fun isConnected() = _state.value.connection == Connection.LIVE
+        override fun isReconnecting() = _state.value.connection == Connection.CONNECTING
+        override fun sendPing(): Boolean { if (session == null) return false; send(buildJsonObject { put("type", "ping"); put("clientMs", clock.nowMs()) }); return true }
+        override fun lastPongAtMs() = latency.lastPongAtMs
+        override fun forceReconnect() = connect()
+        override fun wakeBackoff() { wakeBackoff.trySend(Unit) }
+    })
     private val switchMutex = Mutex()
 
     private val _state = MutableStateFlow(State())
@@ -835,6 +846,9 @@ object ListenTogether {
         connect()
     }
 
+    fun onAppForeground() { resume.onForeground(); serverPool?.onForeground() }
+    fun onNetworkChanged() { resume.onNetworkChanged(); scope.launch { serverPool?.invalidate() } }
+
     // ------------------------------------------------------------ joining --
 
     suspend fun createParty(nickname: String = nickname(), maxMembers: Int = 5): Result<String> = switchMutex.withLock {
@@ -881,6 +895,7 @@ object ListenTogether {
                 queue = membership.party.queue,
                 connection = Connection.CONNECTING,
             )
+            latency.setLive(false); latency.onDisconnected()
         }
         chat.markCreatedParty()
         connect()
@@ -938,6 +953,7 @@ object ListenTogether {
                 queue = membership.party.queue,
                 connection = Connection.CONNECTING,
             )
+            latency.setLive(false); latency.onDisconnected()
         }
         connect()
         return membership.code
@@ -1073,6 +1089,7 @@ object ListenTogether {
                     queue = membership.party.queue,
                     connection = Connection.CONNECTING,
                 )
+                latency.setLive(false); latency.onDisconnected()
             }
 
             // Outside NonCancellable: establish socket connection
@@ -1097,6 +1114,7 @@ object ListenTogether {
             prefs.edit().remove(KEY_CODE).apply()
             writeStoredToken(null)
             _state.value = State()
+            latency.setLive(false); latency.onDisconnected()
             chat.onLeave()
             if (code != null && held != null) {
                 releaseStaleSlotOnServer(currentServer, code, held)
@@ -1260,8 +1278,10 @@ object ListenTogether {
         while (currentScopeActive()) {
             val code = _state.value.code ?: return
             val held = token ?: return
+            wakeBackoff.tryReceive()
             try {
                 _state.update { it.copy(connection = Connection.CONNECTING) }
+                latency.setLive(false); latency.onDisconnected()
                 http.webSocket(
                     urlString = "${wsBase()}/ws/parties/$code",
                     request = { header("Authorization", "Bearer $held") },
@@ -1269,6 +1289,7 @@ object ListenTogether {
                     session = this
                     backoffMs = 1_000L
                     _state.update { it.copy(connection = Connection.LIVE, error = null) }
+                    latency.setLive(true)
                     launch { pingLoop() }
                     launch { reportLoop() }
                     for (frame in incoming) {
@@ -1284,6 +1305,7 @@ object ListenTogether {
             }
             if (!currentScopeActive()) return
             _state.update { it.copy(connection = Connection.CONNECTING) }
+            latency.setLive(false); latency.onDisconnected()
             // The clock is not carried across a gap. Whatever the offset was
             // before the socket died, the only honest thing to say afterwards is
             // that it has not been measured since.
@@ -1292,7 +1314,7 @@ object ListenTogether {
             // Jittered, or every client that lost the socket in the same outage
             // retries at the same instants and a recovering server is hit by the
             // whole crowd at once.
-            delay(backoffMs / 2 + Random.nextLong(backoffMs + 1))
+            kotlinx.coroutines.withTimeoutOrNull(backoffMs / 2 + Random.nextLong(backoffMs + 1)) { wakeBackoff.receive() }
             backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
         }
     }
@@ -1375,6 +1397,7 @@ object ListenTogether {
                     connection = Connection.LIVE,
                     error = null,
                 ) }
+                latency.setLive(true)
                 val features = (frame["features"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { p -> p.isString }?.content }?.toSet().orEmpty()
                 chat.onWelcome(features, party.code, activePartyServerBase, _state.value.you?.memberId)
             }
@@ -1383,6 +1406,7 @@ object ListenTogether {
                 val sentAt = frame["clientMs"]?.jsonPrimitive?.content?.toLongOrNull() ?: return
                 val serverMs = frame["serverMs"]?.jsonPrimitive?.content?.toLongOrNull() ?: return
                 clock.record(sentAt, serverMs, received)
+                latency.onPong(received - sentAt, received)
                 _state.update { it.copy(
                     clockSynced = clock.synced,
                     roundTripMs = clock.roundTripMs,
