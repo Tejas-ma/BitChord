@@ -1,5 +1,8 @@
 package com.music.bitchord.data.listentogether.servers
 
+import com.music.bitchord.data.listentogether.registry.RegistryServer
+import com.music.bitchord.data.listentogether.registry.RegistryServerStatus
+import com.music.bitchord.data.listentogether.registry.RegistryTier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -24,7 +27,11 @@ class ServerPool(
     private var foregroundJob: Job? = null
 
     internal val _servers = MutableStateFlow<List<PoolServer>>(emptyList())
-    val servers: StateFlow<List<PoolServer>> = _servers.asStateFlow()
+    internal val _registryServers = MutableStateFlow<List<PoolServer>>(emptyList())
+    private val _displayServers = MutableStateFlow<List<PoolServer>>(emptyList())
+    val servers: StateFlow<List<PoolServer>> = _displayServers.asStateFlow()
+    internal val registryById = mutableMapOf<String, RegistryServer>()
+    internal val registryOverrides = mutableMapOf<String, Boolean>()
 
     private val _best = MutableStateFlow<ServerEntry?>(null)
     val best: StateFlow<ServerEntry?> = _best.asStateFlow()
@@ -39,9 +46,43 @@ class ServerPool(
 
     internal fun publishLocked(updated: List<PoolServer>) {
         _servers.value = updated
+        _displayServers.value = updated + _registryServers.value
         val selection = selectCandidates(updated, clock(), previousBestId, options.switchMarginMs)
         previousBestId = selection.previousBestId
         _best.value = selection.candidates.firstOrNull()
+    }
+
+    internal fun registryActive(id: String): Boolean = registryById[id]?.status != RegistryServerStatus.INACTIVE
+
+    /** Registry entries stay separate from the saved user list; only overrides live by id. */
+    fun setRegistryEntries(entries: List<RegistryServer>) {
+        synchronized(lock) {
+            val limited = entries.take(MAX_REGISTRY_SERVERS).distinctBy { it.id }
+            val oldById = _registryServers.value.associateBy { it.entry.id }
+            registryById.clear()
+            limited.forEach { registryById[it.id] = it }
+            val ids = limited.map { it.id }.toSet()
+            registryOverrides.keys.retainAll(ids)
+            _registryServers.value = limited.map { reg ->
+                val enabled = registryOverrides[reg.id] ?: (reg.tier == RegistryTier.OFFICIAL)
+                val entry = ServerEntry(
+                    id = reg.id,
+                    label = reg.label,
+                    address = reg.address,
+                    enabled = enabled,
+                    builtIn = false,
+                    source = ServerSource.REGISTRY,
+                    tier = if (reg.tier == RegistryTier.OFFICIAL) ServerTier.OFFICIAL else ServerTier.COMMUNITY,
+                )
+                val old = oldById[reg.id]
+                if (old != null && old.entry.address == reg.address) old.copy(entry = entry) else PoolServer(entry)
+            }
+            _displayServers.value = _servers.value + _registryServers.value
+            if (_servers.value.isEmpty()) {
+                _best.value = _registryServers.value
+                    .firstOrNull { it.entry.enabled && registryActive(it.entry.id) }?.entry
+            }
+        }
     }
 
     private fun persistLocked(updated: List<PoolServer>) {
@@ -52,10 +93,19 @@ class ServerPool(
     internal fun updateStatusLocked(id: String, transform: (PoolServer) -> PoolServer) {
         val current = _servers.value
         val index = current.indexOfFirst { it.entry.id == id }
-        if (index < 0) return
-        val next = current.toMutableList()
-        next[index] = transform(current[index])
-        publishLocked(next)
+        if (index >= 0) {
+            val next = current.toMutableList()
+            next[index] = transform(current[index])
+            publishLocked(next)
+            return
+        }
+        val regCurrent = _registryServers.value
+        val regIndex = regCurrent.indexOfFirst { it.entry.id == id }
+        if (regIndex < 0) return
+        val regNext = regCurrent.toMutableList()
+        regNext[regIndex] = transform(regCurrent[regIndex])
+        _registryServers.value = regNext
+        _displayServers.value = _servers.value + regNext
     }
 
     fun add(label: String, address: String, allowCleartext: Boolean = false): AddResult {
@@ -99,7 +149,16 @@ class ServerPool(
         synchronized(lock) {
             val current = _servers.value
             val index = current.indexOfFirst { it.entry.id == id }
-            if (index < 0 || current[index].entry.enabled == enabled) return
+            if (index < 0) {
+                if (id !in registryById) return
+                registryOverrides[id] = enabled
+                _registryServers.value = _registryServers.value.map { server ->
+                    if (server.entry.id == id) server.copy(entry = server.entry.copy(enabled = enabled)) else server
+                }
+                _displayServers.value = current + _registryServers.value
+                return
+            }
+            if (current[index].entry.enabled == enabled) return
             val next = current.toMutableList()
             next[index] = current[index].copy(entry = current[index].entry.copy(enabled = enabled))
             persistLocked(next)
@@ -195,7 +254,7 @@ class ServerPool(
         val now = clock()
         synchronized(lock) {
             if (foregroundJob?.isActive == true) return
-            if (_servers.value.none { it.entry.enabled }) return
+            if (_displayServers.value.none { it.entry.enabled }) return
             val last = lastProbeAtMs
             if (last != 0L && now - last <= STALE_ON_RESUME_MS) return
             foregroundJob = scope.launch { invalidate() }
@@ -210,8 +269,17 @@ class ServerPool(
             options.switchMarginMs,
         )
         previousBestId = selection.previousBestId
-        _best.value = selection.candidates.firstOrNull()
-        selection.candidates.toList()
+        val now = clock()
+        val activeRegistry = _registryServers.value.filter {
+            val status = it.status
+            it.entry.enabled && registryActive(it.entry.id) &&
+                !(status is ServerStatus.Down && now < status.skipUntilMs)
+        }
+        val official = activeRegistry.filter { it.entry.tier == ServerTier.OFFICIAL }.map { it.entry }
+        val community = activeRegistry.filter { it.entry.tier == ServerTier.COMMUNITY }.map { it.entry }
+        val result = selection.candidates + official + community
+        _best.value = result.firstOrNull()
+        result.toList()
     }
 
     suspend fun <V> createWithFallback(
@@ -240,5 +308,7 @@ class ServerPool(
 
     companion object {
         const val STALE_ON_RESUME_MS = 30_000L
+        const val MAX_REGISTRY_SERVERS = 50
+        const val MAX_PROBE_TARGETS = 8
     }
 }

@@ -23,6 +23,7 @@ import com.music.bitchord.data.listentogether.servers.PrefsServerListStore
 import com.music.bitchord.data.listentogether.servers.ProbeResult as PoolProbeResult
 import com.music.bitchord.data.listentogether.servers.ServerPool
 import com.music.bitchord.data.listentogether.router.*
+import com.music.bitchord.data.listentogether.registry.*
 import com.music.bitchord.data.listentogether.servers.createOutcomeForFailure
 import com.music.bitchord.data.listentogether.servers.createServerPool
 import io.ktor.client.HttpClient
@@ -403,6 +404,7 @@ object ListenTogether {
      */
     private val _effectiveIdleServer = MutableStateFlow(defaultServer)
     @Volatile private var serverPool: ServerPool? = null
+    @Volatile private var registryClient: RegistryClient? = null
     fun effectiveIdleServerBase(): String = serverPool?.let { it.best.value?.address ?: it.candidatesForCreate().firstOrNull()?.address } ?: _effectiveIdleServer.value
 
     /**
@@ -746,6 +748,9 @@ object ListenTogether {
                 if (it.isOnline) PoolProbeResult.Up(it.latencyMs) else PoolProbeResult.Failed("offline")
             }
         }, clock::nowMs, normalizedSaved.ifBlank { null }, defaultServer)
+        registryClient = RegistryClient(registryFetch(http), AndroidRegistryCacheStore(appContext), { null }, clock::nowMs).also { client ->
+            scope.launch { client.refresh(); serverPool?.setRegistryEntries(client.entries.value) }
+        }
 
         val code = prefs.getString(KEY_CODE, null)
         val saved = readStoredToken()
@@ -866,7 +871,10 @@ object ListenTogether {
         connect()
     }
 
-    fun onAppForeground() { resume.onForeground(); serverPool?.onForeground() }
+    fun onAppForeground() {
+        resume.onForeground(); serverPool?.onForeground()
+        registryClient?.let { c -> if (c.lastRefreshAtMs == 0L || clock.nowMs() - c.lastRefreshAtMs > 43_200_000L) scope.launch { c.refresh(); serverPool?.setRegistryEntries(c.entries.value) } }
+    }
     fun onNetworkChanged() { resume.onNetworkChanged(); scope.launch { serverPool?.invalidate() } }
 
     // ------------------------------------------------------------ joining --
@@ -1764,7 +1772,7 @@ object ListenTogether {
     suspend fun findServerForCode(code: String, includeUntrusted: Boolean = false): RouteResult {
         val pool = serverPool
         val candidates = { pool?.servers?.value.orEmpty().filter { it.entry.enabled }.map { s ->
-            RouteCandidate(s.entry.id, s.entry.address, s.status, pool?.best?.value?.id == s.entry.id, true)
+            RouteCandidate(s.entry.id, s.entry.address, s.status, pool?.best?.value?.id == s.entry.id, s.entry.trustedByDefault)
         } }
         val preview: suspend (String, String) -> PreviewOutcome = { address, c -> previewOutcomeOf(previewParty(c, address)) }
         return CodeRouter(candidates, preview, clock = clock::nowMs).findServer(code, includeUntrusted)
