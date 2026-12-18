@@ -12,9 +12,11 @@ private sealed interface ProbeAttempt {
     data object Timeout : ProbeAttempt
 }
 
+private data class ProbeTarget(val entry: ServerEntry, val registry: Boolean)
+
 internal suspend fun ServerPool.refreshImpl() {
     val now = clock()
-    val entries = synchronized(lock) {
+    val targets = synchronized(lock) {
         val checked = _servers.value.map { server ->
             val checkedAt = when (val status = server.status) {
                 is ServerStatus.Up -> status.checkedAtMs
@@ -24,42 +26,60 @@ internal suspend fun ServerPool.refreshImpl() {
             server.copy(stale = checkedAt != null && now - checkedAt > options.freshForMs)
         }
         publishLocked(checked)
-        checked.filter { it.entry.enabled }.map { it.entry }
+        val userTargets = checked.filter { it.entry.enabled }.map { ProbeTarget(it.entry, false) }
+        val activeRegistry = _registryServers.value.filter {
+            it.entry.enabled && registryActive(it.entry.id)
+        }
+        val official = activeRegistry
+            .filter { it.entry.tier == ServerTier.OFFICIAL }
+            .map { ProbeTarget(it.entry, true) }
+        val community = activeRegistry
+            .filter { it.entry.tier == ServerTier.COMMUNITY }
+            .shuffled()
+            .map { ProbeTarget(it.entry, true) }
+        (userTargets + official + community).take(ServerPool.MAX_PROBE_TARGETS)
     }
-    if (entries.isEmpty()) {
+    if (targets.isEmpty()) {
         synchronized(lock) { lastProbeAtMs = clock() }
         return
     }
 
     val results = coroutineScope {
-        entries.map { entry -> async { entry.id to probeOne(entry) } }.awaitAll()
+        targets.map { target -> async { target to probeOne(target.entry) } }.awaitAll()
     }
 
     synchronized(lock) {
         lastProbeAtMs = clock()
-        val byId = results.toMap()
-        val updated = _servers.value.map { server ->
-            when (val result = byId[server.entry.id]) {
-                null -> server
-                is ProbeResult.Up -> {
-                    failures.remove(server.entry.id)
-                    server.copy(status = ServerStatus.Up(result.latencyMs, clock()), stale = false)
-                }
-                is ProbeResult.Failed -> {
-                    failures.remove(server.entry.id)
-                    val checkedAt = clock()
-                    server.copy(
-                        status = ServerStatus.Down(
-                            result.reason,
-                            checkedAt,
-                            checkedAt + options.skipForMs,
-                        ),
-                        stale = false,
-                    )
-                }
+        val byKey = results.associate { (target, result) ->
+            (if (target.registry) "R:" else "U:") + target.entry.id to result
+        }
+        fun applyResult(server: PoolServer, result: ProbeResult?): PoolServer = when (result) {
+            null -> server
+            is ProbeResult.Up -> {
+                failures.remove(server.entry.id)
+                server.copy(status = ServerStatus.Up(result.latencyMs, clock()), stale = false)
+            }
+            is ProbeResult.Failed -> {
+                failures.remove(server.entry.id)
+                val checkedAt = clock()
+                server.copy(
+                    status = ServerStatus.Down(
+                        result.reason,
+                        checkedAt,
+                        checkedAt + options.skipForMs,
+                    ),
+                    stale = false,
+                )
             }
         }
-        publishLocked(updated)
+        val updatedRegistry = _registryServers.value.map { server ->
+            applyResult(server, byKey["R:" + server.entry.id])
+        }
+        _registryServers.value = updatedRegistry
+        val updatedUser = _servers.value.map { server ->
+            applyResult(server, byKey["U:" + server.entry.id])
+        }
+        publishLocked(updatedUser)
     }
 }
 
@@ -67,6 +87,9 @@ internal suspend fun ServerPool.invalidateImpl() {
     synchronized(lock) {
         failures.clear()
         previousBestId = null
+        _registryServers.value = _registryServers.value.map {
+            it.copy(status = ServerStatus.Unknown, stale = false)
+        }
         publishLocked(_servers.value.map { it.copy(status = ServerStatus.Unknown, stale = false) })
     }
     refresh()

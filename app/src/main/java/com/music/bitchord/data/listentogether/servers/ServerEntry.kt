@@ -14,7 +14,13 @@ data class ServerEntry(
     val address: String,
     val enabled: Boolean = true,
     val builtIn: Boolean = false,
+    val source: ServerSource = ServerSource.USER,
+    val tier: ServerTier = ServerTier.OFFICIAL,
 ) {
+    /** User, builtin and official registry servers are trusted by default; community registry servers are not. */
+    val trustedByDefault: Boolean
+        get() = source != ServerSource.REGISTRY || tier == ServerTier.OFFICIAL
+
     override fun toString(): String = label
 
     companion object {
@@ -25,7 +31,9 @@ data class ServerEntry(
             address: String,
             enabled: Boolean = true,
             builtIn: Boolean = false,
-        ): ServerEntry = ServerEntry(newId(), label, address, enabled, builtIn)
+            source: ServerSource = if (builtIn) ServerSource.BUILTIN else ServerSource.USER,
+            tier: ServerTier = ServerTier.OFFICIAL,
+        ): ServerEntry = ServerEntry(newId(), label, address, enabled, builtIn, source, tier)
 
         /** A random 8-character lowercase hex id. */
         fun newId(): String = UUID.randomUUID().toString().replace("-", "").take(8)

@@ -1,5 +1,9 @@
 package com.music.bitchord.data.listentogether.servers
 
+enum class ServerSource { USER, BUILTIN, REGISTRY }
+
+enum class ServerTier { OFFICIAL, COMMUNITY }
+
 sealed interface ServerStatus {
     data object Unknown : ServerStatus
     data class Checking(val wakingUp: Boolean) : ServerStatus
