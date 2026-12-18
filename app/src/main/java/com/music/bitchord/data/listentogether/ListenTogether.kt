@@ -19,6 +19,7 @@ import com.music.bitchord.data.listentogether.chat.SendResult
 import com.music.bitchord.data.listentogether.keys.EncryptedRoomKeyStorage
 import com.music.bitchord.data.listentogether.servers.CreateOutcome
 import com.music.bitchord.data.listentogether.servers.PoolCreateResult
+import com.music.bitchord.data.listentogether.servers.PrefsRegistryOverrideStore
 import com.music.bitchord.data.listentogether.servers.PrefsServerListStore
 import com.music.bitchord.data.listentogether.servers.ProbeResult as PoolProbeResult
 import com.music.bitchord.data.listentogether.servers.ServerPool
@@ -743,11 +744,12 @@ object ListenTogether {
             defaultServer
         }
         val serverStore = PrefsServerListStore(appContext)
+        val overrideStore = PrefsRegistryOverrideStore(appContext)
         serverPool = createServerPool(scope, serverStore, { address ->
             probeHealthWithLatency(address, 3_000L).let {
                 if (it.isOnline) PoolProbeResult.Up(it.latencyMs) else PoolProbeResult.Failed("offline")
             }
-        }, clock::nowMs, normalizedSaved.ifBlank { null }, defaultServer)
+        }, clock::nowMs, normalizedSaved.ifBlank { null }, defaultServer, overrideStore)
         registryClient = RegistryClient(registryFetch(http), AndroidRegistryCacheStore(appContext), { null }, clock::nowMs).also { client ->
             scope.launch { client.refresh(); serverPool?.setRegistryEntries(client.entries.value) }
         }

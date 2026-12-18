@@ -11,9 +11,10 @@ fun createServerPool(
     clock: () -> Long,
     legacyCustom: String?,
     defaultServer: String,
+    overrideStore: RegistryOverrideStore = InMemoryRegistryOverrideStore(),
 ): ServerPool {
     migrateIfNeeded(store, legacyCustom) { listOf(defaultServer) }
-    return ServerPool(scope, store, probe, clock)
+    return ServerPool(scope, store, probe, clock, overrideStore = overrideStore)
 }
 
 /**

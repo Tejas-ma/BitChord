@@ -18,6 +18,7 @@ class ServerPool(
     internal val probe: suspend (address: String) -> ProbeResult,
     internal val clock: () -> Long = { System.currentTimeMillis() },
     internal val options: ServerPoolOptions = ServerPoolOptions(),
+    private val overrideStore: RegistryOverrideStore = InMemoryRegistryOverrideStore(),
 ) {
     internal val lock = Any()
     internal val failures = mutableMapOf<String, Int>()
@@ -38,6 +39,7 @@ class ServerPool(
 
     init {
         synchronized(lock) {
+            registryOverrides.putAll(RegistryOverrideJson.sanitize(overrideStore.load()))
             publishLocked(
                 store.load().orEmpty().take(options.maxServers).map { PoolServer(it) },
             )
@@ -62,7 +64,9 @@ class ServerPool(
             registryById.clear()
             limited.forEach { registryById[it.id] = it }
             val ids = limited.map { it.id }.toSet()
+            val before = registryOverrides.size
             registryOverrides.keys.retainAll(ids)
+            if (registryOverrides.size != before) overrideStore.save(registryOverrides.toMap())
             _registryServers.value = limited.map { reg ->
                 val enabled = registryOverrides[reg.id] ?: (reg.tier == RegistryTier.OFFICIAL)
                 val entry = ServerEntry(
@@ -152,6 +156,7 @@ class ServerPool(
             if (index < 0) {
                 if (id !in registryById) return
                 registryOverrides[id] = enabled
+                overrideStore.save(registryOverrides.toMap())
                 _registryServers.value = _registryServers.value.map { server ->
                     if (server.entry.id == id) server.copy(entry = server.entry.copy(enabled = enabled)) else server
                 }
@@ -275,8 +280,16 @@ class ServerPool(
             it.entry.enabled && registryActive(it.entry.id) &&
                 !(status is ServerStatus.Down && now < status.skipUntilMs)
         }
-        val official = activeRegistry.filter { it.entry.tier == ServerTier.OFFICIAL }.map { it.entry }
-        val community = activeRegistry.filter { it.entry.tier == ServerTier.COMMUNITY }.map { it.entry }
+        fun registryGroup(tier: ServerTier): List<ServerEntry> {
+            val group = activeRegistry.filter { it.entry.tier == tier }
+            val (full, open) = group.partition {
+                val status = it.status
+                status is ServerStatus.Full && now < status.untilMs
+            }
+            return (open + full).map { it.entry }
+        }
+        val official = registryGroup(ServerTier.OFFICIAL)
+        val community = registryGroup(ServerTier.COMMUNITY)
         val result = selection.candidates + official + community
         _best.value = result.firstOrNull()
         result.toList()

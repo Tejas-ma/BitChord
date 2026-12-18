@@ -17,7 +17,7 @@ class ServerPoolSecrecyTest {
     }
 
     @Test
-    fun `servers package except prefs store has no android imports or logging`() {
+    fun `servers package except prefs stores has no android imports or logging`() {
         val directory = listOf(
             File("src/main/java/com/music/bitchord/data/listentogether/servers"),
             File("app/src/main/java/com/music/bitchord/data/listentogether/servers"),
@@ -28,11 +28,11 @@ class ServerPoolSecrecyTest {
         assertTrue(files != null && files.isNotEmpty())
         for (file in files!!) {
             val text = file.readText()
-            val isPrefsFile = file.name == "ServerListStore.kt"
+            val isPrefsFile = file.name == "ServerListStore.kt" || file.name == "PrefsRegistryOverrideStore.kt"
             if (!isPrefsFile) {
                 assertFalse("${file.name} imports android", text.contains("import android."))
             } else {
-                // Only PrefsServerListStore may use Android; the key server_url must never be touched.
+                // Only the prefs stores may use Android; the key server_url must never be touched.
                 assertFalse(text.contains("server_url"))
                 assertFalse(text.contains("import android.util"))
             }
@@ -40,5 +40,17 @@ class ServerPoolSecrecyTest {
             assertFalse("${file.name} logs with Log.", text.contains("Log."))
             assertFalse("${file.name} logs with Timber", text.contains("Timber"))
         }
+    }
+
+    @Test
+    fun `new override store file is small and only prefs override class uses android`() {
+        val directory = listOf(
+            File("src/main/java/com/music/bitchord/data/listentogether/servers"),
+            File("app/src/main/java/com/music/bitchord/data/listentogether/servers"),
+        ).firstOrNull { it.isDirectory }!!
+        val prefs = File(directory, "PrefsRegistryOverrideStore.kt")
+        assertTrue(prefs.readText().lines().size < 60)
+        val logic = File(directory, "RegistryOverrideStore.kt")
+        assertFalse(logic.readText().contains("android"))
     }
 }
