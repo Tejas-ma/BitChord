@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
+	"math"
 	"sort"
 	"sync"
 
@@ -505,12 +506,13 @@ type Member struct {
 	ControlBudgetAtMs int64   `json:"-"`
 	FrameBudget       float64 `json:"-"`
 	FrameBudgetAtMs   int64   `json:"-"`
-	// ChatBudget is the member's own chat bucket: messages, not frames. It is
-	// separate from FrameBudget and ControlBudget on purpose, so chat can never
-	// starve a sync frame and a chat flood can never answer rate_limited to a
-	// play or a pause (see SpendChatBudget).
-	ChatBudget     float64 `json:"-"`
-	ChatBudgetAtMs int64   `json:"-"`
+	// ChatBudget is the member's own chat bucket in integer milli-messages
+	// (1000 = one message), not frames. It is separate from FrameBudget and
+	// ControlBudget on purpose, so chat can never starve a sync frame and a chat
+	// flood can never answer rate_limited to a play or a pause (see
+	// SpendChatBudget).
+	ChatBudget     int64 `json:"-"`
+	ChatBudgetAtMs int64 `json:"-"`
 	// ChatFrameCount and ChatFrameWindowAtMs are the separate abuse cap: outside
 	// the message bucket, a member may send at most 30 chat frames in any one
 	// second, accepted or rejected. Over that the connection is closed.
@@ -645,7 +647,7 @@ func (p *Party) Join(userId, deviceId, displayName string, avatarUrl *string, re
 		ControlBudgetAtMs: now,
 		FrameBudget:       config.FrameRatePerSecond,
 		FrameBudgetAtMs:   now,
-		ChatBudget:        float64(config.ChatBurst),
+		ChatBudget:        chatBurstMilli(),
 		ChatBudgetAtMs:    now,
 	}
 	p.Members[m.MemberId] = m
@@ -757,6 +759,27 @@ func (p *Party) SpendFrameBudget(member *Member) bool {
 	return true
 }
 
+const chatMilliPerMessage = int64(1000)
+
+// chatBurstMilli is the capacity of a chat bucket in integer milli-messages.
+func chatBurstMilli() int64 {
+	burst := config.ChatBurst
+	if burst < 0 {
+		burst = 0
+	}
+	return int64(burst) * chatMilliPerMessage
+}
+
+// chatRefillMilliPerSec converts the decimal config rate into integer
+// milli-messages per second, so the bucket itself never accumulates float drift.
+func chatRefillMilliPerSec() int64 {
+	rate := config.ChatRefillPerSec
+	if rate <= 0 || math.IsNaN(rate) || math.IsInf(rate, 0) {
+		return 0
+	}
+	return int64(math.Round(rate * 1000))
+}
+
 // SpendChatBudget charges one chat message to the member's own bucket: a burst
 // of JAM_CHAT_BURST messages, refilled at JAM_CHAT_REFILL_PER_SEC per second and
 // capped there. Call it under the party lock, and only for a message that will
@@ -766,24 +789,38 @@ func (p *Party) SpendFrameBudget(member *Member) bool {
 // This bucket is deliberately not SpendFrameBudget: a chat flood must not make
 // the next sync frame answer rate_limited.
 func (p *Party) SpendChatBudget(member *Member) bool {
-	now := clock.NowMs()
-	burst := float64(config.ChatBurst)
-	elapsedS := float64(now-member.ChatBudgetAtMs) / 1000.0
-	if elapsedS < 0 {
-		elapsedS = 0
+	return p.spendChatBudgetAt(member, clock.NowMs())
+}
+
+// spendChatBudgetAt is SpendChatBudget with an explicit clock, for tests.
+// The bucket is held in integer milli-messages; leftover milliseconds that have
+// not yet earned a whole milli-message stay with ChatBudgetAtMs, so frequent
+// attempts cannot round the refill away.
+func (p *Party) spendChatBudgetAt(member *Member, now int64) bool {
+	burst := chatBurstMilli()
+	elapsedMs := now - member.ChatBudgetAtMs
+	if elapsedMs < 0 {
+		elapsedMs = 0
+		member.ChatBudgetAtMs = now
 	}
-	member.ChatBudget += elapsedS * float64(config.ChatRefillPerSec)
-	if burst < 0 {
-		burst = 0
+	refill := chatRefillMilliPerSec()
+	if elapsedMs > 0 && refill > 0 {
+		earned := elapsedMs * refill / 1000
+		if earned > 0 {
+			member.ChatBudget += earned
+			member.ChatBudgetAtMs += earned * 1000 / refill
+		}
+	} else if elapsedMs > 0 || refill <= 0 {
+		member.ChatBudgetAtMs = now
 	}
 	if member.ChatBudget > burst {
 		member.ChatBudget = burst
+		member.ChatBudgetAtMs = now
 	}
-	member.ChatBudgetAtMs = now
-	if member.ChatBudget < 1.0 {
+	if member.ChatBudget < chatMilliPerMessage {
 		return false
 	}
-	member.ChatBudget -= 1.0
+	member.ChatBudget -= chatMilliPerMessage
 	return true
 }
 

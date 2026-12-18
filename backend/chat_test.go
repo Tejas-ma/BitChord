@@ -33,7 +33,7 @@ import (
 
 // configureChat turns chat on for one test and restores every setting after it,
 // so the other tests in this package keep running against the default (off).
-func configureChat(t *testing.T, burst, refill int) {
+func configureChat(t *testing.T, burst int, refill float64) {
 	t.Helper()
 	waitForNoSockets(t)
 

@@ -50,6 +50,33 @@ func TestGetInt(t *testing.T) {
 	}
 }
 
+func TestGetChatRefillPerSec(t *testing.T) {
+	cases := []struct {
+		raw  string
+		want float64
+	}{
+		{"", 1},
+		{"1", 1},
+		{"0.7", 0.7},
+		{"0.05", 0.05},
+		{"100", 100},
+		{" 0.5 ", 0.5},
+		{"0", 1},
+		{"-1", 1},
+		{"101", 1},
+		{"abc", 1},
+		{"NaN", 1},
+		{"Inf", 1},
+		{"-Inf", 1},
+	}
+	for _, c := range cases {
+		t.Setenv("BITCHORD_TEST_CHAT_REFILL", c.raw)
+		if got := getChatRefillPerSec("BITCHORD_TEST_CHAT_REFILL", 1); got != c.want {
+			t.Errorf("raw %q = %v, want %v", c.raw, got, c.want)
+		}
+	}
+}
+
 func TestGetCSV(t *testing.T) {
 	t.Setenv("BITCHORD_TEST_CSV", "")
 	if got := getCSV("BITCHORD_TEST_CSV", ""); got != nil {

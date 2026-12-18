@@ -61,6 +61,81 @@ func TestPartyCreationAndJoin(t *testing.T) {
 	}
 }
 
+func TestChatBudgetIntegerRefillWithFakeClock(t *testing.T) {
+	oldBurst, oldRefill := config.ChatBurst, config.ChatRefillPerSec
+	defer func() { config.ChatBurst, config.ChatRefillPerSec = oldBurst, oldRefill }()
+
+	cases := []struct {
+		name      string
+		burst     int
+		refill    float64
+		elapsedMs int64
+		want      bool
+	}{
+		{"1/s before 1s", 5, 1, 999, false},
+		{"1/s at 1s", 5, 1, 1000, true},
+		{"0.7/s burst 5 before one message", 5, 0.7, 1428, false},
+		{"0.7/s burst 5 at one message", 5, 0.7, 1429, true},
+		{"0.05/s before 20s", 5, 0.05, 19999, false},
+		{"0.05/s at 20s", 5, 0.05, 20000, true},
+		{"100/s before 10ms", 5, 100, 9, false},
+		{"100/s at 10ms", 5, 100, 10, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			config.ChatBurst = c.burst
+			config.ChatRefillPerSec = c.refill
+			p := NewParty("TEST12")
+			m, err := p.Join("u1", "d1", "Alice", nil, "")
+			if err != nil {
+				t.Fatalf("join failed: %v", err)
+			}
+			if want := int64(c.burst) * 1000; m.ChatBudget != want {
+				t.Fatalf("initial budget = %d milli-messages, want %d", m.ChatBudget, want)
+			}
+			now := m.ChatBudgetAtMs
+			for i := 0; i < c.burst; i++ {
+				if !p.spendChatBudgetAt(m, now) {
+					t.Fatalf("burst message %d rejected", i+1)
+				}
+			}
+			if p.spendChatBudgetAt(m, now) {
+				t.Fatal("bucket should be empty after the burst")
+			}
+			if got := p.spendChatBudgetAt(m, now+c.elapsedMs); got != c.want {
+				t.Errorf("spend after %d ms = %v, want %v", c.elapsedMs, got, c.want)
+			}
+		})
+	}
+}
+
+func TestChatBudgetFrequentAttemptsDoNotLoseRefill(t *testing.T) {
+	oldBurst, oldRefill := config.ChatBurst, config.ChatRefillPerSec
+	defer func() { config.ChatBurst, config.ChatRefillPerSec = oldBurst, oldRefill }()
+
+	config.ChatBurst = 5
+	config.ChatRefillPerSec = 0.05
+	p := NewParty("TEST12")
+	m, err := p.Join("u1", "d1", "Alice", nil, "")
+	if err != nil {
+		t.Fatalf("join failed: %v", err)
+	}
+	now := m.ChatBudgetAtMs
+	for i := 0; i < 5; i++ {
+		if !p.spendChatBudgetAt(m, now) {
+			t.Fatalf("burst message %d rejected", i+1)
+		}
+	}
+	for i := 1; i < 20; i++ {
+		if p.spendChatBudgetAt(m, now+int64(i)*1000) {
+			t.Fatalf("message accepted after %d s, want 20 s", i)
+		}
+	}
+	if !p.spendChatBudgetAt(m, now+20000) {
+		t.Fatal("message after 20 s at 0.05/s should be accepted")
+	}
+}
+
 func TestPartyCapacityLimit(t *testing.T) {
 	p := NewParty("TEST12")
 	for i := 0; i < config.MaxMembers; i++ {

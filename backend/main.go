@@ -83,7 +83,7 @@ func main() {
 	log.Printf("BitChord Listen Together (Go) starting on %s...", addr)
 	if config.ChatEnabled {
 		// Counts and sizes only: chat text and ciphertext are never logged.
-		log.Printf("Chat enabled: e2ee %t, plaintext %t, max %d code points, max ciphertext %d bytes, burst %d, refill %d/s",
+		log.Printf("Chat enabled: e2ee %t, plaintext %t, max %d code points, max ciphertext %d bytes, burst %d, refill %g/s",
 			config.ChatE2EEEnabled, config.ChatPlaintextAllowed,
 			config.ChatMaxText, config.ChatMaxCiphertextBytes, config.ChatBurst, config.ChatRefillPerSec)
 	}

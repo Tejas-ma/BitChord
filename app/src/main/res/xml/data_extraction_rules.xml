@@ -23,6 +23,12 @@
         <exclude domain="sharedpref" path="bitchord_party_secret.xml" />
         <exclude domain="sharedpref" path="bitchord_party_secret_plain.xml" />
         <exclude domain="sharedpref" path="bitchord_listen_together.xml" />
+        <!-- Room keys are Keystore-bound like the other encrypted stores (see
+             EncryptedRoomKeyStorage); never restore them onto another device. -->
+        <exclude domain="sharedpref" path="bitchord_room_keys.xml" />
+        <!-- Registry cache is re-fetched; the sequence number and cached file are local. -->
+        <exclude domain="sharedpref" path="bitchord_registry.xml" />
+        <exclude domain="file" path="registry-cache.json" />
         <!-- Drive backup: the account grant belongs to this phone (see DriveBackup). -->
         <exclude domain="sharedpref" path="bitchord_drive_backup.xml" />
         <!-- Other devices' listening and what this one last uploaded: Drive sync's, and re-fetched from Drive. -->
@@ -48,6 +54,12 @@
         <exclude domain="sharedpref" path="bitchord_party_secret.xml" />
         <exclude domain="sharedpref" path="bitchord_party_secret_plain.xml" />
         <exclude domain="sharedpref" path="bitchord_listen_together.xml" />
+        <!-- Room keys are Keystore-bound like the other encrypted stores (see
+             EncryptedRoomKeyStorage); never restore them onto another device. -->
+        <exclude domain="sharedpref" path="bitchord_room_keys.xml" />
+        <!-- Registry cache is re-fetched; the sequence number and cached file are local. -->
+        <exclude domain="sharedpref" path="bitchord_registry.xml" />
+        <exclude domain="file" path="registry-cache.json" />
         <!-- Drive backup: the account grant belongs to this phone (see DriveBackup). -->
         <exclude domain="sharedpref" path="bitchord_drive_backup.xml" />
         <!-- Other devices' listening and what this one last uploaded: Drive sync's, and re-fetched from Drive. -->

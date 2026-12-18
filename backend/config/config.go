@@ -2,6 +2,7 @@ package config
 
 import (
 	"log"
+	"math"
 	"net/url"
 	"os"
 	"strconv"
@@ -15,6 +16,20 @@ func getInt(key string, fallback int) int {
 	}
 	parsed, err := strconv.Atoi(strings.TrimSpace(val))
 	if err != nil {
+		return fallback
+	}
+	return parsed
+}
+
+// getChatRefillPerSec reads a decimal refill rate in messages per second.
+// Invalid values and values outside [0.05, 100] fall back to fallback.
+func getChatRefillPerSec(key string, fallback float64) float64 {
+	val := strings.TrimSpace(os.Getenv(key))
+	if val == "" {
+		return fallback
+	}
+	parsed, err := strconv.ParseFloat(val, 64)
+	if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) || parsed < 0.05 || parsed > 100 {
 		return fallback
 	}
 	return parsed
@@ -117,7 +132,8 @@ var (
 	ChatMaxText            = getInt("JAM_CHAT_MAX_TEXT", 300)
 	ChatMaxCiphertextBytes = getInt("JAM_CHAT_MAX_CIPHERTEXT_BYTES", 1280)
 	ChatBurst              = getInt("JAM_CHAT_BURST", 5)
-	ChatRefillPerSec       = getInt("JAM_CHAT_REFILL_PER_SEC", 1)
+	// Decimal messages per second, 0.05 to 100 (default 1).
+	ChatRefillPerSec = getChatRefillPerSec("JAM_CHAT_REFILL_PER_SEC", 1)
 )
 
 // Open-app heartbeats. The interval is handed back on every ping, so it can be

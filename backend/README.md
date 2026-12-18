@@ -268,7 +268,8 @@ Server → client, to every connected member including the sender:
   (`chat_too_long`). Anything else is `chat_invalid`. The server never holds a
   key and never sees plaintext.
 - **Limits:** each member has its own bucket of `JAM_CHAT_BURST` messages,
-  refilled at `JAM_CHAT_REFILL_PER_SEC` per second, shared by plaintext and
+  refilled at `JAM_CHAT_REFILL_PER_SEC` per second (for example
+  `JAM_CHAT_REFILL_PER_SEC=0.7 JAM_CHAT_BURST=5`), shared by plaintext and
   encrypted frames. Over it is `chat_rate_limited`. A rejected message is never
   charged. This bucket is separate from `JAM_FRAME_RATE_PER_SECOND` and
   `JAM_CONTROL_RATE_PER_SECOND`: a chat frame spends neither, so a chat flood
@@ -418,7 +419,7 @@ Every one of these is optional — `config/config.go` carries the same defaults.
 | `JAM_CHAT_MAX_TEXT` | `300` | Longest accepted plain chat message, in Unicode code points. |
 | `JAM_CHAT_MAX_CIPHERTEXT_BYTES` | `1280` | Largest accepted decoded ciphertext, authentication tag included. |
 | `JAM_CHAT_BURST` | `5` | Chat messages one member may send at once, before the refill catches up. |
-| `JAM_CHAT_REFILL_PER_SEC` | `1` | Chat messages per second a member's bucket refills at. |
+| `JAM_CHAT_REFILL_PER_SEC` | `1` | Chat messages per second a member's bucket refills at. Decimal from `0.05` to `100`; invalid or out-of-range values use the default. |
 | `JAM_MAX_PARTIES` | `50` | Maximum concurrent parties. Conservative default for Render Free (250 sockets at five devices each). |
 | `JAM_CREATE_RATE_PER_MINUTE` | `2` | Maximum new parties per client IP per minute. |
 | `JAM_RATE_LIMIT_MAX_ENTRIES` | `10000` | Maximum tracked client IPs before new creations are rejected, preventing the limiter itself from growing without bound. |
