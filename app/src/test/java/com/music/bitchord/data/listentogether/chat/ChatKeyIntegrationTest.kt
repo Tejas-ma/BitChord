@@ -223,6 +223,24 @@ class ChatKeyIntegrationTest {
     }
 
     @Test
+    fun `clearKey removes the stored key and submitKeyText works again`() {
+        val storage = storage()
+        val box = box(storage)
+        box.onWelcome(ready, code, server, selfId)
+        assertTrue(box.submitKeyText(key.toBase64Url()))
+        assertEquals(ChatAvailability.EncryptedReady, box.availability.value)
+        assertEquals(key, storage.get(server, code, now))
+
+        box.clearKey()
+
+        assertNull(storage.get(server, code, now))
+        assertEquals(ChatAvailability.EncryptedNeedsKey, box.availability.value)
+        assertTrue(box.submitKeyText(key.toBase64Url()))
+        assertEquals(ChatAvailability.EncryptedReady, box.availability.value)
+        assertEquals(key, storage.get(server, code, now))
+    }
+
+    @Test
     fun `onLeave removes the stored key for the current room`() {
         val storage = storage()
         val box = box(storage)

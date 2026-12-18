@@ -199,10 +199,17 @@ class ChatInbox(
         }
     }
 
-    /** Forgets the room key. Readable messages stay readable in memory. */
+    /** The held room key when it belongs to [code]. */
+    fun keyFor(code: String): RoomKey? = synchronized(lock) {
+        if (partyCode == code) key else null
+    }
+
+    /** Forgets the room key and removes the persisted key for the active party. */
     fun clearKey() {
         synchronized(lock) {
             key = null
+            val code = partyCode
+            if (code != null) manager?.remove(code, serverBase)
             recomputeAvailabilityLocked()
         }
     }

@@ -16,6 +16,7 @@ import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.listentogether.chat.ChatInbox
 import com.music.bitchord.data.listentogether.chat.SendResult
+import com.music.bitchord.data.listentogether.invite.InviteLinks
 import com.music.bitchord.data.listentogether.keys.EncryptedRoomKeyStorage
 import com.music.bitchord.data.listentogether.servers.CreateOutcome
 import com.music.bitchord.data.listentogether.servers.PoolCreateResult
@@ -437,6 +438,11 @@ object ListenTogether {
     fun inviteLink(code: String): String {
         val host = activePartyServerBase()
         return if (host == null || host == defaultServer) JamInviteLink.url(code, null) else JamInviteLink.url(code, host)
+    }
+
+    fun activeInviteLinks(): InviteLinks? = _state.value.code?.let { code ->
+        val host = activePartyServerBase()
+        JamInviteLink.links(code, if (host == null || host == defaultServer) null else host, chat.keyFor(code))
     }
 
     /** Whether idle operations are currently falling back to the default server. */

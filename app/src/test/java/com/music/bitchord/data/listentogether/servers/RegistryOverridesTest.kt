@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -126,7 +127,14 @@ class RegistryOverridesTest {
         assertTrue(byId.getValue("community-1").entry.enabled)
         assertFalse(byId.getValue("official-1").entry.enabled)
         // Registry entries are never added to the saved user list.
-        assertEquals(emptyList<ServerEntry>(), listStore.load())
+        assertNull(listStore.load())
+
+        // After the user adds one server, only that entry is saved.
+        assertEquals(AddResult.Added, second.add("Mine", "https://mine.example"))
+        val saved = listStore.load()
+        assertEquals(1, saved?.size)
+        assertEquals("https://mine.example", saved?.single()?.address)
+        assertFalse(saved.orEmpty().any { it.source == ServerSource.REGISTRY })
     }
 
     @Test
