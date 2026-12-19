@@ -3,6 +3,7 @@ package com.music.bitchord.data.listentogether.servers
 import com.music.bitchord.data.listentogether.registry.RegistryServer
 import com.music.bitchord.data.listentogether.registry.RegistryServerStatus
 import com.music.bitchord.data.listentogether.registry.RegistryTier
+import com.music.bitchord.data.listentogether.registry.RegistryVerifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -59,7 +60,11 @@ class ServerPool(
     /** Registry entries stay separate from the saved user list; only overrides live by id. */
     fun setRegistryEntries(entries: List<RegistryServer>) {
         synchronized(lock) {
-            val limited = entries.take(MAX_REGISTRY_SERVERS).distinctBy { it.id }
+            val existingAddresses = _servers.value.map { dedupAddress(it.entry.address) }.toSet()
+            val limited = entries
+                .filter { dedupAddress(it.address) !in existingAddresses }
+                .take(MAX_REGISTRY_SERVERS)
+                .distinctBy { it.id }
             val oldById = _registryServers.value.associateBy { it.entry.id }
             registryById.clear()
             limited.forEach { registryById[it.id] = it }
@@ -318,6 +323,8 @@ class ServerPool(
             autoRefreshJob = null
         }
     }
+
+    private fun dedupAddress(address: String): String = RegistryVerifier.normalizeAddress(address) ?: address
 
     companion object {
         const val STALE_ON_RESUME_MS = 30_000L
