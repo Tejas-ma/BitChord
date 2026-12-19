@@ -5,12 +5,29 @@ import android.os.SystemClock
 import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.Network
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.music.bitchord.BitChordApplication
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.auth.EncryptedPrefs
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.listentogether.chat.ChatInbox
+import com.music.bitchord.data.listentogether.chat.SendResult
+import com.music.bitchord.data.listentogether.invite.InviteLinks
+import com.music.bitchord.data.listentogether.keys.EncryptedRoomKeyStorage
+import com.music.bitchord.data.listentogether.servers.CreateOutcome
+import com.music.bitchord.data.listentogether.servers.PoolCreateResult
+import com.music.bitchord.data.listentogether.servers.PrefsRegistryOverrideStore
+import com.music.bitchord.data.listentogether.servers.PrefsServerListStore
+import com.music.bitchord.data.listentogether.servers.ProbeResult as PoolProbeResult
+import com.music.bitchord.data.listentogether.servers.ServerPool
+import com.music.bitchord.data.listentogether.router.*
+import com.music.bitchord.data.listentogether.registry.*
+import com.music.bitchord.data.listentogether.servers.createOutcomeForFailure
+import com.music.bitchord.data.listentogether.servers.createServerPool
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
@@ -247,6 +264,17 @@ object ListenTogether {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val clock = ServerClock(SystemClock::elapsedRealtime)
+    val latency = com.music.bitchord.data.listentogether.latency.LatencyTracker()
+    private val wakeBackoff = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+    private val resume = com.music.bitchord.data.listentogether.resume.ResumeCoordinator(scope, clock::nowMs, { delay(it) }, object : com.music.bitchord.data.listentogether.resume.ResumeCoordinator.Hooks {
+        override fun hasParty() = _state.value.code != null && token != null
+        override fun isConnected() = _state.value.connection == Connection.LIVE
+        override fun isReconnecting() = _state.value.connection == Connection.CONNECTING
+        override fun sendPing(): Boolean { if (session == null) return false; send(buildJsonObject { put("type", "ping"); put("clientMs", clock.nowMs()) }); return true }
+        override fun lastPongAtMs() = latency.lastPongAtMs
+        override fun forceReconnect() = connect()
+        override fun wakeBackoff() { wakeBackoff.trySend(Unit) }
+    })
     private val switchMutex = Mutex()
 
     private val _state = MutableStateFlow(State())
@@ -255,6 +283,8 @@ object ListenTogether {
     private val _activity = MutableStateFlow<List<PartyActivity>>(emptyList())
     /** Last 100 actions for this app session only. */
     val activity: StateFlow<List<PartyActivity>> = _activity.asStateFlow()
+
+    val chat = ChatInbox()
 
     /**
      * A server the user has pointed this install at instead of the built-in one.
@@ -375,7 +405,9 @@ object ListenTogether {
      * Probes custom server first if configured; falls back to [defaultServer] if custom is down.
      */
     private val _effectiveIdleServer = MutableStateFlow(defaultServer)
-    fun effectiveIdleServerBase(): String = _effectiveIdleServer.value
+    @Volatile private var serverPool: ServerPool? = null
+    @Volatile private var registryClient: RegistryClient? = null
+    fun effectiveIdleServerBase(): String = serverPool?.let { it.best.value?.address ?: it.candidatesForCreate().firstOrNull()?.address } ?: _effectiveIdleServer.value
 
     /**
      * The server a party switch should target when the invite itself does not
@@ -406,6 +438,11 @@ object ListenTogether {
     fun inviteLink(code: String): String {
         val host = activePartyServerBase()
         return if (host == null || host == defaultServer) JamInviteLink.url(code, null) else JamInviteLink.url(code, host)
+    }
+
+    fun activeInviteLinks(): InviteLinks? = _state.value.code?.let { code ->
+        val host = activePartyServerBase()
+        JamInviteLink.links(code, if (host == null || host == defaultServer) null else host, chat.keyFor(code))
     }
 
     /** Whether idle operations are currently falling back to the default server. */
@@ -694,10 +731,13 @@ object ListenTogether {
     @Volatile
     private var session: DefaultClientWebSocketSession? = null
     private var socketJob: Job? = null
+    private var foregroundObserverRegistered = false
 
     fun init(context: Context) {
         appContext = context.applicationContext
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        chat.attachKeyStorage(EncryptedRoomKeyStorage(context)) { "${JamInviteLink.ORIGIN}/invite" }
+        chat.purgeExpiredKeys()
         val rawSaved = prefs.getString(KEY_SERVER, null)?.trim().orEmpty()
         val normalizedSaved = when (val res = parseAndNormalizeServerUrl(rawSaved)) {
             is ServerUrlValidationResult.Valid -> res.normalizedUrl
@@ -708,6 +748,16 @@ object ListenTogether {
             normalizedSaved
         } else {
             defaultServer
+        }
+        val serverStore = PrefsServerListStore(appContext)
+        val overrideStore = PrefsRegistryOverrideStore(appContext)
+        serverPool = createServerPool(scope, serverStore, { address ->
+            probeHealthWithLatency(address, 3_000L).let {
+                if (it.isOnline) PoolProbeResult.Up(it.latencyMs) else PoolProbeResult.Failed("offline")
+            }
+        }, clock::nowMs, normalizedSaved.ifBlank { null }, defaultServer, overrideStore)
+        registryClient = RegistryClient(registryFetch(http), AndroidRegistryCacheStore(appContext), { null }, clock::nowMs).also { client ->
+            scope.launch { client.refresh(); serverPool?.setRegistryEntries(client.entries.value) }
         }
 
         val code = prefs.getString(KEY_CODE, null)
@@ -736,6 +786,7 @@ object ListenTogether {
                             ) {
                                 refreshServerHealth(showChecking = false)
                             }
+                            onNetworkChanged()
                         }
                         override fun onLost(network: Network) {
                             _serverConnectionState.value = ServerConnectionState.Offline
@@ -754,6 +805,12 @@ object ListenTogether {
         // (custom vs default fallback) without opening the screen first. The
         // periodic monitor above is what was draining in #788, not this.
         refreshServerHealth(showChecking = true)
+        if (!foregroundObserverRegistered) {
+            foregroundObserverRegistered = true
+            ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+                override fun onStart(owner: LifecycleOwner) { onAppForeground() }
+            })
+        }
     }
 
     /**
@@ -779,13 +836,17 @@ object ListenTogether {
     }
 
     /** Points this install at another server, or back at the default one if blank. */
-    suspend fun setCustomServerUrl(normalizedUrl: String): ServerConnectionState {
+    suspend fun setCustomServerUrl(normalizedUrl: String): ServerConnectionState =
+        applyCustomServerUrl(normalizedUrl, syncList = true)
+
+    private suspend fun applyCustomServerUrl(normalizedUrl: String, syncList: Boolean): ServerConnectionState {
         require(parseAndNormalizeServerUrl(normalizedUrl) == ServerUrlValidationResult.Valid(normalizedUrl)) {
             "setCustomServerUrl accepts only canonical URLs produced by parseAndNormalizeServerUrl"
         }
 
         prefs.edit().putString(KEY_SERVER, normalizedUrl).apply()
         _customServer.value = normalizedUrl
+        if (syncList) serverPool?.setLegacyServer(normalizedUrl)
 
         val (job, _) = resolutionMutex.withLock {
             activeResolutionJob?.cancel()
@@ -818,35 +879,28 @@ object ListenTogether {
         connect()
     }
 
+    fun onAppForeground() {
+        resume.onForeground(); serverPool?.onForeground()
+        registryClient?.let { c -> if (c.lastRefreshAtMs == 0L || clock.nowMs() - c.lastRefreshAtMs > 43_200_000L) scope.launch { c.refresh(); serverPool?.setRegistryEntries(c.entries.value) } }
+    }
+    fun onNetworkChanged() { resume.onNetworkChanged(); scope.launch { serverPool?.invalidate() } }
+
     // ------------------------------------------------------------ joining --
 
     suspend fun createParty(nickname: String = nickname(), maxMembers: Int = 5): Result<String> = switchMutex.withLock {
-        val primary = effectiveIdleServerBase()
-        val primaryNormalized = resolveHttpBase(primary)
-        val attempt = runCatching {
-            doCreateOnServer(primaryNormalized, nickname, maxMembers)
+        var lastFailure: Throwable? = null
+        val outcome = serverPool?.createWithFallback<Any> { address ->
+            runCatching { doCreateOnServer(resolveHttpBase(address), nickname, maxMembers) }.fold(
+                onSuccess = { CreateOutcome.Success(it) },
+                onFailure = { error ->
+                    lastFailure = error
+                    createOutcomeForFailure(error, ::isEligibleForFallback)
+                },
+            )
         }
-
-        if (attempt.isSuccess) {
-            return@withLock Result.success(attempt.getOrThrow())
-        }
-
-        val failure = attempt.exceptionOrNull() ?: return@withLock Result.failure(IllegalStateException("Unknown create failure"))
-
-        if (normalizeServerBase(primary) != defaultServer && isEligibleForFallback(failure)) {
-            Log.w(TAG, "createParty failed on custom server, falling back to default: ${redact(failure.message)}")
-            val fallbackNormalized = resolveHttpBase(defaultServer)
-            val fallbackAttempt = runCatching {
-                doCreateOnServer(fallbackNormalized, nickname, maxMembers)
-            }
-            if (fallbackAttempt.isSuccess) {
-                return@withLock Result.success(fallbackAttempt.getOrThrow())
-            }
-            val fallbackFailure = fallbackAttempt.exceptionOrNull() ?: failure
-            _state.update { it.copy(error = fallbackFailure.displayMessage()) }
-            return@withLock Result.failure(fallbackFailure)
-        }
-
+        if (outcome is PoolCreateResult.Created<*>) return@withLock Result.success(outcome.value as String)
+        val failure = (outcome as? PoolCreateResult.ClientError<*>)?.value as? Throwable
+            ?: lastFailure ?: IllegalStateException("Unknown create failure")
         _state.update { it.copy(error = failure.displayMessage()) }
         Result.failure(failure)
     }
@@ -877,7 +931,9 @@ object ListenTogether {
                 queue = membership.party.queue,
                 connection = Connection.CONNECTING,
             )
+            latency.setLive(false); latency.onDisconnected()
         }
+        chat.markCreatedParty()
         connect()
         return membership.code
     }
@@ -933,6 +989,7 @@ object ListenTogether {
                 queue = membership.party.queue,
                 connection = Connection.CONNECTING,
             )
+            latency.setLive(false); latency.onDisconnected()
         }
         connect()
         return membership.code
@@ -1052,7 +1109,7 @@ object ListenTogether {
                 activePartyServerBase = targetBase
 
                 // Commit new server URL setting
-                setCustomServerUrl(normTarget)
+                applyCustomServerUrl(normTarget, syncList = false)
 
                 // Commit new party session
                 token = membership.token
@@ -1068,6 +1125,12 @@ object ListenTogether {
                     queue = membership.party.queue,
                     connection = Connection.CONNECTING,
                 )
+                latency.setLive(false); latency.onDisconnected()
+                if (!oldCode.isNullOrBlank() &&
+                    (oldServerBase != targetBase || !oldCode.equals(membership.code, ignoreCase = true))
+                ) {
+                    chat.forgetStoredKey(oldCode, oldServerBase)
+                }
             }
 
             // Outside NonCancellable: establish socket connection
@@ -1092,6 +1155,8 @@ object ListenTogether {
             prefs.edit().remove(KEY_CODE).apply()
             writeStoredToken(null)
             _state.value = State()
+            latency.setLive(false); latency.onDisconnected()
+            chat.onLeave()
             if (code != null && held != null) {
                 releaseStaleSlotOnServer(currentServer, code, held)
             }
@@ -1162,6 +1227,9 @@ object ListenTogether {
         }
         send(frame)
     }
+
+    fun sendChat(text: String): SendResult =
+        chat.sendChat(text) { frame -> if (session == null) false else { send(frame); true } }
 
     private fun send(frame: JsonObject) {
         val live = session ?: return
@@ -1251,8 +1319,10 @@ object ListenTogether {
         while (currentScopeActive()) {
             val code = _state.value.code ?: return
             val held = token ?: return
+            wakeBackoff.tryReceive()
             try {
                 _state.update { it.copy(connection = Connection.CONNECTING) }
+                latency.setLive(false); latency.onDisconnected()
                 http.webSocket(
                     urlString = "${wsBase()}/ws/parties/$code",
                     request = { header("Authorization", "Bearer $held") },
@@ -1260,6 +1330,7 @@ object ListenTogether {
                     session = this
                     backoffMs = 1_000L
                     _state.update { it.copy(connection = Connection.LIVE, error = null) }
+                    latency.setLive(true)
                     launch { pingLoop() }
                     launch { reportLoop() }
                     for (frame in incoming) {
@@ -1275,6 +1346,7 @@ object ListenTogether {
             }
             if (!currentScopeActive()) return
             _state.update { it.copy(connection = Connection.CONNECTING) }
+            latency.setLive(false); latency.onDisconnected()
             // The clock is not carried across a gap. Whatever the offset was
             // before the socket died, the only honest thing to say afterwards is
             // that it has not been measured since.
@@ -1283,7 +1355,7 @@ object ListenTogether {
             // Jittered, or every client that lost the socket in the same outage
             // retries at the same instants and a recovering server is hit by the
             // whole crowd at once.
-            delay(backoffMs / 2 + Random.nextLong(backoffMs + 1))
+            kotlinx.coroutines.withTimeoutOrNull(backoffMs / 2 + Random.nextLong(backoffMs + 1)) { wakeBackoff.receive() }
             backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
         }
     }
@@ -1366,12 +1438,16 @@ object ListenTogether {
                     connection = Connection.LIVE,
                     error = null,
                 ) }
+                latency.setLive(true)
+                val features = (frame["features"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { p -> p.isString }?.content }?.toSet().orEmpty()
+                chat.onWelcome(features, party.code, activePartyServerBase, _state.value.you?.memberId)
             }
 
             "pong" -> {
                 val sentAt = frame["clientMs"]?.jsonPrimitive?.content?.toLongOrNull() ?: return
                 val serverMs = frame["serverMs"]?.jsonPrimitive?.content?.toLongOrNull() ?: return
                 clock.record(sentAt, serverMs, received)
+                latency.onPong(received - sentAt, received)
                 _state.update { it.copy(
                     clockSynced = clock.synced,
                     roundTripMs = clock.roundTripMs,
@@ -1447,7 +1523,10 @@ object ListenTogether {
                 recordActivity(PartyActivity(action, by, atMs, detail))
             }
 
+            "chat" -> chat.onFrame(frame)
+
             "error" -> {
+                if (chat.onError(frame)) return
                 val reason = frame["error"]?.jsonPrimitive?.content
                 val message = frame["message"]?.jsonPrimitive?.content
                 Log.w(TAG, "party server refused a frame: $reason ${redact(message)}")
@@ -1703,6 +1782,15 @@ object ListenTogether {
      * on screen. Rejoining is authenticated with it: the server no longer hands
      * a membership to whoever presents its device id.
      */
+    suspend fun findServerForCode(code: String, includeUntrusted: Boolean = false): RouteResult {
+        val pool = serverPool
+        val candidates = { pool?.servers?.value.orEmpty().filter { it.entry.enabled }.map { s ->
+            RouteCandidate(s.entry.id, s.entry.address, s.status, pool?.best?.value?.id == s.entry.id, s.entry.trustedByDefault)
+        } }
+        val preview: suspend (String, String) -> PreviewOutcome = { address, c -> previewOutcomeOf(previewParty(c, address)) }
+        return CodeRouter(candidates, preview, clock = clock::nowMs).findServer(code, includeUntrusted)
+    }
+
     private fun storedTokenFor(code: String): String? {
         if (prefs.getString(KEY_CODE, null) != code) return null
         // The live membership's token first. Where the Keystore is unusable

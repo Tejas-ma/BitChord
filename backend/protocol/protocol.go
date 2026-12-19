@@ -7,15 +7,35 @@ import (
 
 // Server -> Client frame types
 const (
-	FrameWelcome = "welcome"
-	FrameState   = "state"
-	FrameQueue   = "queue"
-	FrameMembers = "members"
-	FramePong    = "pong"
-	FrameError   = "error"
-	FrameBye     = "bye"
+	FrameWelcome  = "welcome"
+	FrameState    = "state"
+	FrameQueue    = "queue"
+	FrameMembers  = "members"
+	FramePong     = "pong"
+	FrameError    = "error"
+	FrameBye      = "bye"
 	FrameActivity = "activity"
+	// FrameChat is the chat extension frame (§12 plain, §13 encrypted). It is
+	// only ever sent when chat is enabled on the server.
+	FrameChat = "chat"
 )
+
+// Feature names listed in the welcome frame's "features" array. A client shows
+// its chat user interface only when it sees these.
+const (
+	FeatureChat     = "chat"
+	FeatureChatE2EE = "chat-e2ee"
+)
+
+// ChatFeatures is the feature list a server with chat enabled advertises. The
+// order is the reference order: plain chat first, then encrypted chat only when
+// encrypted chat is enabled too.
+func ChatFeatures(e2eeEnabled bool) []string {
+	if e2eeEnabled {
+		return []string{FeatureChat, FeatureChatE2EE}
+	}
+	return []string{FeatureChat}
+}
 
 // Client -> Server frame types
 const (
@@ -28,20 +48,20 @@ const (
 
 // Control actions
 const (
-	ActionPlay        = "play"
-	ActionPause       = "pause"
-	ActionSeek        = "seek"
-	ActionSetTrack    = "setTrack"
-	ActionSetQueue    = "setQueue"
-	ActionQueueAdd    = "queueAdd"
-	ActionQueueRemove = "queueRemove"
-	ActionQueueClear  = "queueClear"
-	ActionQueueMove   = "queueMove"
-	ActionNext        = "next"
-	ActionPrevious    = "previous"
-	ActionKick        = "kick"
-	ActionSetMaxMembers = "setMaxMembers"
-	ActionSetAutoplay = "setAutoplay"
+	ActionPlay               = "play"
+	ActionPause              = "pause"
+	ActionSeek               = "seek"
+	ActionSetTrack           = "setTrack"
+	ActionSetQueue           = "setQueue"
+	ActionQueueAdd           = "queueAdd"
+	ActionQueueRemove        = "queueRemove"
+	ActionQueueClear         = "queueClear"
+	ActionQueueMove          = "queueMove"
+	ActionNext               = "next"
+	ActionPrevious           = "previous"
+	ActionKick               = "kick"
+	ActionSetMaxMembers      = "setMaxMembers"
+	ActionSetAutoplay        = "setAutoplay"
 	ActionSetHostOnlyControl = "setHostOnlyControl"
 )
 
@@ -66,12 +86,12 @@ var ControlActions = map[string]bool{
 
 // JoinRequest is the identity submitted when creating or joining a party.
 type JoinRequest struct {
-	UserId      string  `json:"userId"`
-	DeviceId    string  `json:"deviceId"`
-	DisplayName string  `json:"displayName"`
-	AvatarUrl   *string `json:"avatarUrl,omitempty"`
-	MaxMembers  *int    `json:"maxMembers,omitempty"`
-	AutoplayEnabled *bool `json:"autoplayEnabled,omitempty"`
+	UserId          string  `json:"userId"`
+	DeviceId        string  `json:"deviceId"`
+	DisplayName     string  `json:"displayName"`
+	AvatarUrl       *string `json:"avatarUrl,omitempty"`
+	MaxMembers      *int    `json:"maxMembers,omitempty"`
+	AutoplayEnabled *bool   `json:"autoplayEnabled,omitempty"`
 }
 
 // Validate ensures all required identity fields are present and safe.

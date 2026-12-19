@@ -1,6 +1,11 @@
 package com.music.bitchord.data.listentogether
 
 import android.content.Intent
+import com.music.bitchord.data.listentogether.crypto.RoomKey
+import com.music.bitchord.data.listentogether.invite.InviteKeyHolder
+import com.music.bitchord.data.listentogether.invite.InviteKeyParser
+import com.music.bitchord.data.listentogether.invite.InviteKeyResult
+import com.music.bitchord.data.listentogether.invite.InviteLinks
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +40,8 @@ object JamInviteLink {
         ) return false
 
         val invite = parseInvite(intent.dataString) ?: return false
+        val keyResult = InviteKeyParser.parse(intent.dataString.orEmpty())
+        if (keyResult is InviteKeyResult.Found) InviteKeyHolder.put(invite.code, invite.serverUrl, keyResult.key)
         intent.putExtra(EXTRA_CONSUMED, true)
         _pending.value = invite
         return true
@@ -95,6 +102,17 @@ object JamInviteLink {
         } else {
             "bitchord://party/$normalizedCode"
         }
+    }
+
+    /** Share links for a party, with the room key when one is held. */
+    fun links(code: String, customServer: String? = null, key: RoomKey? = null): InviteLinks {
+        val web = url(code, customServer)
+        val app = schemeUrl(code, customServer)
+        val keyText = key?.toBase64Url()
+        return InviteLinks(
+            webLink = if (keyText == null) web else "$web#k=$keyText",
+            appLink = if (keyText == null) app else "$app${if ('?' in app) '&' else '?'}k=$keyText",
+        )
     }
 
     private fun cleanCode(raw: String): String? {

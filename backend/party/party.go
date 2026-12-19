@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
+	"math"
 	"sort"
 	"sync"
 
@@ -88,19 +89,19 @@ func TrackFromWire(raw map[string]interface{}) *Track {
 
 // PlaybackState tracks playhead, playback mode, anchor timestamps, and queue sequencing.
 type PlaybackState struct {
-	Track         *Track   `json:"track"`
-	Queue         []*Track `json:"-"`
-	QueueIndex    int      `json:"queueIndex"`
-	IsPlaying     bool     `json:"isPlaying"`
-	PositionMs    int64    `json:"positionMs"`
-	AnchorMs      int64    `json:"anchorMs"`
-	Seq           int      `json:"seq"`
-	QueueSeq      int      `json:"queueSeq"`
-	UpdatedBy     *string  `json:"updatedBy"`
-	UpdatedAtMs   int64    `json:"updatedAtMs"`
-	StartedBy     *string  `json:"startedBy"`
-	StartedByName *string  `json:"startedByName"`
-	AutoplayEnabled bool   `json:"autoplayEnabled"`
+	Track           *Track   `json:"track"`
+	Queue           []*Track `json:"-"`
+	QueueIndex      int      `json:"queueIndex"`
+	IsPlaying       bool     `json:"isPlaying"`
+	PositionMs      int64    `json:"positionMs"`
+	AnchorMs        int64    `json:"anchorMs"`
+	Seq             int      `json:"seq"`
+	QueueSeq        int      `json:"queueSeq"`
+	UpdatedBy       *string  `json:"updatedBy"`
+	UpdatedAtMs     int64    `json:"updatedAtMs"`
+	StartedBy       *string  `json:"startedBy"`
+	StartedByName   *string  `json:"startedByName"`
+	AutoplayEnabled bool     `json:"autoplayEnabled"`
 }
 
 func NewPlaybackState() *PlaybackState {
@@ -491,20 +492,32 @@ func (p *PlaybackState) QueueToWire() map[string]interface{} {
 
 // Member represents a joined device.
 type Member struct {
-	MemberId           string  `json:"memberId"`
-	UserId             string  `json:"userId"`
-	DeviceId           string  `json:"-"`
-	DisplayName        string  `json:"displayName"`
-	AvatarUrl          *string `json:"avatarUrl,omitempty"`
-	Token              string  `json:"-"`
-	IsHost             bool    `json:"isHost"`
-	Connected          bool    `json:"connected"`
-	JoinedAtMs         int64   `json:"joinedAtMs"`
-	LastSeenMs         int64   `json:"lastSeenMs"`
-	ControlBudget      float64 `json:"-"`
-	ControlBudgetAtMs  int64   `json:"-"`
-	FrameBudget        float64 `json:"-"`
-	FrameBudgetAtMs    int64   `json:"-"`
+	MemberId          string  `json:"memberId"`
+	UserId            string  `json:"userId"`
+	DeviceId          string  `json:"-"`
+	DisplayName       string  `json:"displayName"`
+	AvatarUrl         *string `json:"avatarUrl,omitempty"`
+	Token             string  `json:"-"`
+	IsHost            bool    `json:"isHost"`
+	Connected         bool    `json:"connected"`
+	JoinedAtMs        int64   `json:"joinedAtMs"`
+	LastSeenMs        int64   `json:"lastSeenMs"`
+	ControlBudget     float64 `json:"-"`
+	ControlBudgetAtMs int64   `json:"-"`
+	FrameBudget       float64 `json:"-"`
+	FrameBudgetAtMs   int64   `json:"-"`
+	// ChatBudget is the member's own chat bucket in integer milli-messages
+	// (1000 = one message), not frames. It is separate from FrameBudget and
+	// ControlBudget on purpose, so chat can never starve a sync frame and a chat
+	// flood can never answer rate_limited to a play or a pause (see
+	// SpendChatBudget).
+	ChatBudget     int64 `json:"-"`
+	ChatBudgetAtMs int64 `json:"-"`
+	// ChatFrameCount and ChatFrameWindowAtMs are the separate abuse cap: outside
+	// the message bucket, a member may send at most 30 chat frames in any one
+	// second, accepted or rejected. Over that the connection is closed.
+	ChatFrameCount      int   `json:"-"`
+	ChatFrameWindowAtMs int64 `json:"-"`
 }
 
 func (m *Member) ToWire() map[string]interface{} {
@@ -519,6 +532,11 @@ func (m *Member) ToWire() map[string]interface{} {
 		"lastSeenMs":  m.LastSeenMs,
 	}
 }
+
+// ChatFramesPerSecond is the hard per-member cap on chat frames, accepted or
+// rejected. It is not the message rate limit; it stops a flood that would
+// otherwise spend CPU on validation. Over it the socket is closed.
+const ChatFramesPerSecond = 30
 
 // Party holds members and playback state for a single room code.
 type Party struct {
@@ -629,6 +647,8 @@ func (p *Party) Join(userId, deviceId, displayName string, avatarUrl *string, re
 		ControlBudgetAtMs: now,
 		FrameBudget:       config.FrameRatePerSecond,
 		FrameBudgetAtMs:   now,
+		ChatBudget:        chatBurstMilli(),
+		ChatBudgetAtMs:    now,
 	}
 	p.Members[m.MemberId] = m
 	p.Touch()
@@ -739,6 +759,88 @@ func (p *Party) SpendFrameBudget(member *Member) bool {
 	return true
 }
 
+const chatMilliPerMessage = int64(1000)
+
+// chatBurstMilli is the capacity of a chat bucket in integer milli-messages.
+func chatBurstMilli() int64 {
+	burst := config.ChatBurst
+	if burst < 0 {
+		burst = 0
+	}
+	return int64(burst) * chatMilliPerMessage
+}
+
+// chatRefillMilliPerSec converts the decimal config rate into integer
+// milli-messages per second, so the bucket itself never accumulates float drift.
+func chatRefillMilliPerSec() int64 {
+	rate := config.ChatRefillPerSec
+	if rate <= 0 || math.IsNaN(rate) || math.IsInf(rate, 0) {
+		return 0
+	}
+	return int64(math.Round(rate * 1000))
+}
+
+// SpendChatBudget charges one chat message to the member's own bucket: a burst
+// of JAM_CHAT_BURST messages, refilled at JAM_CHAT_REFILL_PER_SEC per second and
+// capped there. Call it under the party lock, and only for a message that will
+// actually be relayed — unlike the frame and control budgets, a rejected message
+// is never charged.
+//
+// This bucket is deliberately not SpendFrameBudget: a chat flood must not make
+// the next sync frame answer rate_limited.
+func (p *Party) SpendChatBudget(member *Member) bool {
+	return p.spendChatBudgetAt(member, clock.NowMs())
+}
+
+// spendChatBudgetAt is SpendChatBudget with an explicit clock, for tests.
+// The bucket is held in integer milli-messages; leftover milliseconds that have
+// not yet earned a whole milli-message stay with ChatBudgetAtMs, so frequent
+// attempts cannot round the refill away.
+func (p *Party) spendChatBudgetAt(member *Member, now int64) bool {
+	burst := chatBurstMilli()
+	elapsedMs := now - member.ChatBudgetAtMs
+	if elapsedMs < 0 {
+		elapsedMs = 0
+		member.ChatBudgetAtMs = now
+	}
+	refill := chatRefillMilliPerSec()
+	if elapsedMs > 0 && refill > 0 {
+		earned := elapsedMs * refill / 1000
+		if earned > 0 {
+			member.ChatBudget += earned
+			member.ChatBudgetAtMs += earned * 1000 / refill
+		}
+	} else if elapsedMs > 0 || refill <= 0 {
+		member.ChatBudgetAtMs = now
+	}
+	if member.ChatBudget > burst {
+		member.ChatBudget = burst
+		member.ChatBudgetAtMs = now
+	}
+	if member.ChatBudget < chatMilliPerMessage {
+		return false
+	}
+	member.ChatBudget -= chatMilliPerMessage
+	return true
+}
+
+// AllowChatFrame applies the hard per-member cap of ChatFramesPerSecond chat
+// frames in a one-second window, counting accepted and rejected frames alike.
+// Take it under the party lock. A false result means the caller must close the
+// connection with a policy-violation close code.
+func (p *Party) AllowChatFrame(member *Member) bool {
+	now := clock.NowMs()
+	if now-member.ChatFrameWindowAtMs >= 1000 {
+		member.ChatFrameWindowAtMs = now
+		member.ChatFrameCount = 0
+	}
+	if member.ChatFrameCount >= ChatFramesPerSecond {
+		return false
+	}
+	member.ChatFrameCount++
+	return true
+}
+
 func (p *Party) MarkConnected(member *Member, connected bool) {
 	member.Connected = connected
 	member.LastSeenMs = clock.NowMs()
@@ -797,7 +899,7 @@ func (p *Party) ToWire() map[string]interface{} {
 		membersWire = append(membersWire, m.ToWire())
 	}
 
-	return map[string]interface{}{
+	wire := map[string]interface{}{
 		"code":            p.Code,
 		"createdAtMs":     p.CreatedAtMs,
 		"maxMembers":      p.MaxMembers,
@@ -807,6 +909,7 @@ func (p *Party) ToWire() map[string]interface{} {
 		"queue":           p.Playback.QueueToWire(),
 		"serverMs":        now,
 	}
+	return wire
 }
 
 // PartyStore holds all live parties in process memory.
@@ -865,7 +968,7 @@ func (s *PartyStore) CreateWithLimits(maxParties, maxMembers int) (*Party, error
 	for i := 0; i < 12; i++ {
 		code := codes.NewCode()
 		if _, exists := s.parties[code]; !exists {
-		p := NewPartyWithMaxMembers(code, maxMembers)
+			p := NewPartyWithMaxMembers(code, maxMembers)
 			s.parties[code] = p
 			return p, nil
 		}
