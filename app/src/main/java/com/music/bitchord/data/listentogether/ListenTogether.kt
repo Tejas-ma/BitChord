@@ -1126,6 +1126,11 @@ object ListenTogether {
                     connection = Connection.CONNECTING,
                 )
                 latency.setLive(false); latency.onDisconnected()
+                if (!oldCode.isNullOrBlank() &&
+                    (oldServerBase != targetBase || !oldCode.equals(membership.code, ignoreCase = true))
+                ) {
+                    chat.forgetStoredKey(oldCode, oldServerBase)
+                }
             }
 
             // Outside NonCancellable: establish socket connection

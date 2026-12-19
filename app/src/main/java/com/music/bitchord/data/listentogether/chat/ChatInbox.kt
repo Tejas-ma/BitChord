@@ -204,6 +204,11 @@ class ChatInbox(
         if (partyCode == code) key else null
     }
 
+    /** Removes the persisted key for [code] on [serverBase] without touching chat state. */
+    fun forgetStoredKey(code: String, serverBase: String?) {
+        synchronized(lock) { manager?.remove(code, serverBase) }
+    }
+
     /** Forgets the room key and removes the persisted key for the active party. */
     fun clearKey() {
         synchronized(lock) {

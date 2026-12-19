@@ -255,6 +255,26 @@ class ChatKeyIntegrationTest {
     }
 
     @Test
+    fun `forgetStoredKey removes only the named room key and keeps the current state`() {
+        val storage = storage()
+        val oldServer = "https://old.example"
+        val oldKey = RoomKey.fromBase64Url(Base64Url.encode(ByteArray(32) { 5 }))!!
+        storage.put(oldServer, otherCode, oldKey, now)
+        storage.put(server, otherCode, key, now)
+        val box = box(storage)
+        box.onWelcome(ready, code, server, selfId)
+        box.setKey(key)
+
+        box.forgetStoredKey(otherCode, oldServer)
+
+        assertNull(storage.get(oldServer, otherCode, now))
+        assertEquals(key, storage.get(server, otherCode, now))
+        assertEquals(key, storage.get(server, code, now))
+        assertEquals(ChatAvailability.EncryptedReady, box.availability.value)
+        assertNotNull(box.currentInviteLinks())
+    }
+
+    @Test
     fun `markCreatedParty is one-shot`() {
         val storage = storage()
         val box = box(storage)
