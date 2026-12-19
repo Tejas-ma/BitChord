@@ -407,6 +407,8 @@ object ListenTogether {
     private val _effectiveIdleServer = MutableStateFlow(defaultServer)
     @Volatile private var serverPool: ServerPool? = null
     @Volatile private var registryClient: RegistryClient? = null
+    private val _offRegistryStatus = MutableStateFlow<RegistryStatus>(RegistryStatus.Off)
+    val registryStatus: StateFlow<RegistryStatus> get() = registryClient?.status ?: _offRegistryStatus
     fun effectiveIdleServerBase(): String = serverPool?.let { it.best.value?.address ?: it.candidatesForCreate().firstOrNull()?.address } ?: _effectiveIdleServer.value
 
     /**
@@ -756,7 +758,7 @@ object ListenTogether {
                 if (it.isOnline) PoolProbeResult.Up(it.latencyMs) else PoolProbeResult.Failed("offline")
             }
         }, clock::nowMs, normalizedSaved.ifBlank { null }, defaultServer, overrideStore)
-        registryClient = RegistryClient(registryFetch(http), AndroidRegistryCacheStore(appContext), { null }, clock::nowMs).also { client ->
+        registryClient = RegistryClient(registryFetch(http), AndroidRegistryCacheStore(appContext), { RegistryDefaults.config() }, clock::nowMs).also { client ->
             scope.launch { client.refresh(); serverPool?.setRegistryEntries(client.entries.value) }
         }
 
