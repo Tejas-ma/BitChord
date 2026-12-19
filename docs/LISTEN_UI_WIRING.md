@@ -1,6 +1,6 @@
 # Listen Together UI wiring guide
 
-Read-only analysis for the owner. Based on local branch `listen-clean` (`origin/Devlopment` plus the 25 carried commits; F3 `37188f74` did not apply because of a conflict in `ListenTogether.kt`). F3's `activeInviteLinks()` exists on branch `test`, not on this branch yet. All server addresses are written `<redacted>`. Snippets are suggestions only; nothing here is in source.
+Read-only analysis for the owner. Based on local branch `listen-clean` (`origin/Devlopment` plus 28 commits: 25 carried commits, F3 `14c72776` with a manual conflict fix in `ListenTogether.kt`, and two guide commits). All server addresses are written `<redacted>`. Snippets are suggestions only; nothing here is in source.
 
 ## 1. Server list screen
 
@@ -57,9 +57,18 @@ Risks: a link with `?k=` in the query is rejected for https links (only `#k=` is
 
 ## 4. Invite sheet
 
-Current build: `ListenTogetherScreen.kt:190` has `val inviteLinkFor: (String) -> String = ListenTogether::inviteLink`. `shareInvite` (193-207) builds the chooser text from that web link plus `listen_together_share_text`. `PartySheet.Invite -> InviteSheet(...)` at 445-463 passes `link = inviteLinkFor(state.code.orEmpty())` (447); `onShareLink` (448) calls `shareInvite`; `onCopyCode` (452-460) copies only the code. `ListenTogether.inviteLink` (`ListenTogether.kt:437-440`) calls `JamInviteLink.url` (`JamInviteLink.kt:85-92`) and never includes a key. `InviteSheet` is `ListenTogetherSheets.kt:662-726`: "Share link" button (676-685), text at 694-702, QR at `QrCode(content = link, size = 132.dp)` (724). Other paths: `onCopy` at `ListenTogetherScreen.kt:501` copies the code only; clipboard link action is not present; separate app-link display is not present. `JamInviteLink.schemeUrl` exists (`JamInviteLink.kt:94-104`) but has no production caller (tests only).
+Current build: `ListenTogetherScreen.kt:189-190` has the helper `val inviteLinkFor: (String) -> String = ListenTogether::inviteLink`. `shareInvite` (193-208) builds the chooser text at 195-197 from `inviteLinkFor(partyCode)` plus `listen_together_share_text`; 198-206 opens the system chooser with `Intent.EXTRA_TEXT = message`. `PartySheet.Invite -> InviteSheet(...)` at 445-460 passes `link = inviteLinkFor(state.code.orEmpty())` (447); `onShareLink` (448-451) calls `shareInvite`; `onCopyCode` (452-459) copies only the code. The existing `ListenTogether.inviteLink(code)` helper (`ListenTogether.kt:437-441`) stays for flows without a key; it calls `JamInviteLink.url` (`JamInviteLink.kt:87-94`) and never includes a key. `InviteSheet` is `ListenTogetherSheets.kt:662-726`: "Share link" button (676-685), text at 694-702, QR at `QrCode(content = link, size = 132.dp)` (724). Other paths: `onCopy` at `ListenTogetherScreen.kt:501` copies the code only; clipboard link action is not present; separate app-link display is not present. `JamInviteLink.links` (`JamInviteLink.kt:108-116`) calls `url` and `schemeUrl`; without a key it returns exactly `url` / `schemeUrl`, and with a key it adds `#k=` and `&k=`. `JamInviteLink.schemeUrl` exists (`JamInviteLink.kt:96-105`) but has no production caller (tests only).
 
-Owner switch: replace line 190/447 with `ListenTogether.activeInviteLinks()` (from F3 commit `37188f74` on `test`; missing on `listen-clean` until the `ListenTogether.kt` conflict is resolved). It returns `InviteLinks?` with `webLink` and `appLink`, or `null` when there is no party. Suggested shape:
+Replacement on this branch: `ListenTogether.activeInviteLinks()` (`ListenTogether.kt:443-446`, carried from F3 `14c72776`):
+
+```kotlin
+fun activeInviteLinks(): InviteLinks? = _state.value.code?.let { code ->
+    val host = activePartyServerBase()
+    JamInviteLink.links(code, if (host == null || host == defaultServer) null else host, chat.keyFor(code))
+}
+```
+
+It returns `InviteLinks?` with `webLink` and `appLink`, or `null` when there is no party. Owner switch: in `PartySheet.Invite` (445-460), capture `val links = ListenTogether.activeInviteLinks()` and pass `link = links?.webLink.orEmpty()` at line 447; change `shareInvite` (193-208) to use `links?.webLink`; keep `inviteLinkFor` / `inviteLink(code)` for flows without a key. Suggested shape:
 
 ```kotlin
 val links = ListenTogether.activeInviteLinks()
@@ -120,9 +129,23 @@ val listenTogetherServers: String = (
     ).trim()
 ```
 
-Add a `buildConfigField("String", "LISTEN_TOGETHER_SERVERS", "\"${...}\"")` near line 107. In `ListenTogether.init` (`ListenTogether.kt:748-752`), pass a lambda that splits this on commas/newlines into normalized addresses instead of the single legacy server. The exact default-servers parameter is "unclear" on this branch: `createServerPool` takes one `defaultServer` (`ServerPoolSetup.kt:9-17`), so extend it or seed the list at migration time.
+Add a `buildConfigField("String", "LISTEN_TOGETHER_SERVERS", "\"${...}\"")` near line 107. The default-servers parameter is now clear from this branch's code. Current call in `ListenTogether.init` (`ListenTogether.kt:752-758`):
 
-Registry: `RegistryConfig(url, keys)` is `registry/RegistryModels.kt:23-27`; `TrustedKey(keyId, publicKey)` is at 21. `RegistryClient` is built at `ListenTogether.kt:753` with `configProvider = { null }`, so the registry is off today. Turn it on with a URL and keys from `local.properties` / env:
+```kotlin
+val serverStore = PrefsServerListStore(appContext)
+val overrideStore = PrefsRegistryOverrideStore(appContext)
+serverPool = createServerPool(scope, serverStore, { address ->
+    probeHealthWithLatency(address, 3_000L).let {
+        if (it.isOnline) PoolProbeResult.Up(it.latencyMs) else PoolProbeResult.Failed("offline")
+    }
+}, clock::nowMs, normalizedSaved.ifBlank { null }, defaultServer, overrideStore)
+```
+
+`createServerPool` (`ServerPoolSetup.kt:7-18`) takes one `defaultServer: String` (line 13) and already passes a lambda to migration at line 16: `migrateIfNeeded(store, legacyCustom) { listOf(defaultServer) }`. `migrateIfNeeded` itself takes `defaults: () -> List<String>` (`ServerMigration.kt:54-58`) and creates one built-in entry per address, named "Default", "Default 2", "Default 3", ... (`ServerMigration.kt:6-34`). To support several defaults, change the parameter on line 13 to `defaults: () -> List<String>` (or add a list parameter), change line 16 to `migrateIfNeeded(store, legacyCustom, defaults)`, and in the `ListenTogether.kt:758` call pass `{ parsedDefaults }` (split `BuildConfig.LISTEN_TOGETHER_SERVERS` on commas/newlines, keeping `defaultServer` as one entry) in place of `defaultServer`. Keep `defaultServer` unchanged for `resolveHttpBase` and the single-server fallback.
+
+CI note: pushes to `listen-clean` trigger no GitHub Actions workflow. The dev debug APK is built by `.github/workflows/check.yml` after `Devlopment` is updated (artifact `bitchord-dev-debug`).
+
+Registry: `RegistryConfig(url, keys)` is `registry/RegistryModels.kt:23-27`; `TrustedKey(keyId, publicKey)` is at 21. `RegistryClient` is built at `ListenTogether.kt:759` with `configProvider = { null }`, so the registry is off today. Turn it on with a URL and keys from `local.properties` / env:
 
 ```kotlin
 val registryUrl: String = (
@@ -162,7 +185,7 @@ If the repository is public, do not commit the registry URL or keys (and do not 
 
 ## 10. Risks and open questions
 
-- **F3 conflict:** Devlopment already has `ListenTogether.inviteLink` (`ListenTogether.kt:437-440`) and `ListenTogetherScreen.kt:190` calls it; F3 on `test` adds `activeInviteLinks` instead. Choose one and resolve the cherry-pick conflict before wiring the invite sheet.
+- **F3 conflict (resolved):** `listen-clean` carries F3 as `14c72776`. `ListenTogether.inviteLink(code)` (`ListenTogether.kt:437-441`) stays for key-less flows; `ListenTogether.activeInviteLinks()` (`443-446`) adds links with the room key; `ListenTogetherScreen.kt:190` still calls `inviteLink` until the invite sheet is wired.
 - **No public pool access:** `serverPool` is private (`ListenTogether.kt:407`); no flow exposes `PoolServer`, `best`, or registry status. A server list needs new API first. `servers` combines user and registry entries.
 - **Two server stores:** `PartyServerEditor` writes `server_url` and calls `setLegacyServer`, while the list uses `server_list_v1`; edits can move or delete "My server". Decide whether the legacy row stays or is removed.
 - **Chat history is memory only**, cleared on leave/different welcome, capped at 200. The engine and `sendChat` exist, but no UI calls them yet.
