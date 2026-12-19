@@ -73,6 +73,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -93,6 +95,7 @@ import com.music.bitchord.data.listentogether.PartyActivity
 import com.music.bitchord.data.listentogether.PartyMember
 import com.music.bitchord.data.listentogether.ServerConnectionState
 import com.music.bitchord.data.listentogether.ServerUrlError
+import com.music.bitchord.data.listentogether.chat.ChatAvailability
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -157,6 +160,15 @@ fun ListenTogetherScreen(
     var maxMembers by remember { mutableIntStateOf(5) }
     var pendingServerSwitchInvite by remember { mutableStateOf<Pair<String, String>?>(null) }
     var sheet by remember { mutableStateOf<PartySheet?>(null) }
+    var chatOpen by remember { mutableStateOf(false) }
+    val chatUnread = remember { ChatUnreadTracker() }
+
+    LaunchedEffect(state.inParty) {
+        if (!state.inParty) {
+            chatOpen = false
+            chatUnread.reset()
+        }
+    }
 
     // Hoisted so a sheet can be *animated* away rather than dropped out of the
     // composition, which is the only way one sheet can hand over to another:
@@ -498,6 +510,9 @@ fun ListenTogetherScreen(
         } else {
             InAParty(
                 state = state,
+                chatOpen = chatOpen,
+                chatUnread = chatUnread,
+                onOpenChat = { chatOpen = true },
                 onCopy = { clipboard.setText(AnnotatedString(state.code.orEmpty())) },
                 onShare = { sheet = PartySheet.Invite },
                 onShareLink = shareInvite,
@@ -572,6 +587,20 @@ fun ListenTogetherScreen(
         }
 
         Spacer(Modifier.height(32.dp))
+    }
+
+    if (chatOpen && state.inParty) {
+        ListenTogetherChatDialog(
+            partyActive = state.inParty,
+            members = state.members,
+            maxMembers = state.maxMembers,
+            connection = state.connection,
+            track = state.playback.track,
+            isPlaying = state.playback.isPlaying,
+            selfMemberId = state.you?.memberId,
+            unread = chatUnread,
+            onClose = { chatOpen = false },
+        )
     }
 }
 
@@ -825,6 +854,9 @@ private fun CodeCell(
 @Composable
 private fun InAParty(
     state: ListenTogether.State,
+    chatOpen: Boolean,
+    chatUnread: ChatUnreadTracker,
+    onOpenChat: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
     onShareLink: () -> Unit,
@@ -911,6 +943,12 @@ private fun InAParty(
         }
     }
 
+    ChatEntryRow(
+        chatOpen = chatOpen,
+        unread = chatUnread,
+        onOpen = onOpenChat,
+    )
+
     SettingsGroup {
         SettingsRow(
             icon = SfIcons.Logout,
@@ -986,6 +1024,97 @@ private fun connectionLine(state: ListenTogether.State): String = when {
 }
 
 /**
+ * One party member's picture, with an initials fallback. Shared by the member
+ * list and the chat feed.
+ */
+@Composable
+internal fun PartyMemberAvatar(url: String?, name: String, size: Dp = 32.dp) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surface),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (url != null) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(size).clip(CircleShape),
+            )
+        } else {
+            Text(
+                text = name.take(1).uppercase(),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * The chat entry row under the Listening card. It is hidden on servers that
+ * do not offer chat, and its badge only counts messages newer than the last
+ * one seen while the chat is closed.
+ */
+@Composable
+private fun ChatEntryRow(
+    chatOpen: Boolean,
+    unread: ChatUnreadTracker,
+    onOpen: () -> Unit,
+) {
+    val availability by ListenTogether.chat.availability.collectAsStateWithLifecycle()
+    val messages by ListenTogether.chat.messages.collectAsStateWithLifecycle()
+    if (availability == ChatAvailability.Unavailable) return
+    val subtitle = when (availability) {
+        ChatAvailability.PlainOnly -> stringResource(R.string.listen_together_chat_mode_plain)
+        ChatAvailability.EncryptedNeedsKey -> stringResource(R.string.listen_together_key_banner_title)
+        ChatAvailability.EncryptedReady -> stringResource(R.string.listen_together_chat_mode_encrypted)
+        ChatAvailability.Unavailable -> return
+    }
+    val unreadCount = remember(messages, chatOpen) {
+        if (chatOpen) 0 else unread.unreadCount(messages)
+    }
+    SettingsGroup {
+        SettingsRow(
+            icon = SfIcons.Translate,
+            title = stringResource(R.string.chat_title),
+            subtitle = subtitle,
+            onClick = onOpen,
+            trailing = {
+                if (!chatOpen && unreadCount > 0) {
+                    UnreadBadge(unreadCount)
+                    Spacer(Modifier.width(6.dp))
+                }
+                Chevron()
+            },
+        )
+    }
+}
+
+@Composable
+private fun UnreadBadge(count: Int) {
+    val text = unreadBadgeText(count) ?: return
+    val description = stringResource(R.string.chat_unread_badge, count)
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xFFEF4444))
+            .semantics { contentDescription = description }
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
  * This device's own party picture, drawn in the slot the rows around it give
  * their glyphs — so the field beside it starts on the same line as every other
  * field on the screen.
@@ -1018,27 +1147,11 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
             .padding(horizontal = ROW_INSET, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surface),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (member.avatarUrl != null) {
-                AsyncImage(
-                    model = member.avatarUrl,
-                    contentDescription = null,
-                    modifier = Modifier.size(32.dp).clip(CircleShape),
-                )
-            } else {
-                Text(
-                    text = member.displayName.take(1).uppercase(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        PartyMemberAvatar(
+            url = member.avatarUrl,
+            name = member.displayName,
+            size = 32.dp,
+        )
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
