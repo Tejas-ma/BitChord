@@ -122,7 +122,7 @@ object RegistryVerifier {
                 skipped++
                 continue
             }
-            if (entry.status == RegistryServerStatus.ACTIVE) {
+            if (entry.status == RegistryServerStatus.ACTIVE && entry.tier == RegistryTier.COMMUNITY) {
                 val count = activeByOperator[entry.operator] ?: 0
                 if (count >= MAX_ACTIVE_PER_OPERATOR) {
                     skipped++
