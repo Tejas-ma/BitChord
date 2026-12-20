@@ -16,6 +16,7 @@ import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.listentogether.chat.ChatInbox
 import com.music.bitchord.data.listentogether.chat.SendResult
+import com.music.bitchord.data.listentogether.chat.parseChatFeatures
 import com.music.bitchord.data.listentogether.invite.InviteLinks
 import com.music.bitchord.data.listentogether.keys.EncryptedRoomKeyStorage
 import com.music.bitchord.data.listentogether.servers.CreateOutcome
@@ -284,7 +285,7 @@ object ListenTogether {
     /** Last 100 actions for this app session only. */
     val activity: StateFlow<List<PartyActivity>> = _activity.asStateFlow()
 
-    val chat = ChatInbox()
+    val chat = ChatInbox(onDiagnostic = ChatDiagnosticsLog::log)
 
     /**
      * A server the user has pointed this install at instead of the built-in one.
@@ -1439,8 +1440,15 @@ object ListenTogether {
                     error = null,
                 ) }
                 latency.setLive(true)
-                val features = (frame["features"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { p -> p.isString }?.content }?.toSet().orEmpty()
-                chat.onWelcome(features, party.code, activePartyServerBase, _state.value.you?.memberId)
+                val parsedFeatures = parseChatFeatures(frame)
+                chat.onWelcome(
+                    features = parsedFeatures.values,
+                    partyCode = party.code,
+                    serverBase = activePartyServerBase,
+                    selfMemberId = _state.value.you?.memberId,
+                    welcomeKeys = frame.keys.toList(),
+                    featuresSummary = parsedFeatures.summary,
+                )
             }
 
             "pong" -> {

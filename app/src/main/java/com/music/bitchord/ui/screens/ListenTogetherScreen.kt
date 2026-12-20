@@ -2,8 +2,8 @@ package com.music.bitchord.ui.screens
 
 import com.music.bitchord.ui.icons.SfIcons
 import android.content.Intent
-import android.text.format.DateFormat
 import android.widget.Toast
+import com.music.bitchord.BuildConfig
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -13,6 +13,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
@@ -56,6 +60,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -69,13 +74,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -96,6 +107,10 @@ import com.music.bitchord.data.listentogether.PartyMember
 import com.music.bitchord.data.listentogether.ServerConnectionState
 import com.music.bitchord.data.listentogether.ServerUrlError
 import com.music.bitchord.data.listentogether.chat.ChatAvailability
+import com.music.bitchord.data.listentogether.chat.ChatContent
+import com.music.bitchord.data.listentogether.chat.ChatMessage
+import com.music.bitchord.ui.components.floatingBarInsets
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -474,11 +489,15 @@ fun ListenTogetherScreen(
         }
     }
 
+    val bottomClearance = floatingBarInsets.asPaddingValues().calculateBottomPadding() +
+        PARTY_BOTTOM_BAR_HEIGHT + PARTY_MINI_PLAYER_HEIGHT + PARTY_MINI_PLAYER_GAP
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
+            .padding(contentPadding)
+            .padding(bottom = bottomClearance),
     ) {
         SettingsPageTitle(stringResource(R.string.listen_together))
 
@@ -521,11 +540,6 @@ fun ListenTogetherScreen(
                 onSetHostOnlyControl = ListenTogether::setHostOnlyControl,
                 onKick = ListenTogether::kick,
             )
-            // Inside the party branch on purpose. A log of who skipped what is
-            // a thing to look back over while a party is running; on the page
-            // that offers to start one it is a list of somebody else's evening,
-            // under a button that has not been pressed yet.
-            PartyActivityList(activity)
         }
 
         // Only when nothing is covering it. A sheet is a drawer over the bottom
@@ -599,6 +613,7 @@ fun ListenTogetherScreen(
             isPlaying = state.playback.isPlaying,
             selfMemberId = state.you?.memberId,
             unread = chatUnread,
+            activity = activity,
             onClose = { chatOpen = false },
         )
     }
@@ -708,6 +723,11 @@ private fun ServerConnectionLine(connection: ServerConnectionState) {
  * past, short enough that nobody has started reading the member list yet.
  */
 private const val INVITE_SHEET_DELAY_MS = 1_000L
+
+// Same heights the app's floating bars use: FloatingBottomBar 62dp, MiniPlayer 56dp, gap 8dp.
+private val PARTY_BOTTOM_BAR_HEIGHT = 62.dp
+private val PARTY_MINI_PLAYER_HEIGHT = 56.dp
+private val PARTY_MINI_PLAYER_GAP = 8.dp
 
 /** The six cells of [PartyCodeField], and the Join button under them. */
 internal val CODE_CELL_SHAPE = RoundedCornerShape(12.dp)
@@ -943,12 +963,6 @@ private fun InAParty(
         }
     }
 
-    ChatEntryRow(
-        chatOpen = chatOpen,
-        unread = chatUnread,
-        onOpen = onOpenChat,
-    )
-
     SettingsGroup {
         SettingsRow(
             icon = SfIcons.Logout,
@@ -957,6 +971,12 @@ private fun InAParty(
             onClick = onLeave,
         )
     }
+
+    PartyChatSection(
+        chatOpen = chatOpen,
+        unread = chatUnread,
+        onOpen = onOpenChat,
+    )
 }
 
 /**
@@ -1054,43 +1074,194 @@ internal fun PartyMemberAvatar(url: String?, name: String, size: Dp = 32.dp) {
 }
 
 /**
- * The chat entry row under the Listening card. It is hidden on servers that
- * do not offer chat, and its badge only counts messages newer than the last
- * one seen while the chat is closed.
+ * The single chat section of the party screen: header, unread badge, mode chip,
+ * last four messages and the composer-like pill that opens the full chat.
+ * Flows are collected only here; the hidden-chat diagnostic is debug-only.
  */
 @Composable
-private fun ChatEntryRow(
+private fun PartyChatSection(
     chatOpen: Boolean,
     unread: ChatUnreadTracker,
     onOpen: () -> Unit,
 ) {
     val availability by ListenTogether.chat.availability.collectAsStateWithLifecycle()
     val messages by ListenTogether.chat.messages.collectAsStateWithLifecycle()
-    if (availability == ChatAvailability.Unavailable) return
-    val subtitle = when (availability) {
-        ChatAvailability.PlainOnly -> stringResource(R.string.listen_together_chat_mode_plain)
-        ChatAvailability.EncryptedNeedsKey -> stringResource(R.string.listen_together_key_banner_title)
-        ChatAvailability.EncryptedReady -> stringResource(R.string.listen_together_chat_mode_encrypted)
-        ChatAvailability.Unavailable -> return
+    val diagnostics by ListenTogether.chat.diagnostics.collectAsStateWithLifecycle()
+    if (!chatSectionVisible(availability)) {
+        if (BuildConfig.DEBUG) {
+            Text(
+                text = "Chat hidden: availability=${availability.name} features=${diagnostics.featureSummary} " +
+                    "reason=${diagnostics.reason} build=$CHAT_UI_BUILD",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(
+                    start = GROUP_INSET + 4.dp,
+                    end = GROUP_INSET,
+                    top = 20.dp,
+                    bottom = 4.dp,
+                ),
+            )
+        }
+        return
     }
-    val unreadCount = remember(messages, chatOpen) {
-        if (chatOpen) 0 else unread.unreadCount(messages)
+    val preview by remember(messages) {
+        derivedStateOf { chatPreviewMessages(messages) }
     }
-    SettingsGroup {
-        SettingsRow(
-            icon = SfIcons.Translate,
-            title = stringResource(R.string.chat_title),
-            subtitle = subtitle,
-            onClick = onOpen,
-            trailing = {
-                if (!chatOpen && unreadCount > 0) {
-                    UnreadBadge(unreadCount)
-                    Spacer(Modifier.width(6.dp))
+    val unreadCount = if (chatOpen) 0 else unread.unreadCount(messages)
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val encrypted = availability != ChatAvailability.PlainOnly
+    val modeText = stringResource(
+        if (encrypted) {
+            R.string.listen_together_chat_mode_encrypted
+        } else {
+            R.string.listen_together_chat_mode_plain
+        }
+    )
+    val pillText = stringResource(
+        if (availability == ChatAvailability.EncryptedNeedsKey) {
+            R.string.listen_together_key_banner_title
+        } else {
+            R.string.listen_together_chat_hint
+        }
+    )
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = GROUP_INSET + 4.dp, end = GROUP_INSET, top = 26.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.chat_title).uppercase(Locale.ROOT),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            if (unreadCount > 0) UnreadBadge(unreadCount)
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = GROUP_INSET)
+                .clip(GroupShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .clickable(role = Role.Button, onClick = onOpen)
+                .padding(horizontal = ROW_INSET, vertical = 12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (encrypted) {
+                        Icon(
+                            imageVector = SfIcons.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(11.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(
+                        text = modeText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
                 }
-                Chevron()
-            },
+            }
+            Spacer(Modifier.height(10.dp))
+            if (preview.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.chat_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+            } else {
+                preview.forEach { message -> ChatPreviewLine(message, dark) }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(24.dp))
+                    .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = pillText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(4.dp))
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.Send,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatPreviewLine(message: ChatMessage, dark: Boolean) {
+    val sender = message.displayName.ifBlank { message.memberId }
+    val slot = CHAT_TINTS[chatTintSlot(message.memberId)]
+    val senderColor = Color(if (dark) slot.darkLabel else slot.lightLabel)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val normal = MaterialTheme.colorScheme.onSurface
+    val content = message.content
+    val unreadable = content is ChatContent.Unreadable
+    val body = when (content) {
+        is ChatContent.Text -> content.text
+        is ChatContent.Unreadable -> stringResource(
+            when (content.reason) {
+                ChatContent.Unreadable.Reason.NoKey -> R.string.listen_together_chat_unreadable_no_key
+                ChatContent.Unreadable.Reason.AuthFailed -> R.string.listen_together_chat_unreadable_auth_failed
+                ChatContent.Unreadable.Reason.BadFormat -> R.string.listen_together_chat_unreadable_bad_format
+            }
         )
     }
+    val line = buildAnnotatedString {
+        withStyle(SpanStyle(color = if (unreadable) muted else senderColor)) {
+            append(sender)
+        }
+        append(": ")
+        withStyle(
+            SpanStyle(
+                color = if (unreadable) muted else normal,
+                fontStyle = if (unreadable) FontStyle.Italic else FontStyle.Normal,
+            )
+        ) {
+            append(body)
+        }
+    }
+    Text(
+        text = line,
+        style = MaterialTheme.typography.bodyMedium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+    )
 }
 
 @Composable
@@ -1183,36 +1354,6 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
             Badge(stringResource(R.string.listen_together_host))
         } else if (canKick) {
             TextButton(onClick = onKick) { Text(stringResource(R.string.listen_together_remove)) }
-        }
-    }
-}
-
-@Composable
-private fun PartyActivityList(entries: List<PartyActivity>) {
-    if (entries.isEmpty()) return
-    SettingsGroup(
-        header = stringResource(R.string.listen_together_activity),
-        footer = stringResource(R.string.listen_together_activity_footer),
-    ) {
-        val logScroll = rememberScrollState()
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(156.dp)
-                .background(MaterialTheme.colorScheme.surface)
-                .verticalScroll(logScroll)
-                .padding(horizontal = ROW_INSET, vertical = 8.dp),
-        ) {
-            entries.forEach { entry ->
-                val timestamp = DateFormat.format("HH:mm:ss", entry.atMs)
-                Text(
-                    text = "[$timestamp] ${entry.by}: ${entry.detail.ifBlank { entry.action }}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
     }
 }
