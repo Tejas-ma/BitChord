@@ -237,6 +237,9 @@ internal const val SEEK_SETTLE_TOLERANCE_MS = 1_500L
  */
 internal const val SEEK_SETTLE_TIMEOUT_MS = 4_000L
 
+/** How far one double tap on the artwork moves the playhead. */
+private const val DOUBLE_TAP_SEEK_MS = 10_000L
+
 private val THUMB_SIZE = 54.dp
 private val HEADER_HEIGHT = 60.dp
 private val ART_TITLE_GAP = 20.dp
@@ -1040,6 +1043,16 @@ fun NowPlayingScreen(
     val lyricsPlayhead = rememberLyricPlayhead(position)
     val seekToLyric: (Long) -> Unit = { lineTimeMs ->
         onSeek(adjustedLyricsSeekTarget(lineTimeMs, lyricsOffsetMs))
+    }
+    // Left half goes back ten seconds, right half goes forward ten. The host
+    // clamps the target to the track, and a locked party answers instead.
+    val seekByDoubleTap: (Boolean) -> Unit = { backward ->
+        if (controlsLocked) {
+            onBlockedControl()
+        } else {
+            val step = if (backward) -DOUBLE_TAP_SEEK_MS else DOUBLE_TAP_SEEK_MS
+            onSeek((position.positionMs + step).coerceAtLeast(0L))
+        }
     }
     val hideVolumeBar by PlayerSettings.hideVolumeBar.collectAsStateWithLifecycle()
     val hidePlayerHandle by PlayerSettings.hidePlayerHandle.collectAsStateWithLifecycle()
@@ -2354,6 +2367,7 @@ fun NowPlayingScreen(
                     onRenderedChanged = { videoRendered = it },
                     onExitFullscreen = exitFullscreen,
                     onOpenQuality = { showVideoQuality = true },
+                    onSeekDoubleTap = seekByDoubleTap,
                     scrubber = {
                         PlayerScrubber(
                             shown = shown,
@@ -2523,6 +2537,11 @@ fun NowPlayingScreen(
                                     }
                                 }
                                 .then(skipSwipeGesture)
+                                .seekOnDoubleTap(
+                                    enabled = !panelOpen && !docking() &&
+                                        !showAudioPipeline && !showCast && !panelScrolling,
+                                    onSeek = seekByDoubleTap,
+                                )
                                 .graphicsLayer {
                                     // The paused shrink and the swipe nudge are
                                     // let go of on the way, as the portrait
@@ -3207,6 +3226,7 @@ fun NowPlayingScreen(
                         .toggleSpotifyCanvasControlsOnTap(
                             enabled = canvasPresentation && !mixing,
                             onToggle = { spotifyCanvasControlsOpen = !spotifyCanvasControlsOpen },
+                            onSeekDoubleTap = seekByDoubleTap,
                         )
                         .then(skipSwipeGesture),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -4111,6 +4131,10 @@ fun NowPlayingScreen(
                                     } else {
                                         Modifier
                                     },
+                                )
+                                .seekOnDoubleTap(
+                                    enabled = !queueOpen && !lyricsOpen && !docking() && !canvasPresentation,
+                                    onSeek = seekByDoubleTap,
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {

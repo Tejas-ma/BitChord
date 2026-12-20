@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,6 +86,7 @@ internal fun FullscreenVideoPlayer(
     rendered: Boolean,
     onExitFullscreen: () -> Unit,
     onOpenQuality: () -> Unit,
+    onSeekDoubleTap: (Boolean) -> Unit = {},
     scrubber: @Composable () -> Unit,
     transport: @Composable () -> Unit,
     modifier: Modifier = Modifier,
@@ -99,14 +102,19 @@ internal fun FullscreenVideoPlayer(
         }
     }
 
+    val currentSeekDoubleTap = rememberUpdatedState(onSeekDoubleTap)
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) { controlsShown = !controlsShown },
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { controlsShown = !controlsShown },
+                    onDoubleTap = { offset ->
+                        currentSeekDoubleTap.value(offset.x < size.width / 2f)
+                    },
+                )
+            },
     ) {
         // Black with a spinner until the picture's first frame lands.
         if (!rendered) VideoLoadingBackdrop(Modifier.fillMaxSize())
