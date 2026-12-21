@@ -1211,7 +1211,7 @@ private fun BitChordApp(
     // in the app's own store, and sit on the same shelf as the downloaded ones.
     val localPlaylists by LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
     val playlistCovers by PlaylistCoverStore.covers.collectAsStateWithLifecycle()
-    // Custom PNG title logos, read here so the album/playlist menu can flip its
+    // Custom PNG or GIF title logos, read here so the album/playlist menu can flip its
     // Set/Remove rows the moment one is written.
     val titleLogos by TitleLogoStore.logos.collectAsStateWithLifecycle()
     val localPlaylistItems = localPlaylists.map { playlist ->
@@ -1607,13 +1607,17 @@ private fun BitChordApp(
     }
     // Title logos have their own pending key and launchers: a logo and a cover
     // can be picked for the same release, and one picker's result must not
-    // write into the other's file. PNG only, because the store keeps the bytes
-    // as they are so transparent pixels survive.
+    // write into the other's file. PNG or GIF, chosen by the file signature;
+    // the store keeps the bytes as they are so transparent pixels survive.
     var pendingTitleLogoKey by rememberSaveable { mutableStateOf<String?>(null) }
     val applyTitleLogo: (String, String) -> Unit = { key, source ->
         scope.launch {
-            if (applyCustomTitleLogo(key, source) != null) {
-                Toast.makeText(context, context.getString(R.string.failed), Toast.LENGTH_SHORT).show()
+            applyCustomTitleLogo(key, source)?.let { failure ->
+                Toast.makeText(
+                    context,
+                    failure.message ?: context.getString(R.string.failed),
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
         }
     }
@@ -6094,7 +6098,7 @@ private fun BitChordApp(
                     {
                         browseActions = null
                         pendingTitleLogoKey = key
-                        titleLogoPicker.launch("image/png")
+                        titleLogoPicker.launch("image/*")
                     }
                 },
                 onRemoveCustomTitleLogo = titleLogoKey?.takeIf { storedTitleLogo != null }?.let { key ->
@@ -7446,7 +7450,7 @@ private suspend fun applyCustomCover(key: String, source: String): Throwable? =
         }
     }
 
-/** Writes a picked PNG as [key]'s title logo, returning the failure to show or null. */
+/** Writes a picked PNG or GIF as [key]'s title logo, returning the failure to show or null. */
 private suspend fun applyCustomTitleLogo(key: String, source: String): Throwable? =
     com.music.bitchord.data.TitleLogoStore.setLogo(key, source).exceptionOrNull()
 
