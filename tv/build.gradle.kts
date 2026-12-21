@@ -404,6 +404,15 @@ dependencies {
     // the rest of the app rather than a stock black-and-white bitmap.
     implementation("com.google.zxing:core:3.5.3")
 
+    // Phone-only features still reachable from the app sources the TV module
+    // compiles (Blend QR scanner, lock prompt). Same artifacts as the app.
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.camera:camera-core:1.4.1")
+    implementation("androidx.camera:camera-camera2:1.4.1")
+    implementation("androidx.camera:camera-lifecycle:1.4.1")
+    implementation("androidx.camera:camera-view:1.4.1")
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+
     // ---- Markdown rendering (release notes in the update dialog) ----
     // Pure Compose, not an AndroidView wrapper — needed so the text composes
     // correctly under the dialog's Haze blur.

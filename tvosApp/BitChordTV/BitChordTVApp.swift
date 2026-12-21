@@ -14,15 +14,19 @@ struct BitChordTVApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environmentObject(model)
-                .environmentObject(player)
-                .task { await model.loadInitial() }
-                // `bitchord://play/<type>/<id>` and `bitchord://open/<type>/<id>`,
-                // from a Top Shelf card or the Siri Remote.
-                .onOpenURL { url in
-                    Task { await model.handle(url: url, player: player) }
-                }
+            ZStack {
+                RootView()
+                    .environmentObject(model)
+                    .environmentObject(player)
+                    .task { await model.loadInitial() }
+                    // `bitchord://play/<type>/<id>` and `bitchord://open/<type>/<id>`,
+                    // from a Top Shelf card or the Siri Remote.
+                    .onOpenURL { url in
+                        Task { await model.handle(url: url, player: player) }
+                    }
+                // Top-most root overlay: plays the TV entrance once per cold start.
+                EntranceLayer()
+            }
         }
     }
 }

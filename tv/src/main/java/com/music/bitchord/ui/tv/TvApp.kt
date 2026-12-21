@@ -382,9 +382,14 @@ private fun TvMainShell(
         }
     }
 
-    LaunchedEffect(Unit) {
-        delay(60)
-        runCatching { tabFocus.requestFocus() }
+    // Wait for the entrance overlay to release focus, then hand focus to the
+    // tab bar. Without this the app can come up with no focused item.
+    val entranceDone = com.music.bitchord.ui.entrance.EntranceState.finished
+    LaunchedEffect(entranceDone) {
+        if (entranceDone) {
+            delay(60)
+            runCatching { tabFocus.requestFocus() }
+        }
     }
     // The tab bar only ever sits over a page at its top: taking focus sends the
     // page home, rather than leaving the bar floating over scrolled content.
