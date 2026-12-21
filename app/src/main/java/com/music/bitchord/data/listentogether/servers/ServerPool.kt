@@ -3,6 +3,7 @@ package com.music.bitchord.data.listentogether.servers
 import com.music.bitchord.data.listentogether.registry.RegistryServer
 import com.music.bitchord.data.listentogether.registry.RegistryServerStatus
 import com.music.bitchord.data.listentogether.registry.RegistryTier
+import com.music.bitchord.data.listentogether.registry.RegistryVerifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -56,10 +57,24 @@ class ServerPool(
 
     internal fun registryActive(id: String): Boolean = registryById[id]?.status != RegistryServerStatus.INACTIVE
 
+    /** Same server under the registry's stricter address rules, or under the list's own text. */
+    private fun sameAddress(left: String, right: String): Boolean {
+        if (left.equals(right, ignoreCase = true)) return true
+        val a = RegistryVerifier.normalizeAddress(left) ?: left.trim().trimEnd('/').lowercase()
+        val b = RegistryVerifier.normalizeAddress(right) ?: right.trim().trimEnd('/').lowercase()
+        return a == b
+    }
+
     /** Registry entries stay separate from the saved user list; only overrides live by id. */
     fun setRegistryEntries(entries: List<RegistryServer>) {
         synchronized(lock) {
-            val limited = entries.take(MAX_REGISTRY_SERVERS).distinctBy { it.id }
+            val known = _servers.value.map { it.entry.address }
+            // A registry entry for an address the user already has adds nothing:
+            // the user's entry keeps its flags, enabled state and position.
+            val limited = entries
+                .take(MAX_REGISTRY_SERVERS)
+                .distinctBy { it.id }
+                .filter { registry -> known.none { sameAddress(it, registry.address) } }
             val oldById = _registryServers.value.associateBy { it.entry.id }
             registryById.clear()
             limited.forEach { registryById[it.id] = it }

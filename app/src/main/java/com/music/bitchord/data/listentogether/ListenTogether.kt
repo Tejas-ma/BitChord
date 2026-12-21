@@ -285,6 +285,10 @@ object ListenTogether {
     /** Last 100 actions for this app session only. */
     val activity: StateFlow<List<PartyActivity>> = _activity.asStateFlow()
 
+    private val registryStatusOff = MutableStateFlow<RegistryStatus>(RegistryStatus.Off)
+    /** The signed server list state: Off, Ok or Failed. */
+    val registryStatus: StateFlow<RegistryStatus> get() = registryClient?.status ?: registryStatusOff
+
     val chat = ChatInbox(onDiagnostic = ChatDiagnosticsLog::log)
 
     /**
@@ -757,7 +761,7 @@ object ListenTogether {
                 if (it.isOnline) PoolProbeResult.Up(it.latencyMs) else PoolProbeResult.Failed("offline")
             }
         }, clock::nowMs, normalizedSaved.ifBlank { null }, defaultServer, overrideStore)
-        registryClient = RegistryClient(registryFetch(http), AndroidRegistryCacheStore(appContext), { null }, clock::nowMs).also { client ->
+        registryClient = RegistryClient(registryFetch(http), AndroidRegistryCacheStore(appContext), { RegistryDefaults.config() }, clock::nowMs).also { client ->
             scope.launch { client.refresh(); serverPool?.setRegistryEntries(client.entries.value) }
         }
 

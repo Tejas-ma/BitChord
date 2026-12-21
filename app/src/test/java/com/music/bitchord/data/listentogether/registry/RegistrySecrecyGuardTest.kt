@@ -52,6 +52,9 @@ class RegistrySecrecyGuardTest {
         val files = mainDirs.flatMap { it.listFiles { f -> f.extension == "kt" }.orEmpty().toList() }
         assertTrue(files.isNotEmpty())
         for (file in files) {
+            // The owner approved one public registry URL and public signing key;
+            // RegistryDefaults.kt is the only file allowed to hold them.
+            if (file.name == "RegistryDefaults.kt") continue
             val text = file.readText()
             assertFalse("${file.name} has a URL literal", urlRegex.containsMatchIn(text))
             assertFalse("${file.name} has a key literal", keyRegex.containsMatchIn(text))
