@@ -382,24 +382,6 @@ class PrecisionAudioSink(
             )
             if (decodedFrames <= 0) break
 
-            if (BuildConfig.DEBUG) {
-                processCounter++
-                if (processCounter == 1L || processCounter % 500L == 0L) {
-                    try {
-                        val count = processCounter
-                        val active = isPrecisionActive
-                        val inEnc = inEncoding.name
-                        val outEnc = outEncoding.name
-                        val frames = decodedFrames
-                        Log.d(
-                            TAG,
-                            "handleBuffer() #$count precisionActive=$active inEnc=$inEnc outEnc=$outEnc frames=$frames",
-                        )
-                    } catch (_: Throwable) {
-                    }
-                }
-            }
-
             val loopBlockUs = advanceTimestamp(presentationTimeUs, framesEmittedForInput)
             var tookOverHere = false
             if (outArm != null) {
