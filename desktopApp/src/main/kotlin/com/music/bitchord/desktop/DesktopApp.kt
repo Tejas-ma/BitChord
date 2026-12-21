@@ -45,6 +45,7 @@ import com.music.bitchord.ui.screens.MixesScreen
 import com.music.bitchord.ui.screens.MoodGenrePlaylistsScreen
 import com.music.bitchord.ui.screens.SearchScreen
 import com.music.bitchord.data.NerdStats
+import com.music.bitchord.gestures.HeadGesture
 import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.playback.QueueSource
 import com.music.bitchord.playback.QueueTimeline
@@ -2049,6 +2050,23 @@ fun BitChordDesktopApp() {
 
     LaunchedEffect(playbackSpeed) { playbackEngine.setPlaybackSpeed(playbackSpeed) }
     LaunchedEffect(volume) { playbackEngine.setVolume(volume) }
+    val headGestureAction = rememberUpdatedState<(HeadGesture) -> Unit> { gesture ->
+        when (gesture) {
+            HeadGesture.NEXT -> playNext()
+            HeadGesture.PREVIOUS -> playPrevious()
+            HeadGesture.TOGGLE_PLAY -> togglePlayPauseFromUser()
+            HeadGesture.VOLUME_UP, HeadGesture.VOLUME_DOWN -> {
+                val delta = if (gesture == HeadGesture.VOLUME_UP) 0.05f else -0.05f
+                val next = (volume + delta).coerceIn(0.0f, 1.0f)
+                volume = next
+                DesktopPlayerHost.volumeLevel.value = next
+                persistence.saveString("volume", next.toString())
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        DesktopHeadGestures.run { gesture -> headGestureAction.value(gesture) }
+    }
     LaunchedEffect(audioQuality) { playbackEngine.setAudioQuality(audioQuality.name) }
     LaunchedEffect(automixPerformance) {
         playbackEngine.setAutomixPerformance(automixPerformance)
@@ -6799,6 +6817,7 @@ private enum class DesktopSettingsSection {
     OUTPUT_PRECISION,
     AUDIO_OUTPUT,
     PLAYBACK,
+    GESTURES,
     DESKTOP_PLAYBACK,
     APPEARANCE,
     LYRICS,
@@ -6915,6 +6934,8 @@ private fun DesktopSettingsScreen(
             .filter { it.kind.needsServer && it.isComplete }
             .forEach(onTestSource)
     }
+    val headGesturesEnabled by DesktopHeadGestures.enabled.collectAsState()
+    val headGesturesStatus by DesktopHeadGestures.status.collectAsState()
     DesktopSettingsPageFrame {
             Column(Modifier.fillMaxSize()) {
                 val settingsQuery = query
@@ -6942,7 +6963,10 @@ private fun DesktopSettingsScreen(
                     state = listState,
                     contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
                 ) {
-            DesktopSettingsSection.entries.forEach { section ->
+            val sections = DesktopSettingsSection.entries.filter {
+                it != DesktopSettingsSection.GESTURES || DesktopPlatform.isMac
+            }
+            sections.forEach { section ->
             if (section == DesktopSettingsSection.PLAYBACK) item {
                     SettingsGroup(DesktopStrings["playback", "Playback"]) {
                     if (!automix) {
@@ -7073,6 +7097,29 @@ private fun DesktopSettingsScreen(
                         },
                         onClick = onOpenEqualizer,
                     )
+                }
+            }
+            if (section == DesktopSettingsSection.GESTURES) item {
+                SettingsGroup(DesktopStrings["gestures", "Gestures"]) {
+                    val headTitle = DesktopStrings["head_gestures", "Head gestures"]
+                    SettingsToggle(
+                        headTitle,
+                        DesktopHeadGestures.subtitle(headGesturesStatus),
+                        headGesturesEnabled,
+                        DesktopHeadGestures::setEnabled,
+                    )
+                    if (headGesturesEnabled) {
+                        val help =
+                            "Turn left or right for previous or next track, nod down to play or pause, tilt toward a shoulder for volume."
+                        if (settingsRowVisible(headTitle, help)) {
+                            Text(
+                                help,
+                                color = DesktopSecondary,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(vertical = 4.dp),
+                            )
+                        }
+                    }
                 }
             }
             if (section == DesktopSettingsSection.DESKTOP_PLAYBACK) item {
