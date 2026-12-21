@@ -80,7 +80,18 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.guava.future
+import android.os.Build
+import com.music.bitchord.playback.audio.AnalysisTap
 import com.music.bitchord.playback.audio.DspChain
+import com.music.bitchord.playback.engine.ActiveDeviceTracker
+import com.music.bitchord.playback.engine.AudioEngineController
+import com.music.bitchord.playback.engine.AutoEqCatalog
+import com.music.bitchord.playback.engine.DeviceIdentityFactory
+import com.music.bitchord.playback.engine.DeviceTasteRepository
+import com.music.bitchord.playback.engine.EngineRuntimeProbes
+import com.music.bitchord.playback.engine.PcmProbeResult
+import com.music.bitchord.playback.engine.SharedPrefsEngineStore
+import com.music.bitchord.playback.engine.SpatialProbeResult
 import com.music.bitchord.playback.cast.CastController
 import com.music.bitchord.playback.cast.CastPlayback
 import com.music.bitchord.playback.cast.CastSink
@@ -736,6 +747,7 @@ class PlaybackService : MediaLibraryService() {
             AudioRouting.forget()
             resumeAfterBluetoothAudioConnects(addedDevices)
             requestOutputReconfiguration()
+            engineDeviceTracker.requestRefresh()
         }
         override fun onAudioDevicesRemoved(removedDevices: Array<AudioDeviceInfo>) {
             queueUndoRouteRevision++
@@ -749,6 +761,7 @@ class PlaybackService : MediaLibraryService() {
             }
             removedDevices.forEach { connectedBluetoothSinks.remove(it.id) }
             requestOutputReconfiguration()
+            engineDeviceTracker.requestRefresh()
         }
     }
 
@@ -833,6 +846,14 @@ class PlaybackService : MediaLibraryService() {
     private val loudnessB = LoudnessProcessor().apply { gainFor = ::loudnessGainFor }
     private val karaokeA = KaraokeProcessor()
     private val karaokeB = KaraokeProcessor()
+    private val analysisTapA = AnalysisTap()
+    private val analysisTapB = AnalysisTap()
+    private val engineController: AudioEngineController by lazy { buildEngineController() }
+    private val engineDeviceTracker: ActiveDeviceTracker by lazy {
+        ActiveDeviceTracker(scope) {
+            resolveActiveOutputDevice()?.let { DeviceIdentityFactory.fromAudioDeviceInfo(it) }
+        }
+    }
     private val karaokeMasks by lazy { KaraokeMasks(this) }
     private var karaokeTrack: TrackMasks? = null
     private var karaokeSilentTicks = 0
@@ -1445,6 +1466,9 @@ class PlaybackService : MediaLibraryService() {
                 return
             }
 
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) engineController.onTrackEnded(1f)
+            engineController.onTrackChanged()
+
             // A skip someone asked for: a headset button, the notification or
             // the watch (an in-app press has already buzzed, and the gate in
             // playPlayback drops this echo of it). Not the queue moving on by
@@ -1527,6 +1551,7 @@ class PlaybackService : MediaLibraryService() {
             // session is currently pointed at.
             val exoPlayer = player ?: return
             if (state == Player.STATE_ENDED) {
+                engineController.onTrackEnded(1f)
                 SleepTimer.cancel()
                 // The queue ran dry, so no transition will ever close the last
                 // track out. Without this its history entry keeps whatever
@@ -2272,6 +2297,7 @@ class PlaybackService : MediaLibraryService() {
             transitionFilterA,
             loudnessA,
             karaokeA,
+            analysisTapA,
             ownsSession = true,
         )
         val sparePlayer = buildPlayer(
@@ -2280,6 +2306,7 @@ class PlaybackService : MediaLibraryService() {
             transitionFilterB,
             loudnessB,
             karaokeB,
+            analysisTapB,
             ownsSession = false,
         )
         player = exoPlayer
@@ -2294,6 +2321,15 @@ class PlaybackService : MediaLibraryService() {
             ?.mapTo(connectedBluetoothSinks) { it.id }
         audioManager?.registerAudioDeviceCallback(outputDeviceCallback, null)
         applyOutputRoute()
+        engineController.start()
+        syncAnalysisTapState()
+        scope.launch {
+            engineDeviceTracker.activeDevice.collect { identity ->
+                engineController.onActiveDeviceChanged(identity)
+            }
+        }
+        engineDeviceTracker.refreshNow()
+        engineController.refreshRuntime()
 
         AppSettings.audioSessionId.value = exoPlayer.audioSessionId
         applySettings(exoPlayer)
@@ -3369,6 +3405,7 @@ class PlaybackService : MediaLibraryService() {
         val heldFilter = activeFilter
         activeFilter = spareFilter
         spareFilter = heldFilter
+        syncAnalysisTapState()
 
         incoming.addListener(playbackListener)
         incoming.addAnalyticsListener(formatListener)
@@ -4701,9 +4738,10 @@ class PlaybackService : MediaLibraryService() {
         filter: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
         karaoke: KaraokeProcessor,
+        analysis: AnalysisTap,
         ownsSession: Boolean,
     ): ExoPlayer = ExoPlayer.Builder(this)
-        .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness, karaoke))
+        .setRenderersFactory(silenceSkippingRenderers(spatial, equalizer, filter, loudness, karaoke, analysis))
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
         .setLoadControl(farBufferingLoadControl())
         .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ ownsSession)
@@ -4740,6 +4778,7 @@ class PlaybackService : MediaLibraryService() {
         val heldFilter = activeFilter
         activeFilter = spareFilter
         spareFilter = heldFilter
+        syncAnalysisTapState()
         incoming.addListener(playbackListener)
         incoming.addAnalyticsListener(formatListener)
         adoptFormatOf(incoming)
@@ -8398,6 +8437,7 @@ class PlaybackService : MediaLibraryService() {
         transition: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
         karaoke: KaraokeProcessor,
+        analysis: AnalysisTap,
     ) = object : FfmpegFallbackRenderersFactory(this) {
         init {
             // Do not force PCM_FLOAT onto an OEM speaker mixer merely because
@@ -8478,7 +8518,7 @@ class PlaybackService : MediaLibraryService() {
             // them for the same reason: it belongs to the listener and
             // the whole session, while the transition filter belongs to
             // one handoff and has to have the last word on it.
-            val dspChain = DspChain(spatial, equalizer, transition, loudness, karaoke)
+            val dspChain = DspChain(spatial, equalizer, transition, loudness, karaoke, analysis)
             val precision = PrecisionAudioSink(
                 delegate = defaultSink,
                 dspChain = dspChain,
@@ -8577,6 +8617,7 @@ class PlaybackService : MediaLibraryService() {
         }
         val btTelemetry = if (routeKind == AudioRouting.Kind.BLUETOOTH) bluetoothTracker.telemetry.value else null
 
+        engineDeviceTracker.requestRefresh()
         AudioOutputStatus.publish(
             manager = manager,
             requestedPcmMode = AppSettings.outputPcmMode.value,
@@ -8735,6 +8776,7 @@ class PlaybackService : MediaLibraryService() {
             transitionFilterA,
             loudnessA,
             karaokeA,
+            analysisTapA,
             ownsSession = true,
         )
         val newSpare = buildPlayer(
@@ -8743,8 +8785,10 @@ class PlaybackService : MediaLibraryService() {
             transitionFilterB,
             loudnessB,
             karaokeB,
+            analysisTapB,
             ownsSession = false,
         )
+        syncAnalysisTapState()
         player = newActive
         spare = newSpare
         newSpare.audioSessionId = newActive.audioSessionId
@@ -8984,6 +9028,24 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.equalizerBands,
             ) { }.collect { applyEqualizer() }
         }
+        scope.launch {
+            AudioOutputStatus.current.collect {
+                engineController.refreshRuntime()
+                syncAnalysisTapState()
+            }
+        }
+        scope.launch {
+            AppSettings.bitPerfectMode.collect {
+                engineController.refreshRuntime()
+                syncAnalysisTapState()
+            }
+        }
+        scope.launch {
+            AppSettings.spatialAudio.collect { engineController.refreshRuntime() }
+        }
+        scope.launch {
+            AppSettings.outputPcmMode.collect { engineController.refreshRuntime() }
+        }
     }
 
     /**
@@ -9010,8 +9072,88 @@ class PlaybackService : MediaLibraryService() {
             EqualizerMode.MANUAL -> manualCurve(AppSettings.equalizerBands.value)
         }
         val balance = AppSettings.equalizerBalance.value
-        equalizerProcessorA.setTuning(enabled, curve, balance)
-        equalizerProcessorB.setTuning(enabled, curve, balance)
+        engineController.setUserEq(enabled, curve, balance)
+        if (enabled && AppSettings.equalizerMode.value == EqualizerMode.MANUAL) {
+            engineController.onManualEqChanged(AppSettings.equalizerBands.value)
+        }
+    }
+
+    private fun buildEngineController(): AudioEngineController {
+        val controller = AudioEngineController(
+            scope = scope,
+            prefs = SharedPrefsEngineStore(this),
+            tasteRepository = DeviceTasteRepository(filesDir),
+            catalogLoader = { AutoEqCatalog.load(applicationContext) },
+            runtimeProbe = { EngineRuntimeProbes(pcm = probePcmOutput(), spatial = probeSpatialOutput()) },
+            activeTapProvider = { activeAnalysisTap() },
+            isPlayingProvider = { player?.isPlaying == true },
+            onBypassChanged = { syncAnalysisTapState() },
+        )
+        controller.attachTuningApplier { enabled, curve, balance ->
+            equalizerProcessorA.setTuning(enabled, curve, balance)
+            equalizerProcessorB.setTuning(enabled, curve, balance)
+        }
+        return controller
+    }
+
+    private fun activeAnalysisTap(): AnalysisTap =
+        if (activeFilter === transitionFilterA) analysisTapA else analysisTapB
+
+    private fun syncAnalysisTapState() {
+        val bypassed = AppSettings.bitPerfectMode.value != BitPerfectMode.OFF ||
+            !AudioOutputStatus.current.value.dspAvailable
+        val active = activeFilter
+        analysisTapA.enabled = !bypassed && active === transitionFilterA
+        analysisTapB.enabled = !bypassed && active === transitionFilterB
+    }
+
+    private fun probePcmOutput(): PcmProbeResult {
+        val status = AudioOutputStatus.current.value
+        val bitPerfectActive = AppSettings.bitPerfectMode.value != BitPerfectMode.OFF
+        val passthrough = !status.dspAvailable
+        val encoding = when (status.actualEncoding) {
+            AudioFormat.ENCODING_PCM_FLOAT -> "Float32"
+            AudioFormat.ENCODING_PCM_16BIT -> "PCM16"
+            AudioFormat.ENCODING_PCM_24BIT_PACKED -> "PCM24"
+            AudioFormat.ENCODING_PCM_32BIT -> "PCM32"
+            null -> if (status.actualSampleRateHz != null) "unknown" else "not opened"
+            else -> "PCM (${status.actualEncoding})"
+        }
+        val bypassReason = when {
+            bitPerfectActive -> "bypassed: bit-perfect"
+            passthrough -> "bypassed: compressed passthrough"
+            else -> null
+        }
+        return PcmProbeResult(
+            opened = status.actualEncoding != null || status.actualSampleRateHz != null,
+            encoding = encoding,
+            sampleRateHz = status.actualSampleRateHz,
+            isFloat = status.actualEncoding == AudioFormat.ENCODING_PCM_FLOAT,
+            bitPerfectActive = bitPerfectActive,
+            dspBypassed = bitPerfectActive || passthrough,
+            bypassReason = bypassReason,
+        )
+    }
+
+    private fun probeSpatialOutput(): SpatialProbeResult {
+        var spatializerAvailable = false
+        var headTrackerAvailable = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S_V2) {
+            runCatching {
+                val spatializer = audioManager?.spatializer
+                if (spatializer != null) {
+                    spatializerAvailable = spatializer.isAvailable
+                    headTrackerAvailable = spatializerAvailable && spatializer.isHeadTrackerAvailable
+                }
+            }
+        }
+        return SpatialProbeResult(
+            spatializerAvailable = spatializerAvailable,
+            headTrackerAvailable = headTrackerAvailable,
+            widenerEnabled = spatialAudioProcessorA.widenerActive,
+            crossfeedEnabled = spatialAudioProcessorA.crossfeedActive,
+            crossfeedGain = spatialAudioProcessorA.crossfeedAmount,
+        )
     }
 
     /**
@@ -9580,6 +9722,8 @@ class PlaybackService : MediaLibraryService() {
         closeAudioEffectSession()
         bluetoothTracker.stop()
         audioManager?.unregisterAudioDeviceCallback(outputDeviceCallback)
+        engineDeviceTracker.cancel()
+        runCatching { engineController.close() }
         partySync?.stop()
         partySync = null
         player?.let {
