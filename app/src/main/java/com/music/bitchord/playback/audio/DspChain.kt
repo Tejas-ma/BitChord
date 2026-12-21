@@ -1,7 +1,5 @@
 package com.music.bitchord.playback.audio
 
-import android.util.Log
-import com.music.bitchord.BuildConfig
 import com.music.bitchord.playback.EqualizerProcessor
 import com.music.bitchord.playback.KaraokeProcessor
 import com.music.bitchord.playback.LoudnessProcessor
@@ -39,13 +37,18 @@ class DspChain(
     val loudness: LoudnessProcessor = LoudnessProcessor(),
     /** First: the vocal mask was computed from the track as decoded, before any shaping. */
     val karaoke: KaraokeProcessor = KaraokeProcessor(),
+    /**
+     * Read-only live tonal tap. Sits before every other stage (including the
+     * equaliser) so EQ changes never feed back into the measurement.
+     */
+    val analysis: AnalysisTap = AnalysisTap(),
 ) : FloatAudioProcessor {
 
     private var currentSampleRate: Int = 0
-    private var processCounter: Long = 0L
 
     override fun configure(sampleRate: Int, channelCount: Int) {
         this.currentSampleRate = sampleRate
+        analysis.configure(sampleRate, channelCount)
         karaoke.configure(sampleRate, channelCount)
         spatial.configure(sampleRate, channelCount)
         equalizer.configure(sampleRate, channelCount)
@@ -62,26 +65,8 @@ class DspChain(
     override fun process(block: AudioBlock) {
         if (block.frameCount == 0) return
 
-        if (BuildConfig.DEBUG) {
-            processCounter++
-            if (processCounter == 1L || processCounter % 500L == 0L) {
-                try {
-                    val count = processCounter
-                    val frames = block.frameCount
-                    val sr = currentSampleRate
-                    val spatialOn = spatial.enabled
-                    val eqOn = equalizer.isEnabled
-                    val transitionOn = transition.isFiltering
-                    Log.d(
-                        TAG,
-                        "process() #$count frames=$frames sr=$sr " +
-                            "spatial=$spatialOn eq=$eqOn transition=$transitionOn",
-                    )
-                } catch (_: Throwable) {
-                }
-            }
-        }
-
+        // Analysis tap first, on the decoded signal before any shaping.
+        analysis.process(block)
         karaoke.process(block)
         spatial.process(block)
         equalizer.process(block)
@@ -102,6 +87,7 @@ class DspChain(
 
     @Suppress("DEPRECATION")
     override fun flush() {
+        analysis.flush()
         karaoke.flush()
         spatial.flush()
         equalizer.flush()
@@ -110,7 +96,7 @@ class DspChain(
     }
 
     override fun reset() {
-        processCounter = 0L
+        analysis.reset()
         karaoke.reset()
         spatial.reset()
         equalizer.reset()
@@ -118,9 +104,6 @@ class DspChain(
         loudness.reset()
     }
 
-    companion object {
-        private const val TAG = "DspChain"
-    }
 }
 
 /** Whether any stage can lift the mix past full scale and needs the limiter. */
