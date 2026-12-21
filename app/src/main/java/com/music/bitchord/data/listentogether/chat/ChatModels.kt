@@ -80,6 +80,42 @@ enum class SendResult {
     Empty,
     TooLong,
     NotConnected,
+
+    /** Too many frames are waiting: this message would wait more than 5 s. */
+    RateLimited,
+}
+
+/** Why the party refused to give this device the key. */
+enum class KeyRefuseReason {
+    /** The room is private: the invite link is the only way in. */
+    NeedsInviteLink,
+
+    /** The host said no. */
+    Declined,
+
+    /** Any other refusal. */
+    Other,
+}
+
+/** What the key sharing of the current party has done so far. */
+sealed interface KeyStatus {
+    /** No encrypted chat in this party, or no session yet. */
+    data object Idle : KeyStatus
+
+    /** Asking for the key; the answer can still come. */
+    data object Waiting : KeyStatus
+
+    /** A key is held. [version] is null when the link did not carry one. */
+    data class Received(val version: Int?) : KeyStatus
+
+    /** The party refused the key. */
+    data class Refused(val reason: KeyRefuseReason) : KeyStatus
+
+    /** Every attempt was answered with nothing. */
+    data object NoKey : KeyStatus
+
+    /** The server's frame limit is too small for the handshake. */
+    data object ServerLimitTooLow : KeyStatus
 }
 
 /** Something the chat engine reports to the UI. */
@@ -93,4 +129,10 @@ sealed interface ChatEvent {
 
     /** A room key was set. */
     data object KeyAccepted : ChatEvent
+
+    /** A member asked this device for the key, and the policy is ASK. */
+    data class KeyRequested(val memberId: String, val displayName: String) : ChatEvent
+
+    /** The safety code of the current key, for people to compare in person. */
+    data class SafetyCode(val code: String) : ChatEvent
 }

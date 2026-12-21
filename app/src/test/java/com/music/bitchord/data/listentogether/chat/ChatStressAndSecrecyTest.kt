@@ -44,7 +44,9 @@ class ChatStressAndSecrecyTest {
     @Test
     fun `concurrent receive send and errors do not crash or lose updates`() {
         val ids = AtomicLong(0)
-        val box = ChatInbox(clock = { 1_000L }, nextLocalId = { ids.incrementAndGet() })
+        // The send budget refills with time, so this test moves its clock forward.
+        val now = AtomicLong(1_000L)
+        val box = ChatInbox(clock = { now.get() }, nextLocalId = { ids.incrementAndGet() })
         box.onWelcome(setOf("chat", "chat-e2ee"), code, null, selfId)
         box.setKey(key)
 
@@ -85,6 +87,7 @@ class ChatStressAndSecrecyTest {
         }
         launch {
             for (i in 0 until perThread) {
+                now.addAndGet(1_500L)
                 when (box.sendChat("encrypted $i") { sentCount.incrementAndGet(); true }) {
                     SendResult.Sent -> Unit
                     else -> errors.add(IllegalStateException("send failed"))

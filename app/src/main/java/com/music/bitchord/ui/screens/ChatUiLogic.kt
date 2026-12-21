@@ -147,6 +147,7 @@ fun sendResultToNotice(result: SendResult): ChatNotice? = when (result) {
     SendResult.EncryptionUnavailable -> ChatNotice.EncryptionUnavailable
     SendResult.NeedsKey -> ChatNotice.NeedsKey
     SendResult.NotConnected -> ChatNotice.NotConnected
+    SendResult.RateLimited -> ChatNotice.RateLimited
 }
 
 fun rejectionToNotice(code: String): ChatNotice? = when (code) {
@@ -162,6 +163,7 @@ fun chatEventToNotice(event: ChatEvent): ChatNotice? = when (event) {
     is ChatEvent.Rejected -> rejectionToNotice(event.code)
     ChatEvent.KeyMissing -> ChatNotice.NeedsKey
     ChatEvent.KeyAccepted -> null
+    is ChatEvent.KeyRequested, is ChatEvent.SafetyCode -> null
 }
 
 private val CHAT_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")

@@ -261,6 +261,7 @@ private fun ListenTogetherChatScreen(
                 }
                 ChatEvent.KeyMissing -> currentShowNotice(ChatNotice.NeedsKey)
                 is ChatEvent.Rejected -> chatEventToNotice(event)?.let { currentShowNotice(it) }
+                is ChatEvent.KeyRequested, is ChatEvent.SafetyCode -> Unit
             }
         }
     }

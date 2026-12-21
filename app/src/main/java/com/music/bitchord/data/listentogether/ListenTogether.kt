@@ -289,7 +289,7 @@ object ListenTogether {
     /** The signed server list state: Off, Ok or Failed. */
     val registryStatus: StateFlow<RegistryStatus> get() = registryClient?.status ?: registryStatusOff
 
-    val chat = ChatInbox(onDiagnostic = ChatDiagnosticsLog::log)
+    val chat = ChatInbox(scope = scope, onDiagnostic = ChatDiagnosticsLog::log)
 
     /**
      * A server the user has pointed this install at instead of the built-in one.
@@ -1452,6 +1452,7 @@ object ListenTogether {
                     selfMemberId = _state.value.you?.memberId,
                     welcomeKeys = frame.keys.toList(),
                     featuresSummary = parsedFeatures.summary,
+                    send = { outgoing -> send(outgoing); true },
                 )
             }
 
@@ -1525,6 +1526,7 @@ object ListenTogether {
                             ?: current.you,
                     )
                 }
+                chat.onMembers(members, _state.value.you?.memberId, members.firstOrNull { it.isHost }?.memberId)
             }
 
             "activity" -> {
