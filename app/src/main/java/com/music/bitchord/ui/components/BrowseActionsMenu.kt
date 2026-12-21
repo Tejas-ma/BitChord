@@ -139,12 +139,12 @@ fun BrowseActionsMenu(
     /** Null unless [hasCustomCover] and the playlist is editable. */
     onRemoveCustomCover: (() -> Unit)? = null,
     /**
-     * Whether this album or playlist already draws a custom PNG title logo.
+     * Whether this album or playlist already draws a custom PNG or GIF title logo.
      * Independent of [hasCustomCover]: a release can have one, both, or
      * neither.
      */
     hasCustomTitleLogo: Boolean = false,
-    /** Set custom PNG title logo; null where the collection cannot be edited here. */
+    /** Set custom PNG or GIF title logo; null where the collection cannot be edited here. */
     onSetCustomTitleLogo: (() -> Unit)? = null,
     /** Null unless [hasCustomTitleLogo]. */
     onRemoveCustomTitleLogo: (() -> Unit)? = null,

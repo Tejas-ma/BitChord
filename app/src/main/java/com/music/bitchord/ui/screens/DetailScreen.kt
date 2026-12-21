@@ -135,6 +135,7 @@ import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.PlaylistCover
 import com.music.bitchord.data.PlaylistCoverStore
 import com.music.bitchord.data.TitleLogoStore
+import com.music.bitchord.ui.components.TitleLogoImage
 import com.music.bitchord.data.matchesSearch
 import com.music.bitchord.data.sortedForLibrary
 import com.music.bitchord.data.useTrackTags
@@ -1002,7 +1003,7 @@ private fun ReleaseHeader(
     var customCoverFailed by remember(customFile?.absolutePath, coverVersion) { mutableStateOf(false) }
     val useCustomCover = customFile != null && !customCoverFailed
     val context = LocalPlatformContext.current
-    // A custom PNG title logo for this album, playlist or local album. Read
+    // A custom PNG or GIF title logo for this album, playlist or local album. Read
     // through the store's collected map so setting or removing one redraws the
     // header without reopening the page. Drawn in both header layouts: over the
     // full-bleed art and in the framed sleeve layout, bounded so it never
@@ -1010,19 +1011,6 @@ private fun ReleaseHeader(
     val titleLogos by TitleLogoStore.logos.collectAsStateWithLifecycle()
     val titleLogo = remember(page.browseId, titleLogos) {
         TitleLogoStore.logoFor(page.browseId)?.takeIf { File(it.path).isFile }
-    }
-    val titleLogoModel: Any? = remember(titleLogo?.path, titleLogo?.hash) {
-        titleLogo?.let { logo ->
-            // Keyed on the hash for the same reason a cover is: the path is
-            // unchanged when a logo is replaced, and Coil would otherwise keep
-            // drawing the previous bitmap from memory.
-            val key = "title-logo:${logo.path}:${logo.hash}"
-            ImageRequest.Builder(context)
-                .data(File(logo.path))
-                .memoryCacheKey(key)
-                .diskCacheKey(key)
-                .build()
-        }
     }
     val coverModel: Any? = remember(customFile, coverVersion, useCustomCover, page.thumbnailUrl) {
         if (useCustomCover && customFile != null) {
@@ -1163,7 +1151,7 @@ private fun ReleaseHeader(
         }
 
         Spacer(Modifier.height(20.dp))
-        if (titleLogoModel != null) {
+        if (titleLogo != null) {
             // `ContentScale.Fit` inside a bounded box: a wide wordmark gets the
             // page's width, a tall one stops at the height cap rather than
             // running into the credit line below. The description carries the
@@ -1184,8 +1172,8 @@ private fun ReleaseHeader(
                     .heightIn(max = logoMaxHeight),
                 contentAlignment = Alignment.Center,
             ) {
-                AsyncImage(
-                    model = titleLogoModel,
+                TitleLogoImage(
+                    logo = titleLogo,
                     contentDescription = page.title,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
