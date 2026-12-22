@@ -170,15 +170,32 @@
           the same state survives, and the width- and height-aware branches
           in NowPlayingScreen.kt decide the new layout.
 
-          uiMode is deliberately *not* in the list: a day/night change should
-          still recreate the Activity so the theme is rebuilt from resources.
+          uiMode is in the list for DeX: entering and leaving desktop mode
+          changes only the UI type, and a restart there would drop the whole
+          session. A day/night change still recreates the Activity, and
+          MainActivity.onConfigurationChanged asks for that itself, but only
+          when the night bit moved. density comes with uiMode on DeX: the
+          phone and the monitor report different densities for the same
+          Activity, which is a rebuild of the layouts at that density rather
+          than an Activity restart.
         -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"
             android:theme="@style/Theme.BitChord">
+            <!-- DeX opens the app in a free window this size, rather than at
+                 the phone's shape stretched over the monitor. -->
+            <layout
+                android:defaultWidth="1000dp"
+                android:defaultHeight="700dp" />
+            <!-- DeX keeps the process alive while the phone screen is off, so
+                 a monitor-only session keeps playing. -->
+            <meta-data
+                android:name="com.samsung.android.multidisplay.keep_process_alive"
+                android:value="true" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <!--

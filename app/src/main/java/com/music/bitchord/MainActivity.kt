@@ -591,6 +591,21 @@ class MainActivity : AppCompatActivity() {
         handleDacVolumeKey(event) || super.dispatchKeyEvent(event)
 
     /**
+     * uiMode and density are handled in place so entering DeX or moving the
+     * window to the monitor does not restart the session. The one change that
+     * still needs a rebuild is day/night, because the theme is read from the
+     * resources once at start. Everything else is recomposed.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        // Read the old mode before super updates the resources.
+        val before = resources.configuration.uiMode
+        super.onConfigurationChanged(newConfig)
+        if (com.music.bitchord.ui.desktop.nightModeChanged(before, newConfig.uiMode)) {
+            recreate()
+        }
+    }
+
+    /**
      * Requests a window refresh rate without forcing a display mode or
      * resolution. Android may still lower it for temperature, battery state or
      * hardware limits, which is why Settings describes this as a preference.
