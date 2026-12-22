@@ -9265,7 +9265,7 @@ class PlaybackService : MediaLibraryService() {
         dspChainA?.applySettings(settings, musicVol, playerVol)
         dspChainB?.applySettings(settings, musicVol, playerVol)
         val chain = dspChainA ?: dspChainB
-        val routeHint = status.routeKind == AudioRouting.Kind.WIRED || status.routeKind == AudioRouting.Kind.USB
+        val routeHint = AudioRouting.canUsuallyReproduceSubBass(status.routeKind)
         DspStatusBus.publish(
             chain?.statusSnapshot(bypassReason, routeHint)
                 ?: DspStatus(bypassReason = bypassReason, subBassRouteHint = routeHint),
