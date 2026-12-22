@@ -33,14 +33,16 @@ class AudioPrecisionTest {
     }
 
     @Test
-    fun `a sample already on the 16-bit grid is never dithered`() {
-        // A 16-bit source decoded to float lands exactly on the grid; dither
-        // there would only add noise to an otherwise bit-exact stream.
+    fun `an on-grid sample is exact without dither and dithered when requested`() {
+        // Without dither a 16-bit source decoded to float round-trips exactly.
+        // When a DSP stage is active the caller requests dither even on-grid.
         var call = 0
-        val noisy = { if (call++ % 2 == 0) 0f else 1f } // would subtract a whole LSB
+        val noisy = { if (call++ % 2 == 0) 0f else 1f } // subtracts one LSB when dithering
         for (value in listOf(16384, -16384, 1, -1, 32767, -32768, 12345)) {
             val f = value / 32768f
-            assertEquals(value.toShort(), PcmBoundary.clamp16FromFloat(f, dither = true, noise = noisy))
+            assertEquals(value.toShort(), PcmBoundary.clamp16FromFloat(f, dither = false))
+            val expected = (value - 1).coerceIn(-32768, 32767).toShort()
+            assertEquals(expected, PcmBoundary.clamp16FromFloat(f, dither = true, noise = noisy))
         }
     }
 

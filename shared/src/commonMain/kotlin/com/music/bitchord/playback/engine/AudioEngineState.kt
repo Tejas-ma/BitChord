@@ -1,0 +1,78 @@
+package com.music.bitchord.playback.engine
+
+/** Active output device as exposed to the engine state. */
+data class ActiveDeviceState(
+    val displayName: String,
+    val deviceKey: String,
+    val category: DeviceCategory,
+)
+
+/** Current AutoEQ match/selection for the active device. */
+data class AutoEqMatchState(
+    val profileId: String? = null,
+    val profileName: String? = null,
+    val confidence: Float = 0f,
+    /** True when the listener picked the profile by hand (remembered per deviceKey). */
+    val manual: Boolean = false,
+    /** True when a profile is currently applied as the device baseline. */
+    val applied: Boolean = false,
+)
+
+/** Smoothed live tonal vector and whether a usable measurement exists. */
+data class TonalSummaryState(
+    val smoothedVectorDb: List<Float> = emptyList(),
+    val available: Boolean = false,
+)
+
+/** Per-device learner status. */
+data class LearnedTasteState(
+    val active: Boolean = false,
+    val adjustmentCount: Int = 0,
+    val confidence: Float = 0f,
+)
+
+/**
+ * PCM output status derived from what the output actually opened, plus whether
+ * DSP/EQ/analysis/learning are bypassed.
+ */
+data class PcmOutputState(
+    val opened: Boolean = false,
+    /** "Float32", "PCM16", "unknown" or "not opened". */
+    val encoding: String = "not opened",
+    val sampleRateHz: Int? = null,
+    val isFloat: Boolean = false,
+    val is16Bit: Boolean = false,
+    val bitPerfect: Boolean = false,
+    val dspBypassed: Boolean = false,
+    val bypassReason: String? = null,
+)
+
+/**
+ * Read-only spatial status. No head-tracking processing is performed by the
+ * engine; these flags only report platform availability and the current
+ * widener/crossfeed state.
+ */
+data class SpatialState(
+    val spatializerAvailable: Boolean = false,
+    val headTrackerAvailable: Boolean = false,
+    val widenerEnabled: Boolean = false,
+    val crossfeedEnabled: Boolean = false,
+    val crossfeedGain: Float = 0f,
+)
+
+/** Everything the audio engine exposes to the rest of the app. */
+data class AudioEngineState(
+    val activeDevice: ActiveDeviceState? = null,
+    val autoEqMatch: AutoEqMatchState? = null,
+    val tonalSummary: TonalSummaryState = TonalSummaryState(),
+    val learnedTaste: LearnedTasteState = LearnedTasteState(),
+    val pcm: PcmOutputState = PcmOutputState(),
+    val spatial: SpatialState = SpatialState(),
+    /** Null when active; "bypassed: ..." when a bit-perfect mode or passthrough is active. */
+    val engineBypassReason: String? = null,
+    val autoEqEnabled: Boolean = true,
+    val autoStrengthPercent: Float = 50f,
+    val learnedTasteEnabled: Boolean = true,
+) {
+    val isBypassed: Boolean get() = engineBypassReason != null
+}

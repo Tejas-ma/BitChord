@@ -5,9 +5,10 @@
 | `signalsmith-stretch/` | https://github.com/Signalsmith-Audio/signalsmith-stretch | 1.3.2 (`88061fd4`) | MIT (`LICENSE.txt`) |
 | `signalsmith-linear/` | https://github.com/Signalsmith-Audio/linear | 0.6.6 | MIT (`LICENSE.txt`) |
 
-Copied verbatim; the Automix loop mix (`native/loopmix/`) is the only user.
-Signalsmith Stretch includes `signalsmith-linear/stft.h`, which resolves
-against this folder.
+Copied verbatim. Users: the Automix loop mix (`native/loopmix/`), which pulls
+`signalsmith-linear/stft.h` in through Signalsmith Stretch, and the native
+impulse-response convolver (`native/convolver/`), which uses
+`signalsmith-linear/fft.h` (`SimpleFFT`).
 
 ## Fetched at build time
 

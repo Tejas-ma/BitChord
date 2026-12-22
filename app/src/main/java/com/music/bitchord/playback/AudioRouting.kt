@@ -98,6 +98,17 @@ object AudioRouting {
         _selectedId.value = null
     }
 
+    /**
+     * Read-only hint: can this output kind usually reproduce sub-60 Hz content?
+     * Wired, USB and HDMI sinks usually can; phone speakers and Bluetooth
+     * earbuds/small speakers usually cannot. The UI can use this to warn before
+     * enabling the sub-harmonic stage; it is a hint, not a measurement.
+     */
+    fun canUsuallyReproduceSubBass(kind: Kind): Boolean = when (kind) {
+        Kind.WIRED, Kind.USB, Kind.HDMI -> true
+        Kind.PHONE, Kind.BLUETOOTH, Kind.OTHER -> false
+    }
+
     /** The device matching a chosen id, for handing to the player. */
     fun infoFor(manager: AudioManager, id: Int?): AudioDeviceInfo? {
         if (id == null) return null
