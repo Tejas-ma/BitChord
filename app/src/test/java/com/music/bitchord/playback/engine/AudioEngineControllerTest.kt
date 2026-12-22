@@ -78,6 +78,7 @@ class AudioEngineControllerTest {
         catalog: AutoEqCatalog? = testCatalog(),
         probe: () -> EngineRuntimeProbes = { EngineRuntimeProbes() },
         onBypass: (Boolean) -> Unit = {},
+        clock: () -> Long = { 0L },
     ): Harness {
         val controller = AudioEngineController(
             scope = scope,
@@ -85,6 +86,7 @@ class AudioEngineControllerTest {
             initialCatalog = catalog,
             runtimeProbe = probe,
             onBypassChanged = onBypass,
+            clockMs = clock,
             controlDispatcher = dispatcher,
             ioDispatcher = dispatcher,
             glideSteps = 6,
@@ -282,6 +284,56 @@ class AudioEngineControllerTest {
         h.controller.setAutoStrength(-5f)
         assertEquals(0f, h.controller.state.value.autoStrengthPercent, 0f)
         assertEquals(2, h.controller.listDeviceProfiles().size)
+    }
+
+    @Test
+    fun `output volume drops only count within five seconds of an automatic EQ change`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        var now = 1_000L
+        val h = build(backgroundScope, dispatcher, clock = { now })
+        h.controller.start()
+        h.controller.onActiveDeviceChanged(xm5)
+
+        // Three windows with a large band-0 imbalance trigger an automatic EQ change at t = 1000.
+        val levels = FloatArray(10) { -30f }
+        levels[0] = -18f
+        repeat(3) {
+            h.controller.processAnalysisWindow(levels)
+            advanceTimeBy(400)
+            runCurrent()
+        }
+        assertEquals(0, h.controller.learnerSampleCount())
+
+        // A volume rise is not a drop.
+        now = 3_000L
+        h.controller.onOutputVolumeChanged(5f, 7f)
+        assertEquals(0, h.controller.learnerSampleCount())
+
+        // 5001 ms after the automatic change is outside the 5 s window.
+        now = 6_001L
+        h.controller.onOutputVolumeChanged(15f, 10f)
+        assertEquals(0, h.controller.learnerSampleCount())
+
+        // A second automatic EQ change at t = 7000 (policy returns to flat).
+        now = 7_000L
+        val flat = FloatArray(10) { -30f }
+        repeat(3) {
+            h.controller.processAnalysisWindow(flat, dtSeconds = 50f)
+            advanceTimeBy(400)
+            runCurrent()
+        }
+
+        // A drop 4 s later counts, and only once per automatic change.
+        now = 11_000L
+        h.controller.onOutputVolumeChanged(15f, 10f)
+        assertEquals(1, h.controller.learnerSampleCount())
+        h.controller.onOutputVolumeChanged(10f, 8f)
+        assertEquals(1, h.controller.learnerSampleCount())
+
+        // 5001 ms after that automatic change is too late again.
+        now = 12_001L
+        h.controller.onOutputVolumeChanged(10f, 6f)
+        assertEquals(1, h.controller.learnerSampleCount())
     }
 
     @Test

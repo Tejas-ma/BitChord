@@ -82,6 +82,10 @@ class LoudnessProcessor {
      */
     var holdLimiter = false
 
+    /** True while the last processed block was scaled or limited. */
+    var isActive: Boolean = false
+        private set
+
     private var sampleRate = 0
     private var channelCount = 0
     private var currentGain = 1f
@@ -124,6 +128,7 @@ class LoudnessProcessor {
     fun flush() {
         reduction = 1f
         snap = true
+        isActive = false
     }
 
     fun reset() {
@@ -131,6 +136,7 @@ class LoudnessProcessor {
         channelCount = 0
         reduction = 1f
         snap = true
+        isActive = false
     }
 
     fun process(block: AudioBlock) {
@@ -160,9 +166,11 @@ class LoudnessProcessor {
             currentGain = 1f
             currentTrim = 1f
             reduction = 1f
+            isActive = false
             return
         }
 
+        isActive = true
         val samples = block.samples
         var gain = currentGain
         var trim = currentTrim

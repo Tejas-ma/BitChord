@@ -83,6 +83,9 @@ import kotlinx.coroutines.guava.future
 import android.os.Build
 import com.music.bitchord.playback.audio.AnalysisTap
 import com.music.bitchord.playback.audio.DspChain
+import com.music.bitchord.playback.dsp.CrossfeedPreset
+import com.music.bitchord.playback.dsp.DspStatus
+import com.music.bitchord.playback.dsp.DspStatusBus
 import com.music.bitchord.playback.engine.ActiveDeviceTracker
 import com.music.bitchord.playback.engine.AudioEngineController
 import com.music.bitchord.playback.engine.AutoEqCatalog
@@ -848,6 +851,8 @@ class PlaybackService : MediaLibraryService() {
     private val karaokeB = KaraokeProcessor()
     private val analysisTapA = AnalysisTap()
     private val analysisTapB = AnalysisTap()
+    @Volatile private var dspChainA: DspChain? = null
+    @Volatile private var dspChainB: DspChain? = null
     private val engineController: AudioEngineController by lazy { buildEngineController() }
     private val engineDeviceTracker: ActiveDeviceTracker by lazy {
         ActiveDeviceTracker(scope) {
@@ -2388,6 +2393,12 @@ class PlaybackService : MediaLibraryService() {
             android.content.IntentFilter(CAR_CONNECTION_UPDATED),
             androidx.core.content.ContextCompat.RECEIVER_EXPORTED,
         )
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            volumeChangeReceiver,
+            android.content.IntentFilter(VOLUME_CHANGED_ACTION),
+            androidx.core.content.ContextCompat.RECEIVER_EXPORTED,
+        )
         refreshCarConnection()
         scope.launch {
             ListenTogether.state
@@ -2845,6 +2856,24 @@ class PlaybackService : MediaLibraryService() {
 
     private val carConnectionReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = refreshCarConnection()
+    }
+
+    /**
+     * Real user volume changes on the music stream (hardware keys, system
+     * volume panel, Bluetooth absolute volume). Runs on the main thread, never
+     * on the audio thread. The controller ignores increases and only counts a
+     * drop within 5 s of an automatic EQ change.
+     */
+    private val volumeChangeReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != VOLUME_CHANGED_ACTION) return
+            if (intent.getIntExtra(EXTRA_VOLUME_STREAM_TYPE, -1) != AudioManager.STREAM_MUSIC) return
+            val previous = intent.getIntExtra(EXTRA_PREV_VOLUME_STREAM_VALUE, -1)
+            val current = intent.getIntExtra(EXTRA_VOLUME_STREAM_VALUE, -1)
+            if (previous < 0 || current < 0 || current >= previous) return
+            engineController.onOutputVolumeChanged(previous.toFloat(), current.toFloat())
+            applyDspSettings()
+        }
     }
 
     private fun refreshCarConnection() {
@@ -8519,6 +8548,8 @@ class PlaybackService : MediaLibraryService() {
             // the whole session, while the transition filter belongs to
             // one handoff and has to have the last word on it.
             val dspChain = DspChain(spatial, equalizer, transition, loudness, karaoke, analysis)
+            if (spatial === spatialAudioProcessorA) dspChainA = dspChain else dspChainB = dspChain
+            applyDspSettings()
             val precision = PrecisionAudioSink(
                 delegate = defaultSink,
                 dspChain = dspChain,
@@ -8931,10 +8962,17 @@ class PlaybackService : MediaLibraryService() {
         BitPerfectOutput.watch(this)
         scope.launch {
             var available = false
+            var previousDacLevel: Float? = null
             DacVolume.level.collect { level ->
                 val now = level != null
                 activeSessionPlayer?.onDacVolumeChanged(routeChanged = now != available)
                 available = now
+                val previous = previousDacLevel
+                if (previous != null && level != null && level < previous) {
+                    engineController.onOutputVolumeChanged(previous, level)
+                }
+                previousDacLevel = level
+                applyDspSettings()
             }
         }
         UsbDirectDevices.onChanged = {
@@ -9030,21 +9068,50 @@ class PlaybackService : MediaLibraryService() {
         }
         scope.launch {
             AudioOutputStatus.current.collect {
+                applyDspSettings()
                 engineController.refreshRuntime()
                 syncAnalysisTapState()
             }
         }
         scope.launch {
             AppSettings.bitPerfectMode.collect {
+                applyDspSettings()
                 engineController.refreshRuntime()
                 syncAnalysisTapState()
             }
         }
         scope.launch {
-            AppSettings.spatialAudio.collect { engineController.refreshRuntime() }
+            AppSettings.spatialAudio.collect {
+                applyDspSettings()
+                engineController.refreshRuntime()
+            }
         }
         scope.launch {
-            AppSettings.outputPcmMode.collect { engineController.refreshRuntime() }
+            combine<Any, Unit>(
+                AppSettings.crossfeedEnabled,
+                AppSettings.crossfeedPreset,
+                AppSettings.crossfeedCutoffHz,
+                AppSettings.crossfeedLevelDb,
+                AppSettings.loudnessCompEnabled,
+                AppSettings.loudnessCompStrength,
+                AppSettings.loudnessCompReference,
+                AppSettings.transientEnabled,
+                AppSettings.transientAttack,
+                AppSettings.transientSustain,
+                AppSettings.subHarmonicEnabled,
+                AppSettings.subHarmonicLevel,
+                AppSettings.warmthEnabled,
+                AppSettings.warmthModel,
+                AppSettings.warmthDrive,
+                AppSettings.warmthTone,
+                AppSettings.warmthMix,
+            ) { }.collect { applyDspSettings() }
+        }
+        scope.launch {
+            AppSettings.outputPcmMode.collect {
+                applyDspSettings()
+                engineController.refreshRuntime()
+            }
         }
     }
 
@@ -9164,9 +9231,44 @@ class PlaybackService : MediaLibraryService() {
      * processors are kept in lockstep rather than tracking a role swap.
      */
     private fun applySpatialAudioEnabled() {
-        val enabled = AppSettings.spatialAudio.value && !activeTrackIsDolbyAtmos
-        spatialAudioProcessorA.enabled = enabled
-        spatialAudioProcessorB.enabled = enabled
+        applyDspSettings()
+    }
+
+    private fun musicStreamVolumeFraction(): Float {
+        val manager = audioManager ?: return 1f
+        return runCatching {
+            manager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() /
+                manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        }.getOrDefault(1f).coerceIn(0f, 1f)
+    }
+
+    /** Single entry point that swaps one immutable snapshot into both players' chains. */
+    private fun applyDspSettings() {
+        val status = AudioOutputStatus.current.value
+        val bitPerfect = AppSettings.bitPerfectMode.value != BitPerfectMode.OFF
+        val passthrough = !status.dspAvailable
+        val bypassReason = when {
+            bitPerfect -> "bit-perfect"
+            passthrough -> "passthrough"
+            else -> null
+        }
+        val crossfeedOn = AppSettings.crossfeedEnabled.value &&
+            AppSettings.crossfeedPreset.value != CrossfeedPreset.OFF
+        val widener = bypassReason == null &&
+            AppSettings.spatialAudio.value && !activeTrackIsDolbyAtmos && !crossfeedOn
+        spatialAudioProcessorA.enabled = widener
+        spatialAudioProcessorB.enabled = widener
+        val settings = AppSettings.dspSettings(bypassAll = bypassReason != null, widenerEnabled = widener)
+        val musicVol = musicStreamVolumeFraction()
+        val playerVol = (player?.volume ?: 1f).coerceIn(0f, 1f)
+        dspChainA?.applySettings(settings, musicVol, playerVol)
+        dspChainB?.applySettings(settings, musicVol, playerVol)
+        val chain = dspChainA ?: dspChainB
+        val routeHint = status.routeKind == AudioRouting.Kind.WIRED || status.routeKind == AudioRouting.Kind.USB
+        DspStatusBus.publish(
+            chain?.statusSnapshot(bypassReason, routeHint)
+                ?: DspStatus(bypassReason = bypassReason, subBassRouteHint = routeHint),
+        )
     }
 
     /**
@@ -9707,6 +9809,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(carConnectionReceiver) }
+        runCatching { unregisterReceiver(volumeChangeReceiver) }
         crossfade?.cancelAutoMixVisual()
         invalidateQueueUndo()
         queueUndoRestoreBatch = null
@@ -12358,6 +12461,11 @@ class PlaybackService : MediaLibraryService() {
         const val CAR_CONNECTION_STATE = "CarConnectionState"
         const val CAR_CONNECTION_NONE = 0
         const val CAR_CONNECTION_UPDATED = "androidx.car.app.connection.action.CAR_CONNECTION_UPDATED"
+        /** System music-stream volume broadcast and its extras (hidden framework constants). */
+        const val VOLUME_CHANGED_ACTION = "android.media.VOLUME_CHANGED_ACTION"
+        const val EXTRA_VOLUME_STREAM_TYPE = "android.media.EXTRA_VOLUME_STREAM_TYPE"
+        const val EXTRA_VOLUME_STREAM_VALUE = "android.media.EXTRA_VOLUME_STREAM_VALUE"
+        const val EXTRA_PREV_VOLUME_STREAM_VALUE = "android.media.EXTRA_PREV_VOLUME_STREAM_VALUE"
         /** Android Auto's root hint: the pixel size it draws browse artwork at. */
         const val MEDIA_ART_SIZE_HINT = "android.media.extras.MEDIA_ART_SIZE_HINT_PIXELS"
         /** Android Auto's own version of that hint, which is what it actually sends. */

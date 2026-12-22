@@ -401,7 +401,7 @@ class PrecisionAudioSink(
                 sourceBlock = audioBlock,
                 encoding = outEncoding,
                 outputBuffer = outputByteBuffer,
-                dither = outEncoding == PcmEncoding.PCM_16BIT && inEncoding != PcmEncoding.PCM_16BIT,
+                dither = shouldDither16Bit(outEncoding, inEncoding, dspChain.isActive),
             )
             outputByteBuffer.flip()
 
@@ -576,7 +576,12 @@ class PrecisionAudioSink(
             loopNextFrame += frames
             dspChain.process(audioBlock)
             outputByteBuffer.clear()
-            PcmBoundary.encode(sourceBlock = audioBlock, encoding = outEncoding, outputBuffer = outputByteBuffer)
+            PcmBoundary.encode(
+                sourceBlock = audioBlock,
+                encoding = outEncoding,
+                outputBuffer = outputByteBuffer,
+                dither = outEncoding == PcmEncoding.PCM_16BIT,
+            )
             outputByteBuffer.flip()
             val blockUs = loopNextUs
             loopNextUs += Util.sampleCountToDurationUs(frames.toLong(), configuredSampleRate)
@@ -962,5 +967,9 @@ class PrecisionAudioSink(
         }
 
         fun PcmEncoding.toMedia3PcmEncoding(): Int = mapFromPcmEncoding(this)
+
+        /** 16-bit output is dithered on precision reduction or when any DSP stage is active. */
+        fun shouldDither16Bit(outEncoding: PcmEncoding, inEncoding: PcmEncoding, dspActive: Boolean): Boolean =
+            outEncoding == PcmEncoding.PCM_16BIT && (inEncoding != PcmEncoding.PCM_16BIT || dspActive)
     }
 }

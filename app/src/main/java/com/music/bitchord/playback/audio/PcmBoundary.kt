@@ -166,11 +166,10 @@ object PcmBoundary {
         // that actually carry sub-LSB precision.
         if (f == 0f) return 0
         val exact = f * 32768.0f
-        // A sample already on the 16-bit grid loses nothing here: a 16-bit
-        // source decoded to float lands exactly on it, and dithering it would
-        // add noise to a stream that could have been delivered bit-exact.
-        val onGrid = exact == kotlin.math.floor(exact)
-        val jitter = if (dither && !onGrid) noise() - noise() else 0f
+        // Callers pass dither=true only when reducing precision or when a DSP
+        // stage altered the signal (including a 16-bit source), so dither even
+        // on-grid samples there; otherwise the stream stays bit-exact.
+        val jitter = if (dither) noise() - noise() else 0f
         val scaled = exact + jitter
         if (scaled <= -32768.0f) return Short.MIN_VALUE
         if (scaled >= 32767.0f) return Short.MAX_VALUE

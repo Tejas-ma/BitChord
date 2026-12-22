@@ -275,6 +275,9 @@ class AudioEngineController(
 
     fun listDeviceProfiles(): List<AutoEqProfileSummary> = catalog?.summaries().orEmpty()
 
+    /** Sample count of the active device's taste model (test visibility). */
+    internal fun learnerSampleCount(): Int = currentModel?.sampleCount ?: 0
+
     // ---- Runtime state -----------------------------------------------------
 
     /** Re-reads PCM/bit-perfect/spatial status from the service. */

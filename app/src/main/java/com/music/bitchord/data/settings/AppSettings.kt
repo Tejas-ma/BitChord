@@ -25,6 +25,14 @@ import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.playback.AutoMixVisualFeed
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
+import com.music.bitchord.playback.dsp.AnalogWarmthSettings
+import com.music.bitchord.playback.dsp.CrossfeedPreset
+import com.music.bitchord.playback.dsp.CrossfeedSettings
+import com.music.bitchord.playback.dsp.DspSettings
+import com.music.bitchord.playback.dsp.LoudnessCompensationSettings
+import com.music.bitchord.playback.dsp.SubHarmonicSettings
+import com.music.bitchord.playback.dsp.TransientDesignerSettings
+import com.music.bitchord.playback.dsp.WarmthModel
 import com.music.bitchord.ui.player.AutoMixArtworkPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -475,6 +483,58 @@ object AppSettings {
      * us a stereo stream, so there's no Atmos-style source to render.
      */
     val spatialAudio = MutableStateFlow(false)
+
+    // ── New DSP stages (all off by default) ────────────────────────────────
+    val crossfeedEnabled = MutableStateFlow(false)
+    val crossfeedPreset = MutableStateFlow(CrossfeedPreset.OFF)
+    val crossfeedCutoffHz = MutableStateFlow(CrossfeedSettings.DEFAULT_CUTOFF_HZ)
+    val crossfeedLevelDb = MutableStateFlow(CrossfeedSettings.DEFAULT_LEVEL_DB)
+    val loudnessCompEnabled = MutableStateFlow(false)
+    val loudnessCompStrength = MutableStateFlow(LoudnessCompensationSettings.DEFAULT_STRENGTH_PERCENT)
+    val loudnessCompReference = MutableStateFlow(LoudnessCompensationSettings.DEFAULT_REFERENCE_PERCENT)
+    val transientEnabled = MutableStateFlow(false)
+    val transientAttack = MutableStateFlow(TransientDesignerSettings.DEFAULT_ATTACK_PERCENT)
+    val transientSustain = MutableStateFlow(TransientDesignerSettings.DEFAULT_SUSTAIN_PERCENT)
+    val subHarmonicEnabled = MutableStateFlow(false)
+    val subHarmonicLevel = MutableStateFlow(SubHarmonicSettings.DEFAULT_LEVEL_PERCENT)
+    val warmthEnabled = MutableStateFlow(false)
+    val warmthModel = MutableStateFlow(WarmthModel.TUBE)
+    val warmthDrive = MutableStateFlow(AnalogWarmthSettings.DEFAULT_DRIVE_PERCENT)
+    val warmthTone = MutableStateFlow(AnalogWarmthSettings.DEFAULT_TONE_PERCENT)
+    val warmthMix = MutableStateFlow(AnalogWarmthSettings.DEFAULT_MIX_PERCENT)
+
+    /** One immutable snapshot of the new DSP stages for PlaybackService.applyDspSettings(). */
+    fun dspSettings(bypassAll: Boolean, widenerEnabled: Boolean): DspSettings = DspSettings(
+        crossfeed = CrossfeedSettings(
+            enabled = crossfeedEnabled.value,
+            preset = crossfeedPreset.value,
+            cutoffHz = crossfeedCutoffHz.value,
+            levelDb = crossfeedLevelDb.value,
+        ),
+        loudnessCompensation = LoudnessCompensationSettings(
+            enabled = loudnessCompEnabled.value,
+            strengthPercent = loudnessCompStrength.value,
+            referenceLevelPercent = loudnessCompReference.value,
+        ),
+        transientDesigner = TransientDesignerSettings(
+            enabled = transientEnabled.value,
+            attackPercent = transientAttack.value,
+            sustainPercent = transientSustain.value,
+        ),
+        subHarmonic = SubHarmonicSettings(
+            enabled = subHarmonicEnabled.value,
+            levelPercent = subHarmonicLevel.value,
+        ),
+        analogWarmth = AnalogWarmthSettings(
+            enabled = warmthEnabled.value,
+            model = warmthModel.value,
+            drivePercent = warmthDrive.value,
+            tonePercent = warmthTone.value,
+            mixPercent = warmthMix.value,
+        ),
+        widenerEnabled = widenerEnabled,
+        bypassAll = bypassAll,
+    )
 
     /**
      * The app's own equaliser, master switch.
@@ -1363,6 +1423,30 @@ object AppSettings {
         automaticAddonUsage.value = prefs.getBoolean(KEY_AUTO_ADDON_USAGE, true)
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, false)
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
+        crossfeedEnabled.value = prefs.getBoolean(KEY_CROSSFEED_ENABLED, false)
+        crossfeedPreset.value = runCatching {
+            CrossfeedPreset.valueOf(prefs.getString(KEY_CROSSFEED_PRESET, null) ?: CrossfeedPreset.OFF.name)
+        }.getOrDefault(CrossfeedPreset.OFF)
+        crossfeedCutoffHz.value = prefs.getFloat(KEY_CROSSFEED_CUTOFF, CrossfeedSettings.DEFAULT_CUTOFF_HZ)
+            .coerceIn(CrossfeedSettings.MIN_CUTOFF_HZ, CrossfeedSettings.MAX_CUTOFF_HZ)
+        crossfeedLevelDb.value = prefs.getFloat(KEY_CROSSFEED_LEVEL, CrossfeedSettings.DEFAULT_LEVEL_DB)
+            .coerceIn(CrossfeedSettings.MIN_LEVEL_DB, CrossfeedSettings.MAX_LEVEL_DB)
+        loudnessCompEnabled.value = prefs.getBoolean(KEY_LOUDNESS_COMP_ENABLED, false)
+        loudnessCompStrength.value = prefs.getFloat(KEY_LOUDNESS_COMP_STRENGTH, 0f).coerceIn(0f, 100f)
+        loudnessCompReference.value = prefs.getFloat(KEY_LOUDNESS_COMP_REFERENCE, 70f).coerceIn(0f, 100f)
+        transientEnabled.value = prefs.getBoolean(KEY_TRANSIENT_ENABLED, false)
+        transientAttack.value = prefs.getFloat(KEY_TRANSIENT_ATTACK, 0f).coerceIn(-100f, 100f)
+        transientSustain.value = prefs.getFloat(KEY_TRANSIENT_SUSTAIN, 0f).coerceIn(-100f, 100f)
+        subHarmonicEnabled.value = prefs.getBoolean(KEY_SUBHARMONIC_ENABLED, false)
+        subHarmonicLevel.value = prefs.getFloat(KEY_SUBHARMONIC_LEVEL, SubHarmonicSettings.DEFAULT_LEVEL_PERCENT)
+            .coerceIn(0f, 100f)
+        warmthEnabled.value = prefs.getBoolean(KEY_WARMTH_ENABLED, false)
+        warmthModel.value = runCatching {
+            WarmthModel.valueOf(prefs.getString(KEY_WARMTH_MODEL, null) ?: WarmthModel.TUBE.name)
+        }.getOrDefault(WarmthModel.TUBE)
+        warmthDrive.value = prefs.getFloat(KEY_WARMTH_DRIVE, 0f).coerceIn(0f, 100f)
+        warmthTone.value = prefs.getFloat(KEY_WARMTH_TONE, 50f).coerceIn(0f, 100f)
+        warmthMix.value = prefs.getFloat(KEY_WARMTH_MIX, 100f).coerceIn(0f, 100f)
         equalizerEnabled.value = prefs.getBoolean(KEY_EQ_ENABLED, false)
         equalizerMode.value = runCatching {
             EqualizerMode.valueOf(prefs.getString(KEY_EQ_MODE, null) ?: EqualizerMode.DYNAMIC.name)
@@ -1809,6 +1893,101 @@ object AppSettings {
     fun setSpatialAudio(value: Boolean) {
         spatialAudio.value = value
         prefs.edit().putBoolean(KEY_SPATIAL_AUDIO, value).apply()
+    }
+
+    fun setCrossfeedEnabled(value: Boolean) {
+        crossfeedEnabled.value = value
+        prefs.edit().putBoolean(KEY_CROSSFEED_ENABLED, value).apply()
+    }
+
+    fun setCrossfeedPreset(value: CrossfeedPreset) {
+        crossfeedPreset.value = value
+        prefs.edit().putString(KEY_CROSSFEED_PRESET, value.name).apply()
+    }
+
+    fun setCrossfeedCutoffHz(value: Float) {
+        val clamped = value.coerceIn(CrossfeedSettings.MIN_CUTOFF_HZ, CrossfeedSettings.MAX_CUTOFF_HZ)
+        crossfeedCutoffHz.value = clamped
+        prefs.edit().putFloat(KEY_CROSSFEED_CUTOFF, clamped).apply()
+    }
+
+    fun setCrossfeedLevelDb(value: Float) {
+        val clamped = value.coerceIn(CrossfeedSettings.MIN_LEVEL_DB, CrossfeedSettings.MAX_LEVEL_DB)
+        crossfeedLevelDb.value = clamped
+        prefs.edit().putFloat(KEY_CROSSFEED_LEVEL, clamped).apply()
+    }
+
+    fun setLoudnessCompEnabled(value: Boolean) {
+        loudnessCompEnabled.value = value
+        prefs.edit().putBoolean(KEY_LOUDNESS_COMP_ENABLED, value).apply()
+    }
+
+    fun setLoudnessCompStrength(value: Float) {
+        val clamped = value.coerceIn(0f, 100f)
+        loudnessCompStrength.value = clamped
+        prefs.edit().putFloat(KEY_LOUDNESS_COMP_STRENGTH, clamped).apply()
+    }
+
+    fun setLoudnessCompReference(value: Float) {
+        val clamped = value.coerceIn(0f, 100f)
+        loudnessCompReference.value = clamped
+        prefs.edit().putFloat(KEY_LOUDNESS_COMP_REFERENCE, clamped).apply()
+    }
+
+    fun setTransientEnabled(value: Boolean) {
+        transientEnabled.value = value
+        prefs.edit().putBoolean(KEY_TRANSIENT_ENABLED, value).apply()
+    }
+
+    fun setTransientAttack(value: Float) {
+        val clamped = value.coerceIn(-100f, 100f)
+        transientAttack.value = clamped
+        prefs.edit().putFloat(KEY_TRANSIENT_ATTACK, clamped).apply()
+    }
+
+    fun setTransientSustain(value: Float) {
+        val clamped = value.coerceIn(-100f, 100f)
+        transientSustain.value = clamped
+        prefs.edit().putFloat(KEY_TRANSIENT_SUSTAIN, clamped).apply()
+    }
+
+    fun setSubHarmonicEnabled(value: Boolean) {
+        subHarmonicEnabled.value = value
+        prefs.edit().putBoolean(KEY_SUBHARMONIC_ENABLED, value).apply()
+    }
+
+    fun setSubHarmonicLevel(value: Float) {
+        val clamped = value.coerceIn(0f, 100f)
+        subHarmonicLevel.value = clamped
+        prefs.edit().putFloat(KEY_SUBHARMONIC_LEVEL, clamped).apply()
+    }
+
+    fun setWarmthEnabled(value: Boolean) {
+        warmthEnabled.value = value
+        prefs.edit().putBoolean(KEY_WARMTH_ENABLED, value).apply()
+    }
+
+    fun setWarmthModel(value: WarmthModel) {
+        warmthModel.value = value
+        prefs.edit().putString(KEY_WARMTH_MODEL, value.name).apply()
+    }
+
+    fun setWarmthDrive(value: Float) {
+        val clamped = value.coerceIn(0f, 100f)
+        warmthDrive.value = clamped
+        prefs.edit().putFloat(KEY_WARMTH_DRIVE, clamped).apply()
+    }
+
+    fun setWarmthTone(value: Float) {
+        val clamped = value.coerceIn(0f, 100f)
+        warmthTone.value = clamped
+        prefs.edit().putFloat(KEY_WARMTH_TONE, clamped).apply()
+    }
+
+    fun setWarmthMix(value: Float) {
+        val clamped = value.coerceIn(0f, 100f)
+        warmthMix.value = clamped
+        prefs.edit().putFloat(KEY_WARMTH_MIX, clamped).apply()
     }
 
     fun setEqualizerEnabled(value: Boolean) {
@@ -2991,6 +3170,23 @@ object AppSettings {
     private const val KEY_AUTO_ADDON_USAGE = "auto_addon_usage"
     private const val KEY_YOUTUBE_PREMIUM_AUDIO = "youtube_premium_audio"
     private const val KEY_SPATIAL_AUDIO = "spatial_audio"
+    private const val KEY_CROSSFEED_ENABLED = "dsp_crossfeed_enabled"
+    private const val KEY_CROSSFEED_PRESET = "dsp_crossfeed_preset"
+    private const val KEY_CROSSFEED_CUTOFF = "dsp_crossfeed_cutoff_hz"
+    private const val KEY_CROSSFEED_LEVEL = "dsp_crossfeed_level_db"
+    private const val KEY_LOUDNESS_COMP_ENABLED = "dsp_loudness_comp_enabled"
+    private const val KEY_LOUDNESS_COMP_STRENGTH = "dsp_loudness_comp_strength"
+    private const val KEY_LOUDNESS_COMP_REFERENCE = "dsp_loudness_comp_reference"
+    private const val KEY_TRANSIENT_ENABLED = "dsp_transient_enabled"
+    private const val KEY_TRANSIENT_ATTACK = "dsp_transient_attack"
+    private const val KEY_TRANSIENT_SUSTAIN = "dsp_transient_sustain"
+    private const val KEY_SUBHARMONIC_ENABLED = "dsp_subharmonic_enabled"
+    private const val KEY_SUBHARMONIC_LEVEL = "dsp_subharmonic_level"
+    private const val KEY_WARMTH_ENABLED = "dsp_warmth_enabled"
+    private const val KEY_WARMTH_MODEL = "dsp_warmth_model"
+    private const val KEY_WARMTH_DRIVE = "dsp_warmth_drive"
+    private const val KEY_WARMTH_TONE = "dsp_warmth_tone"
+    private const val KEY_WARMTH_MIX = "dsp_warmth_mix"
     private const val KEY_EQ_ENABLED = "equalizer_enabled"
     private const val KEY_EQ_MODE = "equalizer_mode"
     private const val KEY_EQ_TONE_X = "equalizer_tone_x"
