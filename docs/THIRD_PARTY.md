@@ -46,3 +46,16 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## DSP algorithm references
+
+No third-party source code or data files from these references are bundled;
+they document the algorithms and constants used by BitChord's own Kotlin
+implementations.
+
+- **BS2B / Meier crossfeed**: libbs2b by Boris Mikhaylov,
+  https://bs2b.sourceforge.net/ (source `bs2b.h`, `bs2b.c`). The preset cutoff
+  and level constants (Default 700 Hz/4.5 dB, Chu Moy 700 Hz/6 dB, Jan Meier
+  650 Hz/9.5 dB) and the low-frequency feed relation `GB_lo = -level*5/6 - 3`
+  dB follow the published libbs2b description. libbs2b is MIT-licensed and
+  compatible with GPL-3.0.
