@@ -87,7 +87,7 @@ class ChatStressAndSecrecyTest {
         }
         launch {
             for (i in 0 until perThread) {
-                now.addAndGet(1_500L)
+                now.addAndGet(2_000L)
                 when (box.sendChat("encrypted $i") { sentCount.incrementAndGet(); true }) {
                     SendResult.Sent -> Unit
                     else -> errors.add(IllegalStateException("send failed"))

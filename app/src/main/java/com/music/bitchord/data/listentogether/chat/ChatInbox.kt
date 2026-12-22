@@ -142,6 +142,7 @@ class ChatInbox(
     private val delayFn: suspend (Long) -> Unit = { delay(it) },
     private val random: RandomSource = SecureRandomSource,
     private val timing: KeyShareTiming = DEFAULT_TIMING,
+    private val options: ChatOptions = ChatOptions(),
 ) {
     private val lock = Any()
     @Volatile private var manager: RoomKeyManager? = keyManager
@@ -486,7 +487,7 @@ class ChatInbox(
                         } else {
                             val now = clock()
                             val since = queuedSince ?: now
-                            if (queuedChat.size >= MAX_QUEUED_CHAT || now - since >= QUEUE_MAX_WAIT_MS) {
+                            if (queuedChat.size >= options.maxQueuedChat || now - since >= options.queueMaxWaitMs) {
                                 session.dropChat(request)
                                 SendResult.RateLimited
                             } else {
@@ -591,13 +592,21 @@ class ChatInbox(
         }
         key = seed
         keyVersionKnown = seedVersion
+        // The device budget stays below both real server limits.
+        val budget = timing.copy(
+            tokenBurst = options.sendBurst,
+            tokenRefillPerSecond = options.sendRefillPerSecond,
+            rateMaxFrames = options.keyShareMaxFrames,
+            rateWindowMs = options.keyShareWindowMs,
+        )
         val session = KeyShareSession(
             KeyShareOptions(
                 partyCode = code,
                 memberId = self,
                 nowMs = clock,
                 random = random,
-                timing = timing,
+                maxFrameBytes = options.maxFrameBytes,
+                timing = budget,
                 policy = sharePolicy,
                 initialKey = seed?.copyBytes(),
                 initialKeyVersion = seedVersion.coerceIn(0, 255),
@@ -605,11 +614,12 @@ class ChatInbox(
             ),
         )
         keySession = session
+        _keyStatus.value = KeyStatus.Waiting
         handleKeyShareOutputsLocked(session.start(emptyList()), session)
-        _keyStatus.value = if (session.holdsKey()) {
-            KeyStatus.Received(session.currentKeyVersion())
-        } else {
-            KeyStatus.Waiting
+        // An event from the start (a refusal, a too-small limit) wins.
+        if (session.holdsKey() && _keyStatus.value == KeyStatus.Waiting) {
+            val version = session.currentKeyVersion()
+            _keyStatus.value = KeyStatus.Received(version?.takeIf { it >= 1 })
         }
         startKeyTicker()
     }
@@ -867,10 +877,10 @@ class ChatInbox(
     companion object {
         const val MAX_MESSAGES: Int = 200
 
-        /** How many user messages may wait for the shared token bucket. */
+        /** Default number of user messages that may wait for the send budget. */
         const val MAX_QUEUED_CHAT: Int = 50
 
-        /** Beyond this wait a user message is refused instead of queued. */
+        /** Default wait after which a user message is refused instead of queued. */
         const val QUEUE_MAX_WAIT_MS: Long = 5_000L
 
         /** The ticker sleeps this long when no timer is due. */
