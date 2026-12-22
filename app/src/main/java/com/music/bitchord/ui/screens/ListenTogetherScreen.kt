@@ -108,6 +108,7 @@ import com.music.bitchord.data.listentogether.ServerConnectionState
 import com.music.bitchord.data.listentogether.ServerUrlError
 import com.music.bitchord.data.listentogether.chat.ChatAvailability
 import com.music.bitchord.data.listentogether.chat.ChatContent
+import com.music.bitchord.data.listentogether.chat.ChatEvent
 import com.music.bitchord.data.listentogether.chat.ChatMessage
 import com.music.bitchord.ui.components.floatingBarInsets
 import java.util.Locale
@@ -177,6 +178,7 @@ fun ListenTogetherScreen(
     var sheet by remember { mutableStateOf<PartySheet?>(null) }
     var chatOpen by remember { mutableStateOf(false) }
     val chatUnread = remember { ChatUnreadTracker() }
+    val keyStatus by ListenTogether.chat.keyStatus.collectAsStateWithLifecycle()
 
     LaunchedEffect(state.inParty) {
         if (!state.inParty) {
@@ -219,7 +221,9 @@ fun ListenTogetherScreen(
     /** The system chooser, with the link and the spoken-aloud code together. */
     val shareInvite: () -> Unit = {
         state.code?.let { partyCode ->
-            val message = inviteLinkFor(partyCode) +
+            // Read at click time: the link carries the current key version.
+            val link = ListenTogether.activeInviteLinks()?.webLink ?: inviteLinkFor(partyCode)
+            val message = link +
                 System.lineSeparator() + System.lineSeparator() +
                 context.getString(R.string.listen_together_share_text, partyCode)
             context.startActivity(
@@ -471,7 +475,10 @@ fun ListenTogetherScreen(
 
                 PartySheet.Invite -> InviteSheet(
                     code = state.code.orEmpty(),
-                    link = inviteLinkFor(state.code.orEmpty()),
+                    link = remember(state.code, inviteRefreshToken(state.code, keyStatus)) {
+                        ListenTogether.activeInviteLinks()?.webLink
+                    } ?: inviteLinkFor(state.code.orEmpty()),
+                    keyNote = inviteCarriesKey(keyStatus),
                     onShareLink = {
                         sheet = null
                         shareInvite()
@@ -527,6 +534,7 @@ fun ListenTogetherScreen(
                 },
             )
         } else {
+            PartyKeyRequestCard(members = state.members, selfMemberId = state.you?.memberId)
             InAParty(
                 state = state,
                 chatOpen = chatOpen,
@@ -615,6 +623,45 @@ fun ListenTogetherScreen(
             unread = chatUnread,
             activity = activity,
             onClose = { chatOpen = false },
+        )
+    }
+}
+
+/**
+ * The host's key requests, on the party page as well as in chat: the host may
+ * never open the chat. Oldest first, one at a time, with a count of the rest.
+ * Never blocks playback or takes focus.
+ */
+@Composable
+private fun PartyKeyRequestCard(members: List<PartyMember>, selfMemberId: String?) {
+    val availability by ListenTogether.chat.availability.collectAsStateWithLifecycle()
+    val isHost = remember(members, selfMemberId) {
+        members.any { it.memberId == selfMemberId && it.isHost }
+    }
+    if (!canManageKeys(isHost, availability)) return
+    var requests by remember { mutableStateOf(listOf<KeyRequest>()) }
+    val memberIds = remember(members) { members.mapTo(HashSet()) { it.memberId } }
+    LaunchedEffect(memberIds) { requests = retainKeyRequests(requests, memberIds) }
+    LaunchedEffect(Unit) {
+        ListenTogether.chat.events.collect { event ->
+            if (event is ChatEvent.KeyRequested) {
+                requests = addKeyRequest(requests, KeyRequest(event.memberId, event.displayName))
+            }
+        }
+    }
+    val oldest = requests.firstOrNull() ?: return
+    Column(Modifier.fillMaxWidth().padding(horizontal = GROUP_INSET, vertical = 8.dp)) {
+        KeyRequestCard(
+            request = oldest,
+            more = requests.size - 1,
+            onAllow = {
+                ListenTogether.chat.allowKey(oldest.memberId)
+                requests = removeKeyRequest(requests, oldest.memberId)
+            },
+            onDeny = {
+                ListenTogether.chat.denyKey(oldest.memberId)
+                requests = removeKeyRequest(requests, oldest.memberId)
+            },
         )
     }
 }
@@ -1087,6 +1134,7 @@ private fun PartyChatSection(
     val availability by ListenTogether.chat.availability.collectAsStateWithLifecycle()
     val messages by ListenTogether.chat.messages.collectAsStateWithLifecycle()
     val diagnostics by ListenTogether.chat.diagnostics.collectAsStateWithLifecycle()
+    val keyStatus by ListenTogether.chat.keyStatus.collectAsStateWithLifecycle()
     if (!chatSectionVisible(availability)) {
         if (BuildConfig.DEBUG) {
             Text(
@@ -1117,8 +1165,10 @@ private fun PartyChatSection(
             R.string.listen_together_chat_mode_plain
         }
     )
+    // With no key the card says what is happening instead of showing rows.
+    val keyLineRes = chatCardKeyLine(availability, keyStatus, hostApprovalPending = false)
     val pillText = stringResource(
-        if (availability == ChatAvailability.EncryptedNeedsKey) {
+        keyLineRes ?: if (availability == ChatAvailability.EncryptedNeedsKey) {
             R.string.listen_together_key_banner_title
         } else {
             R.string.listen_together_chat_hint
@@ -1174,7 +1224,14 @@ private fun PartyChatSection(
                 }
             }
             Spacer(Modifier.height(10.dp))
-            if (preview.isEmpty()) {
+            if (keyLineRes != null) {
+                Text(
+                    text = stringResource(keyLineRes),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+            } else if (preview.isEmpty()) {
                 Text(
                     text = stringResource(R.string.chat_empty),
                     style = MaterialTheme.typography.bodyMedium,

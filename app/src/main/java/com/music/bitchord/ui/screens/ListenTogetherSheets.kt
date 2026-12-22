@@ -664,6 +664,7 @@ internal fun InviteSheet(
     link: String,
     onShareLink: () -> Unit,
     onCopyCode: () -> Unit,
+    keyNote: Boolean = false,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
@@ -722,6 +723,15 @@ internal fun InviteSheet(
                 }
             }
             QrCode(content = link, size = 132.dp)
+        }
+        if (keyNote) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.listen_together_invite_key_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         Spacer(Modifier.height(16.dp))
     }

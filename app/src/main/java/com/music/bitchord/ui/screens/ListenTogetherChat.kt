@@ -50,10 +50,16 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -116,7 +122,9 @@ import com.music.bitchord.data.listentogether.chat.ChatFrames
 import com.music.bitchord.data.listentogether.chat.ChatInbox
 import com.music.bitchord.data.listentogether.chat.ChatMessage
 import com.music.bitchord.data.listentogether.chat.ChatMode
+import com.music.bitchord.data.listentogether.chat.KeyStatus
 import com.music.bitchord.data.listentogether.chat.SendResult
+import com.music.bitchord.data.listentogether.keyshare.DistributionPolicy
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
@@ -195,8 +203,13 @@ private fun ListenTogetherChatScreen(
     val messages by ListenTogether.chat.messages.collectAsStateWithLifecycle()
     val availability by ListenTogether.chat.availability.collectAsStateWithLifecycle()
     val mode by ListenTogether.chat.mode.collectAsStateWithLifecycle()
+    val keyStatus by ListenTogether.chat.keyStatus.collectAsStateWithLifecycle()
+    val policy by ListenTogether.chat.policy.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val currentOnClose by rememberUpdatedState(onClose)
+    val isHost = remember(members, selfMemberId) {
+        members.any { it.memberId == selfMemberId && it.isHost }
+    }
 
     var input by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf<ChatNotice?>(null) }
@@ -205,6 +218,10 @@ private fun ListenTogetherChatScreen(
     var keyError by remember { mutableStateOf(false) }
     var keyAccepted by remember { mutableStateOf(false) }
     var keyAcceptedTick by remember { mutableIntStateOf(0) }
+    var requests by remember { mutableStateOf(listOf<KeyRequest>()) }
+    var safetyOpen by remember { mutableStateOf(false) }
+    val memberIds = remember(members) { members.mapTo(HashSet()) { it.memberId } }
+    LaunchedEffect(memberIds) { requests = retainKeyRequests(requests, memberIds) }
 
     val haptics = rememberHaptics()
     val limit = ChatFrames.MAX_CODE_POINTS
@@ -261,7 +278,13 @@ private fun ListenTogetherChatScreen(
                 }
                 ChatEvent.KeyMissing -> currentShowNotice(ChatNotice.NeedsKey)
                 is ChatEvent.Rejected -> chatEventToNotice(event)?.let { currentShowNotice(it) }
-                is ChatEvent.KeyRequested, is ChatEvent.SafetyCode -> Unit
+                is ChatEvent.KeyRequested -> {
+                    requests = addKeyRequest(
+                        requests,
+                        KeyRequest(event.memberId, event.displayName),
+                    )
+                }
+                is ChatEvent.SafetyCode -> Unit
             }
         }
     }
@@ -320,6 +343,24 @@ private fun ListenTogetherChatScreen(
         onUseKey = onUseKey,
         keyAccepted = keyAccepted,
         onClose = { currentOnClose() },
+        keyPanel = keyPanel(keyStatus, availability),
+        showPaste = showPasteField(availability, keyStatus),
+        requests = requests,
+        onAllowKey = { memberId ->
+            ListenTogether.chat.allowKey(memberId)
+            requests = removeKeyRequest(requests, memberId)
+        },
+        onDenyKey = { memberId ->
+            ListenTogether.chat.denyKey(memberId)
+            requests = removeKeyRequest(requests, memberId)
+        },
+        isHost = isHost,
+        policy = policy,
+        onPolicyChange = ListenTogether.chat::setSharePolicy,
+        safetyCode = ListenTogether.chat.safetyCode(),
+        limitReached = ListenTogether.chat.keyVersionLimitReached,
+        safetyOpen = safetyOpen,
+        onSafetyOpenChange = { safetyOpen = it },
     )
 }
 
@@ -368,6 +409,18 @@ private fun ChatScreenContent(
     onUseKey: () -> Unit,
     keyAccepted: Boolean,
     onClose: () -> Unit,
+    keyPanel: KeyPanel = KeyPanel.None,
+    showPaste: Boolean = false,
+    requests: List<KeyRequest> = emptyList(),
+    onAllowKey: (String) -> Unit = {},
+    onDenyKey: (String) -> Unit = {},
+    isHost: Boolean = false,
+    policy: DistributionPolicy = DistributionPolicy.Auto,
+    onPolicyChange: (DistributionPolicy) -> Unit = {},
+    safetyCode: String? = null,
+    limitReached: Boolean = false,
+    safetyOpen: Boolean = false,
+    onSafetyOpenChange: (Boolean) -> Unit = {},
 ) {
     val background = MaterialTheme.colorScheme.background
     val dark = background.luminance() < 0.5f
@@ -456,7 +509,23 @@ private fun ChatScreenContent(
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                     )
                 }
-                if (availability == ChatAvailability.EncryptedNeedsKey) {
+                if (requests.isNotEmpty()) {
+                    KeyRequestCard(
+                        request = requests.first(),
+                        more = requests.size - 1,
+                        onAllow = { onAllowKey(requests.first().memberId) },
+                        onDeny = { onDenyKey(requests.first().memberId) },
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
+                KeyStatusRow(
+                    panel = keyPanel,
+                    safetyCode = safetyCode,
+                    isHost = isHost,
+                    limitReached = limitReached,
+                    onOpenSafety = { onSafetyOpenChange(true) },
+                )
+                if (showPaste) {
                     KeyBanner(
                         value = keyInput,
                         onValueChange = onKeyInputChange,
@@ -477,6 +546,15 @@ private fun ChatScreenContent(
                 )
                 Spacer(Modifier.height(6.dp))
             }
+        }
+        if (safetyOpen) {
+            KeyInfoSheet(
+                safetyCode = safetyCode,
+                isHost = isHost,
+                policy = policy,
+                onPolicyChange = onPolicyChange,
+                onDismiss = { onSafetyOpenChange(false) },
+            )
         }
     }
 }
@@ -1054,6 +1132,194 @@ private fun KeyBanner(
     }
 }
 
+/**
+ * The key panel: one row for the state of the key, with the safety code when a
+ * key is held. Never shows a key.
+ */
+@Composable
+private fun KeyStatusRow(
+    panel: KeyPanel,
+    safetyCode: String?,
+    isHost: Boolean,
+    limitReached: Boolean,
+    onOpenSafety: () -> Unit,
+) {
+    if (panel == KeyPanel.None) return
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)) {
+        if (panel == KeyPanel.Ready) {
+            val code = formatSafetyCode(safetyCode)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = SfIcons.Lock,
+                    contentDescription = null,
+                    tint = if (dark) ChatAcceptedDark else ChatAcceptedLight,
+                    modifier = Modifier.size(14.dp),
+                )
+                if (code != null) {
+                    Text(
+                        text = code,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .semantics { contentDescription = spellSafetyCode(code) ?: code },
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onOpenSafety, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.listen_together_key_safety_open))
+                }
+            }
+        } else {
+            val textRes = keyPanelTextRes(panel) ?: return
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (panel == KeyPanel.Waiting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(
+                    text = stringResource(textRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                if (panel is KeyPanel.Refused || panel == KeyPanel.LimitTooLow) {
+                    TextButton(onClick = onOpenSafety, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.listen_together_key_safety_open))
+                    }
+                }
+            }
+        }
+        if (limitReached) {
+            Text(
+                text = stringResource(R.string.listen_together_key_limit_reached),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        if (panel == KeyPanel.Ready && isHost && limitReached) {
+            // The policy control lives in the sheet; the warning above is enough here.
+        }
+    }
+}
+
+/** One member asking for the key. Non-blocking, never takes focus. */
+@Composable
+internal fun KeyRequestCard(
+    request: KeyRequest,
+    more: Int,
+    onAllow: () -> Unit,
+    onDeny: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(12.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.listen_together_key_ask, request.displayName),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (more > 0) {
+            Text(
+                text = stringResource(R.string.listen_together_key_ask_more, more),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(modifier = Modifier.padding(top = 8.dp)) {
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onDeny, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.listen_together_key_ask_deny))
+            }
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = onAllow, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.listen_together_key_ask_allow))
+            }
+        }
+    }
+}
+
+/** Safety code and, for the host, the policy control. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun KeyInfoSheet(
+    safetyCode: String?,
+    isHost: Boolean,
+    policy: DistributionPolicy,
+    onPolicyChange: (DistributionPolicy) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val code = formatSafetyCode(safetyCode)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+            Text(
+                text = stringResource(R.string.listen_together_key_safety_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (code != null) {
+                Text(
+                    text = code,
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .semantics { contentDescription = spellSafetyCode(code) ?: code },
+                )
+            }
+            Text(
+                text = stringResource(R.string.listen_together_key_safety_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            if (isHost) {
+                Text(
+                    text = stringResource(R.string.listen_together_key_policy_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
+                )
+                for (choice in POLICY_CHOICES) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable(role = Role.RadioButton) { onPolicyChange(choice.policy) }
+                            .semantics(mergeDescendants = true) {},
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = policy == choice.policy,
+                            onClick = { onPolicyChange(choice.policy) },
+                        )
+                        Column(modifier = Modifier.padding(start = 4.dp)) {
+                            Text(
+                                text = stringResource(choice.labelRes),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = stringResource(choice.hintRes),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
 @Composable
 private fun ChatComposer(
     value: String,
@@ -1243,6 +1509,11 @@ private fun ChatPreview(
     keyAccepted: Boolean = false,
     notice: ChatNotice? = null,
     input: String = "",
+    keyStatus: KeyStatus = KeyStatus.Idle,
+    requests: List<KeyRequest> = emptyList(),
+    safetyCode: String? = null,
+    isHost: Boolean = false,
+    limitReached: Boolean = false,
 ) {
     BitChordTheme(darkTheme = dark) {
         ChatScreenContent(
@@ -1274,8 +1545,159 @@ private fun ChatPreview(
             onUseKey = {},
             keyAccepted = keyAccepted,
             onClose = {},
+            keyPanel = keyPanel(keyStatus, availability),
+            showPaste = showPasteField(availability, keyStatus),
+            requests = requests,
+            isHost = isHost,
+            policy = DistributionPolicy.Auto,
+            safetyCode = safetyCode,
+            limitReached = limitReached,
         )
     }
+}
+
+@Preview(name = "Chat key waiting dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true, widthDp = 390, heightDp = 720)
+@Composable
+private fun ChatKeyWaitingDarkPreview() {
+    ChatPreview(
+        dark = true,
+        messages = previewMessages().take(3),
+        availability = ChatAvailability.EncryptedNeedsKey,
+        connection = ListenTogether.Connection.LIVE,
+        keyStatus = KeyStatus.Waiting,
+    )
+}
+
+@Preview(name = "Chat key waiting light", uiMode = Configuration.UI_MODE_NIGHT_NO, showBackground = true, widthDp = 390, heightDp = 720)
+@Composable
+private fun ChatKeyWaitingLightPreview() {
+    ChatPreview(
+        dark = false,
+        messages = previewMessages().take(3),
+        availability = ChatAvailability.EncryptedNeedsKey,
+        connection = ListenTogether.Connection.LIVE,
+        keyStatus = KeyStatus.Waiting,
+    )
+}
+
+@Preview(name = "Chat key ready host dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true, widthDp = 390, heightDp = 720)
+@Composable
+private fun ChatKeyReadyHostDarkPreview() {
+    ChatPreview(
+        dark = true,
+        messages = previewMessages().take(3),
+        availability = ChatAvailability.EncryptedReady,
+        connection = ListenTogether.Connection.LIVE,
+        keyStatus = KeyStatus.Received(1),
+        safetyCode = "123 456",
+        isHost = true,
+    )
+}
+
+@Preview(name = "Chat key ready host light", uiMode = Configuration.UI_MODE_NIGHT_NO, showBackground = true, widthDp = 390, heightDp = 720)
+@Composable
+private fun ChatKeyReadyHostLightPreview() {
+    ChatPreview(
+        dark = false,
+        messages = previewMessages().take(3),
+        availability = ChatAvailability.EncryptedReady,
+        connection = ListenTogether.Connection.LIVE,
+        keyStatus = KeyStatus.Received(1),
+        safetyCode = "123 456",
+        isHost = true,
+    )
+}
+
+@Preview(name = "Chat key refused dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true, widthDp = 390, heightDp = 720)
+@Composable
+private fun ChatKeyRefusedDarkPreview() {
+    ChatPreview(
+        dark = true,
+        messages = previewMessages().take(2),
+        availability = ChatAvailability.EncryptedNeedsKey,
+        connection = ListenTogether.Connection.LIVE,
+        keyStatus = KeyStatus.Refused(com.music.bitchord.data.listentogether.chat.KeyRefuseReason.NeedsInviteLink),
+    )
+}
+
+@Preview(name = "Chat key refused light", uiMode = Configuration.UI_MODE_NIGHT_NO, showBackground = true, widthDp = 390, heightDp = 720)
+@Composable
+private fun ChatKeyRefusedLightPreview() {
+    ChatPreview(
+        dark = false,
+        messages = previewMessages().take(2),
+        availability = ChatAvailability.EncryptedNeedsKey,
+        connection = ListenTogether.Connection.LIVE,
+        keyStatus = KeyStatus.Refused(com.music.bitchord.data.listentogether.chat.KeyRefuseReason.NeedsInviteLink),
+    )
+}
+
+@Preview(name = "Chat key none dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true, widthDp = 390, heightDp = 720)
+@Composable
+private fun ChatKeyNoneDarkPreview() {
+    ChatPreview(
+        dark = true,
+        messages = previewMessages().take(2),
+        availability = ChatAvailability.EncryptedNeedsKey,
+        connection = ListenTogether.Connection.LIVE,
+        keyStatus = KeyStatus.NoKey,
+        limitReached = true,
+    )
+}
+
+@Preview(name = "Chat key none light", uiMode = Configuration.UI_MODE_NIGHT_NO, showBackground = true, widthDp = 390, heightDp = 720)
+@Composable
+private fun ChatKeyNoneLightPreview() {
+    ChatPreview(
+        dark = false,
+        messages = previewMessages().take(2),
+        availability = ChatAvailability.EncryptedNeedsKey,
+        connection = ListenTogether.Connection.LIVE,
+        keyStatus = KeyStatus.NoKey,
+        limitReached = true,
+    )
+}
+
+@Preview(name = "Chat key limit too low dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true, widthDp = 390, heightDp = 720)
+@Composable
+private fun ChatKeyLimitDarkPreview() {
+    ChatPreview(
+        dark = true,
+        messages = previewMessages().take(2),
+        availability = ChatAvailability.EncryptedNeedsKey,
+        connection = ListenTogether.Connection.LIVE,
+        keyStatus = KeyStatus.ServerLimitTooLow,
+    )
+}
+
+@Preview(name = "Chat key request light", uiMode = Configuration.UI_MODE_NIGHT_NO, showBackground = true, widthDp = 390, heightDp = 720)
+@Composable
+private fun ChatKeyRequestLightPreview() {
+    ChatPreview(
+        dark = false,
+        messages = previewMessages().take(2),
+        availability = ChatAvailability.EncryptedReady,
+        connection = ListenTogether.Connection.LIVE,
+        keyStatus = KeyStatus.Received(1),
+        safetyCode = "123 456",
+        isHost = true,
+        requests = listOf(KeyRequest("m-1", "Maya"), KeyRequest("m-2", "Sam")),
+    )
+}
+
+@Preview(name = "Chat key request dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true, widthDp = 390, heightDp = 720)
+@Composable
+private fun ChatKeyRequestDarkPreview() {
+    ChatPreview(
+        dark = true,
+        messages = previewMessages().take(2),
+        availability = ChatAvailability.EncryptedReady,
+        connection = ListenTogether.Connection.LIVE,
+        keyStatus = KeyStatus.Received(1),
+        safetyCode = "123 456",
+        isHost = true,
+        requests = listOf(KeyRequest("m-1", "Maya"), KeyRequest("m-2", "Sam")),
+    )
 }
 
 @Preview(name = "Chat messages dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true, widthDp = 390, heightDp = 820)

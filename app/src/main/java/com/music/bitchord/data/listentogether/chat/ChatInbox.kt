@@ -184,7 +184,9 @@ class ChatInbox(
     private var keySession: KeyShareSession? = null
     private var keySink: ((JsonObject) -> Boolean)? = null
     private var keyTicker: Job? = null
-    private var sharePolicy: DistributionPolicy = DistributionPolicy.Auto
+    private val _sharePolicy = MutableStateFlow(DistributionPolicy.Auto)
+    /** Who gets the key in this party: AUTO, ASK or PRIVATE. Read only for the UI. */
+    val policy: StateFlow<DistributionPolicy> = _sharePolicy.asStateFlow()
     private var keyVersionKnown: Int = 0
     private val queuedChat = ArrayDeque<ChatFrameRequest>()
     private var queuedSince: Long? = null
@@ -392,7 +394,7 @@ class ChatInbox(
     /** AUTO, ASK or PRIVATE for this party. Kept in memory only. */
     fun setSharePolicy(policy: DistributionPolicy) {
         synchronized(lock) {
-            sharePolicy = policy
+            _sharePolicy.value = policy
             keySession?.setPolicy(policy)
         }
     }
@@ -548,7 +550,7 @@ class ChatInbox(
             keyVersionKnown = 0
             nonceGuard.clear()
             pendingCreatedParty = false
-            sharePolicy = DistributionPolicy.Auto
+            _sharePolicy.value = DistributionPolicy.Auto
             _mode.value = ChatMode.Encrypted
             _availability.value = ChatAvailability.Unavailable
             _diagnostics.value = ChatWelcomeDiagnostics()
@@ -607,7 +609,7 @@ class ChatInbox(
                 random = random,
                 maxFrameBytes = options.maxFrameBytes,
                 timing = budget,
-                policy = sharePolicy,
+                policy = _sharePolicy.value,
                 initialKey = seed?.copyBytes(),
                 initialKeyVersion = seedVersion.coerceIn(0, 255),
                 createKey = letSessionCreate,
