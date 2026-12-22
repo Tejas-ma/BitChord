@@ -1592,6 +1592,32 @@ private fun BitChordApp(
     // in the pill leaves the bar: Home is selected and nothing claims the tap.
     val navSelectedIndex = navTabDestinations.indexOf(selectedTab).coerceAtLeast(0)
 
+    // The desktop shell: the same page and the same tabs, with the tabs on the
+    // left. Decided from the window's measured width, with 40 dp of play, so
+    // dragging a window across the boundary does not flip the layout back and
+    // forth. Never from the phone's own bar: one tree, two chromes.
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val windowDp = windowWidth.value.toInt()
+    val desktopLike = remember(configuration.uiMode, windowDp) {
+        com.music.bitchord.ui.desktop.isDesktopLike(configuration.uiMode, windowDp)
+    }
+    var desktopShell by remember {
+        mutableStateOf(
+            com.music.bitchord.ui.desktop.shellMode(
+                previous = false,
+                desktopLike = desktopLike,
+                widthDp = windowDp,
+            ),
+        )
+    }
+    LaunchedEffect(desktopLike, windowDp) {
+        desktopShell = com.music.bitchord.ui.desktop.shellMode(
+            previous = desktopShell,
+            desktopLike = desktopLike,
+            widthDp = windowDp,
+        )
+    }
+
     val scope = rememberCoroutineScope()
     // The playlist whose overflow launched the photo picker, held across the
     // activity recreation the system picker can cause.
@@ -3296,11 +3322,48 @@ private fun BitChordApp(
         // Everything a page's menu floats over, and so what [pageBackdrop]
         // takes its still of; the menus themselves are drawn outside it. On the
         // window's background, which the pages don't paint: see `paintBackdrop`.
+        // A composable lambda for the same reason [bottomBars] is one: its body
+        // compiles into a method of its own, and BitChordApp is at the JVM's
+        // method limit. The same two gestures the bar answers, with the handlers
+        // written here because the bar's own copies are declared later.
+        val desktopRail: @Composable () -> Unit = {
+            val railHaptics = rememberHaptics()
+            val railScrollScope = rememberCoroutineScope()
+            var railScrollJob by remember { mutableStateOf<Job?>(null) }
+            val railOnTabSelected: (Int) -> Unit = { index ->
+                navigator.clear()
+                viewModel.closeMoodGenre()
+                selectedTab = index
+                if (index == TAB_SEARCH) {
+                    viewModel.onQueryChange("")
+                    searchFocusRequested = true
+                }
+            }
+            val railOnActiveTabTap: () -> Unit = fun() {
+                if (route != null || detail != null || selectedMoodGenre != null) return
+                if (selectedTab == TAB_SEARCH) return
+                railHaptics.play(Haptic.Select)
+                railScrollJob?.cancel()
+                railScrollJob = railScrollScope.launch {
+                    currentListState.scrollToTopEased()
+                }
+            }
+            com.music.bitchord.ui.desktop.DesktopRail(
+                tabs = navTabs,
+                selectedIndex = navSelectedIndex,
+                onTabSelected = { index -> railOnTabSelected(navTabDestinations[index]) },
+                onActiveTabTap = railOnActiveTabTap,
+                expanded = com.music.bitchord.ui.desktop.railExpanded(windowDp),
+                modifier = Modifier.fillMaxHeight(),
+            )
+        }
+
         Row(
             Modifier
                 .fillMaxSize()
                 .snapshotBackdropSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
         ) {
+            if (desktopShell) desktopRail()
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 AnimatedContent(
                     // Whatever is on top of the back stack — see [AppNavigator].
@@ -4909,13 +4972,17 @@ private fun BitChordApp(
                             )
                             Spacer(Modifier.height(8.dp))
                         }
-                        FloatingBottomBar(
-                            tabs = navTabs,
-                            selectedIndex = navSelectedIndex,
-                            hazeState = hazeState,
-                            onTabSelected = { index -> onTabSelected(navTabDestinations[index]) },
-                            onActiveTabTap = onActiveTabTap,
-                        )
+                        // The rail carries the tabs on a desktop window, so the
+                        // bar keeps only the player.
+                        if (!desktopShell) {
+                            FloatingBottomBar(
+                                tabs = navTabs,
+                                selectedIndex = navSelectedIndex,
+                                hazeState = hazeState,
+                                onTabSelected = { index -> onTabSelected(navTabDestinations[index]) },
+                                onActiveTabTap = onActiveTabTap,
+                            )
+                        }
                     }
                 }
                 bottomBars()
