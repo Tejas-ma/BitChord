@@ -1774,9 +1774,5 @@
     <string name="listen_together_key_ask_allow">Allow</string>
     <string name="listen_together_key_ask_deny">Don\'t allow</string>
     <string name="listen_together_key_ask_more">%1$d more waiting</string>
-    <string name="listen_together_chat_err_rate_limited_send">Wait a moment, then send again.</string>
     <string name="listen_together_invite_key_note">Anyone with this link can read the chat. The server cannot.</string>
-    <string name="listen_together_copy_link">Copy link</string>
-    <string name="listen_together_copy_app_link">Copy app link</string>
-    <string name="listen_together_link_copied">Link copied.</string>
 </resources>
