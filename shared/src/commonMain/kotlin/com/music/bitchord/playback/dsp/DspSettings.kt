@@ -159,15 +159,17 @@ data class DspSettings(
     val widenerEnabled: Boolean = false,
     /** True in bit-perfect / compressed passthrough modes; all stages bypass. */
     val bypassAll: Boolean = false,
+    /** True for Dolby Atmos: stereo-only stages bypass, non-stereo stages may run. */
+    val bypassStereoOnly: Boolean = false,
 ) {
     val hasActiveEffect: Boolean
         get() = !bypassAll && (
-            crossfeed.isActive ||
+            (!bypassStereoOnly && crossfeed.isActive) ||
                 loudnessCompensation.isActive ||
-                transientDesigner.isActive ||
-                subHarmonic.isActive ||
-                analogWarmth.isActive ||
-                widenerEnabled
+                (!bypassStereoOnly && transientDesigner.isActive) ||
+                (!bypassStereoOnly && subHarmonic.isActive) ||
+                (!bypassStereoOnly && analogWarmth.isActive) ||
+                (!bypassStereoOnly && widenerEnabled)
             )
 
     companion object {

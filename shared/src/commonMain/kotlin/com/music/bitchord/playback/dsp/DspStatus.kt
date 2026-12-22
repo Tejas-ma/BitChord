@@ -6,6 +6,8 @@ data class StageStatus(
     val active: Boolean,
     val bypassed: Boolean,
     val latencyFrames: Int,
+    /** Per-stage reason when bypassed: e.g. "unsupported format". */
+    val bypassReason: String? = null,
 )
 
 /**

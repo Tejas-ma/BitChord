@@ -68,15 +68,24 @@ class DspChain(
     /** Applies one immutable snapshot to this chain's stages (control side). */
     fun applySettings(value: DspSettings, musicStreamVolume: Float = 1f, playerVolume: Float = 1f) {
         val active = if (value.bypassAll) DspSettings.DEFAULT else value
-        val crossfeedOn = active.crossfeed.isActive
+        val stereoBypass = value.bypassStereoOnly
+        val crossfeedOn = !stereoBypass && active.crossfeed.isActive
         loudnessCompensation.applySettings(active.loudnessCompensation)
         loudnessCompensation.setPlaybackLevels(musicStreamVolume, playerVolume)
-        transientDesigner.applySettings(active.transientDesigner)
-        subHarmonic.applySettings(active.subHarmonic)
-        analogWarmth.applySettings(active.analogWarmth)
-        crossfeed.applySettings(active.crossfeed)
+        transientDesigner.applySettings(
+            if (stereoBypass) active.transientDesigner.copy(enabled = false) else active.transientDesigner,
+        )
+        subHarmonic.applySettings(
+            if (stereoBypass) active.subHarmonic.copy(enabled = false) else active.subHarmonic,
+        )
+        analogWarmth.applySettings(
+            if (stereoBypass) active.analogWarmth.copy(enabled = false) else active.analogWarmth,
+        )
+        crossfeed.applySettings(
+            if (stereoBypass) active.crossfeed.copy(enabled = false) else active.crossfeed,
+        )
         // Widener and BS2B crossfeed are mutually exclusive; crossfeed wins.
-        spatial.enabled = active.widenerEnabled && !crossfeedOn
+        spatial.enabled = active.widenerEnabled && !crossfeedOn && !stereoBypass
         settings = value
     }
 
@@ -95,18 +104,25 @@ class DspChain(
     override fun process(block: AudioBlock) {
         if (block.frameCount == 0) return
 
-        loudness.holdLimiter = dspNeedsLimiter(
-            equalizerShaping = equalizer.isShaping,
-            spatialEnabled = spatial.enabled,
-            transitionFiltering = transition.isFiltering,
-            echoEngaged = transition.isEchoing,
-            loudnessCompensationActive = loudnessCompensation.isActive,
-            transientActive = transientDesigner.isActive,
-            subHarmonicActive = subHarmonic.isActive,
-            warmthActive = analogWarmth.isActive,
-            crossfeedActive = crossfeed.isActive,
-        )
-        for (i in stages.indices) stages[i].process(block)
+        for (i in stages.indices) {
+            val stage = stages[i]
+            if (stage === loudnessStage) {
+                // Evaluate after the shaping stages have processed this block:
+                // equalizer/transition flags can change during their processing.
+                loudness.holdLimiter = dspNeedsLimiter(
+                    equalizerShaping = equalizer.isShaping,
+                    spatialEnabled = spatial.enabled,
+                    transitionFiltering = transition.isFiltering,
+                    echoEngaged = transition.isEchoing,
+                    loudnessCompensationActive = loudnessCompensation.isActive,
+                    transientActive = transientDesigner.isActive,
+                    subHarmonicActive = subHarmonic.isActive,
+                    warmthActive = analogWarmth.isActive,
+                    crossfeedActive = crossfeed.isActive,
+                )
+            }
+            stage.process(block)
+        }
     }
 
     /** True when any stage that changes samples is active (used for 16-bit dither). */
@@ -128,6 +144,7 @@ class DspChain(
 
     fun statusSnapshot(bypassReason: String?, subBassRouteHint: Boolean): DspStatus {
         val bypassAll = bypassReason != null
+        val unsupported = settings.bypassStereoOnly || currentChannelCount != 2
         val list = ArrayList<StageStatus>(stages.size)
         var latency = 0
         var anyActive = false
@@ -136,7 +153,20 @@ class DspChain(
             val active = !bypassAll && stage.isActive
             if (stage.altersSignal && active) anyActive = true
             latency += stage.latencyFrames
-            list.add(StageStatus(stage.id, active, bypassed = !active, latencyFrames = stage.latencyFrames))
+            val stageReason = when {
+                bypassReason != null -> bypassReason
+                stage.stereoOnly && unsupported && requestedActive(stage.id) -> "unsupported format"
+                else -> null
+            }
+            list.add(
+                StageStatus(
+                    id = stage.id,
+                    active = active,
+                    bypassed = !active,
+                    latencyFrames = stage.latencyFrames,
+                    bypassReason = if (!active) stageReason else null,
+                ),
+            )
         }
         return DspStatus(
             stages = list,
@@ -147,6 +177,15 @@ class DspChain(
             subBassRouteHint = subBassRouteHint,
             anyStageActive = anyActive,
         )
+    }
+
+    private fun requestedActive(id: String): Boolean = when (id) {
+        "crossfeed" -> settings.crossfeed.isActive
+        "transient_designer" -> settings.transientDesigner.isActive
+        "sub_harmonic" -> settings.subHarmonic.isActive
+        "analog_warmth" -> settings.analogWarmth.isActive
+        "spatial_widener" -> settings.widenerEnabled
+        else -> false
     }
 
     @Suppress("DEPRECATION")
@@ -204,6 +243,7 @@ class DspChain(
 
     private class TransientStage(private val p: TransientDesignerProcessor) : DspStage {
         override val id = "transient_designer"
+        override val stereoOnly get() = true
         override val isActive get() = p.isActive
         override fun configure(sampleRate: Int, channelCount: Int) = p.configure(sampleRate, channelCount)
         override fun process(block: AudioBlock) = p.process(block)
@@ -213,6 +253,7 @@ class DspChain(
 
     private class SubHarmonicStage(private val p: SubHarmonicProcessor) : DspStage {
         override val id = "sub_harmonic"
+        override val stereoOnly get() = true
         override val isActive get() = p.isActive
         override fun configure(sampleRate: Int, channelCount: Int) = p.configure(sampleRate, channelCount)
         override fun process(block: AudioBlock) = p.process(block)
@@ -222,6 +263,7 @@ class DspChain(
 
     private class WarmthStage(private val p: AnalogWarmthProcessor) : DspStage {
         override val id = "analog_warmth"
+        override val stereoOnly get() = true
         override val isActive get() = p.isActive
         override val latencyFrames get() = p.latencyFrames
         override fun configure(sampleRate: Int, channelCount: Int) = p.configure(sampleRate, channelCount)
@@ -232,6 +274,7 @@ class DspChain(
 
     private class SpatialStage(private val p: SpatialAudioProcessor) : DspStage {
         override val id = "spatial_widener"
+        override val stereoOnly get() = true
         override val isActive get() = p.enabled
         override fun configure(sampleRate: Int, channelCount: Int) = p.configure(sampleRate, channelCount)
         override fun process(block: AudioBlock) = p.process(block)
@@ -241,6 +284,7 @@ class DspChain(
 
     private class CrossfeedStage(private val p: CrossfeedProcessor) : DspStage {
         override val id = "crossfeed"
+        override val stereoOnly get() = true
         override val isActive get() = p.isActive
         override fun configure(sampleRate: Int, channelCount: Int) = p.configure(sampleRate, channelCount)
         override fun process(block: AudioBlock) = p.process(block)

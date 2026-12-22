@@ -9259,7 +9259,11 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.spatialAudio.value && !activeTrackIsDolbyAtmos && !crossfeedOn
         spatialAudioProcessorA.enabled = widener
         spatialAudioProcessorB.enabled = widener
-        val settings = AppSettings.dspSettings(bypassAll = bypassReason != null, widenerEnabled = widener)
+        val settings = AppSettings.dspSettings(
+            bypassAll = bypassReason != null,
+            widenerEnabled = widener,
+            bypassStereoOnly = activeTrackIsDolbyAtmos,
+        )
         val musicVol = musicStreamVolumeFraction()
         val playerVol = (player?.volume ?: 1f).coerceIn(0f, 1f)
         dspChainA?.applySettings(settings, musicVol, playerVol)

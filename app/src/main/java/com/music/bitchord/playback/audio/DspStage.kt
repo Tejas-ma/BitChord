@@ -9,6 +9,8 @@ interface DspStage {
     val isActive: Boolean
     /** False only for read-only taps such as AnalysisTap. */
     val altersSignal: Boolean get() = true
+    /** True for stages that only process stereo; mono/multichannel pass through. */
+    val stereoOnly: Boolean get() = false
     val latencyFrames: Int get() = 0
     fun configure(sampleRate: Int, channelCount: Int)
     fun process(block: AudioBlock)

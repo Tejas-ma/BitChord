@@ -504,7 +504,7 @@ object AppSettings {
     val warmthMix = MutableStateFlow(AnalogWarmthSettings.DEFAULT_MIX_PERCENT)
 
     /** One immutable snapshot of the new DSP stages for PlaybackService.applyDspSettings(). */
-    fun dspSettings(bypassAll: Boolean, widenerEnabled: Boolean): DspSettings = DspSettings(
+    fun dspSettings(bypassAll: Boolean, widenerEnabled: Boolean, bypassStereoOnly: Boolean = false): DspSettings = DspSettings(
         crossfeed = CrossfeedSettings(
             enabled = crossfeedEnabled.value,
             preset = crossfeedPreset.value,
@@ -534,6 +534,7 @@ object AppSettings {
         ),
         widenerEnabled = widenerEnabled,
         bypassAll = bypassAll,
+        bypassStereoOnly = bypassStereoOnly,
     )
 
     /**

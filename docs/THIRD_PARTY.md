@@ -65,3 +65,6 @@ implementations.
   no ISO table is bundled and absolute SPL is not derived.
 - **Biquad shelving formulas**: Robert Bristow-Johnson, "Audio EQ Cookbook"
   (public domain formulas for RBJ low/high shelf biquads).
+- **Polyphase interpolation window**: 4-term Blackman-Harris window and
+  windowed-sinc FIR design (standard public DSP formulas; coefficients are
+  computed by BitChord's own code, no table copied).
