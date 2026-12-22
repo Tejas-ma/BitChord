@@ -49,6 +49,8 @@ class TestHub(
     private val maxFrameBytes: Int = Int.MAX_VALUE,
     /** When true, every other frame from a sender gets "chat_rate_limited". */
     private val rateErrorEveryOther: Boolean = false,
+    /** The relay's member cap, as the real server has one. */
+    private val maxMembers: Int = 10,
 ) {
 
     companion object {
@@ -84,6 +86,12 @@ class TestHub(
     /** Frames the relay refused, per sender. Useful in a report. */
     val refusedFrames: MutableMap<String, Int> = HashMap()
 
+    /** Members the relay turned away because the party was full. */
+    val refusedFull: MutableList<String> = ArrayList()
+
+    /** How many members the roster holds right now. */
+    val rosterSize: Int get() = members.size
+
     fun addBox(memberId: String, displayName: String, isHost: Boolean = false): ChatInbox {
         names[memberId] = displayName
         members[memberId] = PartyMember(
@@ -99,6 +107,21 @@ class TestHub(
         )
         boxes[memberId] = box
         return box
+    }
+
+    /**
+     * Joins a member the way the real server does: a party at its cap answers
+     * party_full, the member never enters the roster, and no frame from it is
+     * passed on to anybody.
+     */
+    fun join(memberId: String, displayName: String, isHost: Boolean = false): Boolean {
+        if (members.size >= maxMembers) {
+            refusedFull.add(memberId)
+            return false
+        }
+        addBox(memberId, displayName, isHost)
+        welcome(memberId)
+        return true
     }
 
     fun welcome(memberId: String, created: Boolean = false, features: Set<String> = setOf("chat", "chat-e2ee")) {
@@ -130,10 +153,30 @@ class TestHub(
     fun sendChat(memberId: String, text: String): SendResult =
         boxes.getValue(memberId).sendChat(text) { frame -> enqueue(memberId, frame); true }
 
+    /**
+     * Sends a message and reports, through [onFrameOut], the clock time at
+     * which the frame that carries it left the client. The client may split a
+     * frame, so this reports the first one.
+     */
+    fun sendChatTracked(memberId: String, text: String, onFrameOut: (Long) -> Unit): SendResult {
+        var reported = false
+        return boxes.getValue(memberId).sendChat(text) { frame ->
+            enqueue(memberId, frame)
+            if (!reported) {
+                reported = true
+                onFrameOut(clock.now())
+            }
+            true
+        }
+    }
+
     private fun jitterMs(): Long =
         (MIN_JITTER_MS + random.nextInt(MAX_JITTER_MS - MIN_JITTER_MS + 1)).toLong()
 
     private fun enqueue(from: String, frame: JsonObject, onlyTo: String? = null) {
+        // A member that is not in the roster has no way in: a refused join, or
+        // a member who already left, cannot reach anybody.
+        if (from !in members) return
         var at = clock.now() + jitterMs()
         val last = lastAt[from]
         if (last != null && at < last) at = last

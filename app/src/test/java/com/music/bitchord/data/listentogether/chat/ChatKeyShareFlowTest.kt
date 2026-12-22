@@ -212,6 +212,79 @@ class ChatKeyShareFlowTest {
         assertTrue(version!!.matches(Regex("\\d{3} \\d{3}")))
     }
 
+    // ------------------------------------------------------- member cap --
+
+    private fun hubWithCap(cap: Int): TestHub = TestHub(clock, maxMembers = cap)
+
+    @Test
+    fun `a party at its cap of ten refuses the eleventh joiner and the ten still share the key`() {
+        val full = hubWithCap(10)
+        full.addBox("m-host", "Host", isHost = true)
+        full.welcome("m-host", created = true)
+        full.settle(steps = 5)
+        val ids = (1..9).map { "m-$it" }
+        for (id in ids) assertTrue(full.join(id, "Member $id"))
+        val ready = full.advanceUntil(25_000L) {
+            ids.all { full.boxes.getValue(it).availability.value == ChatAvailability.EncryptedReady }
+        }
+        assertNotNull("nine joiners never all had the key", ready)
+
+        assertFalse(full.join("m-11", "Eleventh"))
+        assertEquals(listOf("m-11"), full.refusedFull)
+        assertFalse(full.boxes.containsKey("m-11"))
+        full.settle(steps = 5)
+
+        // The ten are unaffected: the key still works and a message arrives once.
+        assertEquals(SendResult.Sent, full.sendChat("m-host", "still here"))
+        full.settle(steps = 10)
+        for (id in ids) {
+            val box = full.boxes.getValue(id)
+            assertEquals(
+                id,
+                1,
+                box.messages.value.count { (it.content as? ChatContent.Text)?.text == "still here" },
+            )
+        }
+    }
+
+    @Test
+    fun `a party at its cap of five refuses the sixth joiner`() {
+        val full = hubWithCap(5)
+        full.addBox("m-host", "Host", isHost = true)
+        full.welcome("m-host", created = true)
+        for (i in 1..4) assertTrue(full.join("m-$i", "Member $i"))
+        full.settle(steps = 40)
+        assertEquals(5, full.rosterSize)
+
+        assertFalse(full.join("m-6", "Sixth"))
+        assertEquals(listOf("m-6"), full.refusedFull)
+        assertEquals(5, full.rosterSize)
+        assertFalse(full.boxes.containsKey("m-6"))
+    }
+
+    @Test
+    fun `a seat freed by a leave is reused by the next joiner`() {
+        val full = hubWithCap(5)
+        full.addBox("m-host", "Host", isHost = true)
+        full.welcome("m-host", created = true)
+        for (i in 1..4) assertTrue(full.join("m-$i", "Member $i"))
+        full.settle(steps = 40)
+        assertFalse(full.join("m-6", "Sixth"))
+
+        full.remove("m-2")
+        full.settle(steps = 20)
+
+        assertTrue(full.join("m-6", "Sixth"))
+        val ready = full.advanceUntil(25_000L) {
+            full.boxes.getValue("m-6").availability.value == ChatAvailability.EncryptedReady
+        }
+        assertNotNull("the new member never got the key", ready)
+        assertEquals(5, full.rosterSize)
+        assertEquals(SendResult.Sent, full.sendChat("m-host", "welcome in"))
+        full.settle(steps = 10)
+        assertEquals("welcome in", full.textOf(full.boxes.getValue("m-6"), 0))
+    }
+
     @Test
     fun `a reconnect keeps the key and the invite links use the current key`() {
         val host = hub.addBox("m-host", "Host", isHost = true)

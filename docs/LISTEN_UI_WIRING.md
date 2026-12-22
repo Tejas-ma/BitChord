@@ -103,6 +103,24 @@ States: no party (`null`) hide invite actions; party without key (plain room or 
 
 Paths that drop the key without the switch: share intent, QR, and any new clipboard-link action built from old `inviteLinkFor`. `onCopyCode` is safe (code only). Risks: reconcile `activeInviteLinks` with Devlopment's `inviteLink`; `InviteLinks.toString()` is redacted, but never put a key in UI text; a web fragment key is never sent to the server; old links may lack a key.
 
+## 4a. Measured timings and the member cap
+
+These numbers come from `chat/ChatKeyShareLimitsTest.kt`, measured over seeds 1 to 20 under both real limiter models (Go token bucket and listen-hub sliding window), with the relay's 20 to 150 ms of arrival jitter. Max and 95th percentile are the same to the millisecond, because the single-burst budget keeps every device below both servers.
+
+| Row | What it measures | Max | p95 |
+|---|---|---|---|
+| (a) | A code-only joiner gets the key, from the join to the key | 800 ms | 800 ms |
+| (b) | Nine joiners at once all hold the key | 800 ms | 800 ms |
+| (c) | After a kick, every remaining member holds the newer key | 200 ms | 200 ms |
+| (d-i) | A message sent mid-handshake: the call to the frame leaving the device | 0 ms | 0 ms |
+| (d-ii) | A message sent mid-handshake: every member already holding a key shows it | 150 ms | 150 ms |
+| (d-iii) | A message sent mid-handshake: all nine joiners read it, some only after their key arrived | 550 ms | 550 ms |
+| (e) | A joiner's first message reaches the host after the key arrived | 150 ms | 150 ms |
+
+What a user sees: the key arrives in under a second, in a party of any size up to the cap. A message sent while nine people are still joining is never lost and never shown twice. People who already had the key see it at once; the people still joining see it within about half a second, when their key arrives, because the device keeps the unreadable message and reads it again. A message never waits longer than 6 s to leave the device.
+
+Member cap: the real server refuses a join when the party is at its cap and answers `party_full`. The refused member never enters the roster, and no frame from it reaches anybody else. The tests cover the cap at 10 (the eleventh is refused, the ten keep working), the cap at 5 (the sixth is refused), and a freed seat (after one member leaves, the next joiner gets in and gets the key). Client side, the UI must show the join failure as the server sends it; there is nothing to do in the chat engine, because a member who is not in the roster is not in the member list.
+
 ## 5. Join by typed code
 
 Current flow: `JoinPartySheet` (`ListenTogetherSheets.kt:430-467`), `PartyCodeField` (448), submit (457-466); opened from `PartyLanding.onJoin` (`ListenTogetherScreen.kt:495`). `PartySheet.JoinCode` at `ListenTogetherScreen.kt:374-389` filters to letters/digits, uppercase, 6 chars; `onSubmit` (388) calls `openPartyPreview(codeInput, null)`. `openPartyPreview` (216-226) calls `ListenTogether.previewParty` (`ListenTogether.kt:1734-1772`) and opens `PartySheet.Confirm` (`JoinConfirmSheet`, `ListenTogetherSheets.kt:544-...`). On confirm (391-443), a named server or an active party calls `switchPartyWithRecovery` (419); else `joinParty` (432). Invite with a named server: `MainActivity.kt:1091-1101` stores `activeJamInviteCode`/`Server` from `JamInviteLink.pending`; the `LaunchedEffect(inviteCode, inviteServer, signedIn)` at `ListenTogetherScreen.kt:240-267` compares servers, shows the consent dialog at 270-336, then previews the target. `JamInviteLink.consume` stores a parsed fragment key in `InviteKeyHolder`. `ListenTogether.findServerForCode(code)` exists at `ListenTogether.kt:1774-1781` but has **no caller** (not present); it returns `RouteResult` (`router/RouteModels.kt:27-49`).
