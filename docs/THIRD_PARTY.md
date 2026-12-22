@@ -59,3 +59,9 @@ implementations.
   650 Hz/9.5 dB) and the low-frequency feed relation `GB_lo = -level*5/6 - 3`
   dB follow the published libbs2b description. libbs2b is MIT-licensed and
   compatible with GPL-3.0.
+- **Equal-loudness contours**: ISO 226:2003, *Acoustics — Normal equal-loudness-level
+  contours* (International Organization for Standardization). Used only as the
+  qualitative contour reference for the relative low/high shelf approximation;
+  no ISO table is bundled and absolute SPL is not derived.
+- **Biquad shelving formulas**: Robert Bristow-Johnson, "Audio EQ Cookbook"
+  (public domain formulas for RBJ low/high shelf biquads).

@@ -2868,11 +2868,12 @@ class PlaybackService : MediaLibraryService() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != VOLUME_CHANGED_ACTION) return
             if (intent.getIntExtra(EXTRA_VOLUME_STREAM_TYPE, -1) != AudioManager.STREAM_MUSIC) return
+            // Loudness compensation follows every volume move, up or down.
+            applyDspSettings()
             val previous = intent.getIntExtra(EXTRA_PREV_VOLUME_STREAM_VALUE, -1)
             val current = intent.getIntExtra(EXTRA_VOLUME_STREAM_VALUE, -1)
             if (previous < 0 || current < 0 || current >= previous) return
             engineController.onOutputVolumeChanged(previous.toFloat(), current.toFloat())
-            applyDspSettings()
         }
     }
 
