@@ -3330,6 +3330,9 @@ private fun BitChordApp(
             val railHaptics = rememberHaptics()
             val railScrollScope = rememberCoroutineScope()
             var railScrollJob by remember { mutableStateOf<Job?>(null) }
+            // A tab is a fresh start: everything pushed over the old one goes
+            // with it. Written here, not above, because BitChordApp is at the
+            // JVM's method limit and this lambda has a method of its own.
             val railOnTabSelected: (Int) -> Unit = { index ->
                 navigator.clear()
                 viewModel.closeMoodGenre()
