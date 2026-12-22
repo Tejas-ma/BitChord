@@ -1173,6 +1173,15 @@ private fun KeyStatusRow(
             }
         } else {
             val textRes = keyPanelTextRes(panel) ?: return
+            // Only past three seconds: a normal wait is well under one.
+            var slow by remember(panel) { mutableStateOf(false) }
+            LaunchedEffect(panel) {
+                slow = false
+                if (panel == KeyPanel.Waiting) {
+                    delay(3_000)
+                    slow = true
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (panel == KeyPanel.Waiting) {
                     CircularProgressIndicator(
@@ -1182,12 +1191,20 @@ private fun KeyStatusRow(
                     )
                     Spacer(Modifier.width(8.dp))
                 }
-                Text(
-                    text = stringResource(textRes),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(textRes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (slow) {
+                        Text(
+                            text = stringResource(R.string.listen_together_key_waiting_slow),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 if (panel is KeyPanel.Refused || panel == KeyPanel.LimitTooLow) {
                     TextButton(onClick = onOpenSafety, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(stringResource(R.string.listen_together_key_safety_open))
@@ -1437,7 +1454,8 @@ private fun ChatComposer(
 private fun chatNoticeStringRes(notice: ChatNotice): Int = when (notice) {
     ChatNotice.Empty -> R.string.listen_together_chat_err_empty
     ChatNotice.TooLong -> R.string.listen_together_chat_err_too_long
-    ChatNotice.RateLimited -> R.string.listen_together_chat_err_rate_limited
+    // The message was not sent: the field keeps the text, and this says why.
+    ChatNotice.RateLimited -> R.string.listen_together_chat_err_rate_limited_send
     ChatNotice.Invalid -> R.string.listen_together_chat_err_invalid
     ChatNotice.PlaintextRefused -> R.string.listen_together_chat_err_plaintext_refused
     ChatNotice.ChatUnavailable -> R.string.chat_unavailable_closed
