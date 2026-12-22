@@ -201,6 +201,8 @@ import com.music.bitchord.ui.screens.DiscordDialog
 import com.music.bitchord.ui.screens.DiscordDialogHost
 import com.music.bitchord.ui.screens.DiscordScreen
 import com.music.bitchord.ui.screens.EqualizerScreen
+import com.music.bitchord.ui.sound.SoundScreen
+import com.music.bitchord.ui.sound.SoundViewModel
 import com.music.bitchord.ui.screens.HistoryScreen
 import com.music.bitchord.ui.screens.LibraryReplayEntry
 import com.music.bitchord.ui.screens.libraryDeviceItems
@@ -212,6 +214,7 @@ import com.music.bitchord.ui.screens.PartyServerEditor
 import com.music.bitchord.ui.screens.SignatureApiEditor
 import com.music.bitchord.ui.components.GlobalProxyEditorAlert
 import com.music.bitchord.ui.components.SourceProxyEditorAlert
+import com.music.bitchord.ui.screens.SettingsCategory
 import com.music.bitchord.ui.screens.SettingsScreen
 import com.music.bitchord.ui.screens.SourceEditorAlert
 import com.music.bitchord.ui.screens.SourcesScreen
@@ -3209,6 +3212,11 @@ private fun BitChordApp(
                 dismissPlayer()
                 navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
             },
+            onOpenSound = {
+                dismissPlayer()
+                navigator.push(AppRoute.Sound)
+            },
+            soundLabel = stringResource(R.string.sound_title),
             onClearQueue = {
                 // Keep what's playing and context/autoplay; drop user-queued tracks.
                 controller?.let { c ->
@@ -3600,6 +3608,14 @@ private fun BitChordApp(
                                 contentPadding = listPadding,
                                 onEditServer = { editingPartyServer = true },
                             )
+                        } else if (pageRoute == AppRoute.Sound) {
+                            SoundRoute(
+                                contentPadding = listPadding,
+                                onOpenPresets = { navigator.push(AppRoute.EqualizerPresets) },
+                                onOpenLoudnessNormalization = {
+                                    navigator.push(AppRoute.SettingsSection(SettingsCategory.PLAYBACK))
+                                },
+                            )
                         } else if (pageRoute == AppRoute.Equalizer) {
                             EqualizerScreen(
                                 contentPadding = listPadding,
@@ -3634,6 +3650,7 @@ private fun BitChordApp(
                                 onSignOut = { viewModel.signOut() },
                                 onAccountScrobbling = { navigator.push(AppRoute.AccountScrobbling) },
                                 onEqualizer = { navigator.push(AppRoute.Equalizer) },
+                                onSound = { navigator.push(AppRoute.Sound) },
                                 onOpenReplay = {
                                     replayLandingPage = ReplayStoryPage.INTRO
                                     navigator.push(AppRoute.Replay)
@@ -7481,6 +7498,23 @@ private suspend fun removeCustomCover(key: String): Throwable? =
  * a large slice of a composable already at the JVM's 64 KB method limit.
  */
 @Composable
+private fun SoundRoute(
+    contentPadding: PaddingValues,
+    onOpenPresets: () -> Unit,
+    onOpenLoudnessNormalization: () -> Unit,
+) {
+    val soundViewModel: SoundViewModel = viewModel(factory = SoundViewModel.factory(LocalContext.current))
+    val soundState by soundViewModel.state.collectAsStateWithLifecycle()
+    SoundScreen(
+        state = soundState,
+        onIntent = soundViewModel::onIntent,
+        onOpenPresets = onOpenPresets,
+        onOpenLoudnessNormalization = onOpenLoudnessNormalization,
+        contentPadding = contentPadding,
+    )
+}
+
+@Composable
 private fun topBarTitleFor(
     route: AppRoute?,
     detailTitle: String?,
@@ -7504,6 +7538,7 @@ private fun topBarTitleFor(
     AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
     AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
     AppRoute.Equalizer -> stringResource(R.string.equalizer)
+    AppRoute.Sound -> stringResource(R.string.sound_title)
     AppRoute.Settings -> stringResource(R.string.settings)
     is AppRoute.SettingsSection -> stringResource(route.category.title)
     is AppRoute.SettingsChoice -> stringResource(route.choice.title)

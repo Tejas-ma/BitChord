@@ -68,6 +68,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -988,6 +989,10 @@ fun NowPlayingScreen(
      * rather than a still of it.
      */
     onLiveCanvasChanged: (Boolean) -> Unit = {},
+    /** Android-only entry to the Sound screen; null hides the button elsewhere. */
+    onOpenSound: (() -> Unit)? = null,
+    /** Localized accessible name for the Sound entry. */
+    soundLabel: String = "Sound",
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -4374,6 +4379,18 @@ fun NowPlayingScreen(
                                         iconSize = 25.dp,
                                     )
                                     Spacer(Modifier.width(8.dp))
+                                }
+                                if (onOpenSound != null) {
+                                    CircleGlyph(
+                                        icon = Icons.Rounded.Tune,
+                                        contentDescription = soundLabel,
+                                        onClick = onOpenSound,
+                                        showDisc = false,
+                                        iconSize = 25.dp,
+                                        // 48 dp touch target around the glyph.
+                                        modifier = Modifier.size(48.dp),
+                                    )
+                                    Spacer(Modifier.width(4.dp))
                                 }
                                 // While the lyrics are up the menu glyph becomes the share
                                 // entry: the same pick mode a long-press on a line opens,

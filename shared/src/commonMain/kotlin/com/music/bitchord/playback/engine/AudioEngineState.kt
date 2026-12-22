@@ -1,5 +1,7 @@
 package com.music.bitchord.playback.engine
 
+import com.music.bitchord.playback.EqBand
+
 /** Active output device as exposed to the engine state. */
 data class ActiveDeviceState(
     val displayName: String,
@@ -73,6 +75,8 @@ data class AudioEngineState(
     val autoEqEnabled: Boolean = true,
     val autoStrengthPercent: Float = 50f,
     val learnedTasteEnabled: Boolean = true,
+    /** Read-only AutoEQ baseline bands currently applied to the active device. */
+    val autoEqBaselineBands: List<EqBand> = emptyList(),
 ) {
     val isBypassed: Boolean get() = engineBypassReason != null
 }

@@ -53,7 +53,7 @@ class SharedPrefsEngineStore(context: Context) : EnginePreferenceStore {
         editor.apply()
     }
 
-    override fun autoEqEnabled(): Boolean = prefs.getBoolean("auto_eq_enabled", true)
+    override fun autoEqEnabled(): Boolean = prefs.getBoolean("auto_eq_enabled", false)
 
     override fun setAutoEqEnabled(enabled: Boolean) {
         prefs.edit().putBoolean("auto_eq_enabled", enabled).apply()

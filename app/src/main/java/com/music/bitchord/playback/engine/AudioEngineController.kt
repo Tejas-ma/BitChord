@@ -446,6 +446,18 @@ class AudioEngineController(
             return
         }
         val manualId = prefs.manualProfileFor(identity.deviceKey)
+        if (manualId == NO_CORRECTION_PROFILE) {
+            baselineProfile = null
+            baselineBands = emptyList()
+            autoMatch = AutoEqMatchState(
+                profileId = NO_CORRECTION_PROFILE,
+                profileName = null,
+                confidence = 0f,
+                manual = true,
+                applied = false,
+            )
+            return
+        }
         if (manualId != null) {
             val profile = catalog?.profile(manualId)
             if (profile != null) {
@@ -511,6 +523,7 @@ class AudioEngineController(
             autoEqEnabled = prefs.autoEqEnabled(),
             autoStrengthPercent = prefs.autoStrength(),
             learnedTasteEnabled = prefs.learnedTasteEnabled(),
+            autoEqBaselineBands = if (prefs.autoEqEnabled() && autoMatch.applied) baselineBands else emptyList(),
         )
     }
 
@@ -563,6 +576,8 @@ class AudioEngineController(
     }
 
     companion object {
+        /** Manual pick that turns AutoEQ correction off for this device. */
+        const val NO_CORRECTION_PROFILE = "__none__"
         const val BANDS = 10
         const val TICK_INTERVAL_MS = 2_000L
         const val TICK_SECONDS = 2f
