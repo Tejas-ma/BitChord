@@ -21,7 +21,7 @@ class CrossfeedProcessor {
     var settings: CrossfeedSettings = CrossfeedSettings()
         private set
 
-    val isActive: Boolean get() = settings.isActive
+    val isActive: Boolean get() = settings.isActive && channelCount == 2
 
     @Volatile private var targetCutoffHz: Float = CrossfeedSettings.DEFAULT_CUTOFF_HZ
     @Volatile private var targetFeed: Float = 0f
