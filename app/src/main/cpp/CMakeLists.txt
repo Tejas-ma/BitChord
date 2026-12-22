@@ -64,6 +64,21 @@ target_include_directories(bitchord_loopmix PRIVATE
 target_compile_options(bitchord_loopmix PRIVATE -O3 -ffast-math -fvisibility=hidden -Wno-unused-parameter)
 target_link_options(bitchord_loopmix PRIVATE "-Wl,-z,max-page-size=16384")
 
+# Native impulse-response convolver: uniform partitioned FFT convolution using
+# Signalsmith Linear's SimpleFFT (MIT, native/third_party). Only
+# user-supplied WAV IRs are loaded; there is no bundled HRIR/binaural data.
+# Built without fast-math to keep the NaN/Inf and denormal guards exact.
+add_library(bitchord_convolver SHARED
+    ${BITCHORD_NATIVE_DIR}/convolver/impulse_convolver.cpp
+    jni/impulse_convolver_jni.cpp
+)
+target_include_directories(bitchord_convolver PRIVATE
+    ${BITCHORD_NATIVE_DIR}
+    ${BITCHORD_NATIVE_DIR}/third_party
+)
+target_compile_options(bitchord_convolver PRIVATE -O3 -fno-fast-math -ffp-contract=off -fvisibility=hidden -Wall -Wextra -Wno-unused-parameter)
+target_link_options(bitchord_convolver PRIVATE "-Wl,-z,max-page-size=16384")
+
 # DSD playback (DSF/DFF). The decimator turns 1-bit DSD into float PCM for
 # DsdExtractor; DST is the lossless compression SACD rips use inside DFF.
 # DST is LGPL (see dsd/dst/NOTICE.md), so it is a library of its own that can
@@ -153,4 +168,13 @@ if(BCHORD_BUILD_NATIVE_TESTS)
     target_include_directories(usb_stream_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/bitperfect)
     target_compile_options(usb_stream_test PRIVATE -std=c++17 -Wall -Wextra)
     add_test(NAME usb_stream_test COMMAND usb_stream_test)
+
+    add_executable(impulse_convolver_test
+        tests/impulse_convolver_test.cpp
+        ${BITCHORD_NATIVE_DIR}/convolver/impulse_convolver.cpp)
+    target_include_directories(impulse_convolver_test PRIVATE
+        ${BITCHORD_NATIVE_DIR}
+        ${BITCHORD_NATIVE_DIR}/third_party)
+    target_compile_options(impulse_convolver_test PRIVATE -std=c++17 -O2 -Wall -Wextra -fno-fast-math)
+    add_test(NAME impulse_convolver_test COMMAND impulse_convolver_test)
 endif()

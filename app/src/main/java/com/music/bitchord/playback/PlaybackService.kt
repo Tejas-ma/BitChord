@@ -9106,6 +9106,9 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.warmthDrive,
                 AppSettings.warmthTone,
                 AppSettings.warmthMix,
+                AppSettings.convolverEnabled,
+                AppSettings.convolverIrPath,
+                AppSettings.convolverMix,
             ) { }.collect { applyDspSettings() }
         }
         scope.launch {

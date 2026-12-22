@@ -26,6 +26,7 @@ import com.music.bitchord.playback.AutoMixVisualFeed
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
 import com.music.bitchord.playback.dsp.AnalogWarmthSettings
+import com.music.bitchord.playback.dsp.ConvolverSettings
 import com.music.bitchord.playback.dsp.CrossfeedPreset
 import com.music.bitchord.playback.dsp.CrossfeedSettings
 import com.music.bitchord.playback.dsp.DspSettings
@@ -502,6 +503,9 @@ object AppSettings {
     val warmthDrive = MutableStateFlow(AnalogWarmthSettings.DEFAULT_DRIVE_PERCENT)
     val warmthTone = MutableStateFlow(AnalogWarmthSettings.DEFAULT_TONE_PERCENT)
     val warmthMix = MutableStateFlow(AnalogWarmthSettings.DEFAULT_MIX_PERCENT)
+    val convolverEnabled = MutableStateFlow(false)
+    val convolverIrPath = MutableStateFlow("")
+    val convolverMix = MutableStateFlow(ConvolverSettings.DEFAULT_MIX_PERCENT)
 
     /** One immutable snapshot of the new DSP stages for PlaybackService.applyDspSettings(). */
     fun dspSettings(bypassAll: Boolean, widenerEnabled: Boolean, bypassStereoOnly: Boolean = false): DspSettings = DspSettings(
@@ -531,6 +535,11 @@ object AppSettings {
             drivePercent = warmthDrive.value,
             tonePercent = warmthTone.value,
             mixPercent = warmthMix.value,
+        ),
+        convolver = ConvolverSettings(
+            enabled = convolverEnabled.value,
+            irPath = convolverIrPath.value,
+            mixPercent = convolverMix.value,
         ),
         widenerEnabled = widenerEnabled,
         bypassAll = bypassAll,
@@ -1448,6 +1457,10 @@ object AppSettings {
         warmthDrive.value = prefs.getFloat(KEY_WARMTH_DRIVE, 0f).coerceIn(0f, 100f)
         warmthTone.value = prefs.getFloat(KEY_WARMTH_TONE, 50f).coerceIn(0f, 100f)
         warmthMix.value = prefs.getFloat(KEY_WARMTH_MIX, 100f).coerceIn(0f, 100f)
+        convolverEnabled.value = prefs.getBoolean(KEY_CONVOLVER_ENABLED, false)
+        convolverIrPath.value = prefs.getString(KEY_CONVOLVER_IR_PATH, "") ?: ""
+        convolverMix.value = prefs.getFloat(KEY_CONVOLVER_MIX, ConvolverSettings.DEFAULT_MIX_PERCENT)
+            .coerceIn(ConvolverSettings.MIN_MIX_PERCENT, ConvolverSettings.MAX_MIX_PERCENT)
         equalizerEnabled.value = prefs.getBoolean(KEY_EQ_ENABLED, false)
         equalizerMode.value = runCatching {
             EqualizerMode.valueOf(prefs.getString(KEY_EQ_MODE, null) ?: EqualizerMode.DYNAMIC.name)
@@ -1989,6 +2002,22 @@ object AppSettings {
         val clamped = value.coerceIn(0f, 100f)
         warmthMix.value = clamped
         prefs.edit().putFloat(KEY_WARMTH_MIX, clamped).apply()
+    }
+
+    fun setConvolverEnabled(value: Boolean) {
+        convolverEnabled.value = value
+        prefs.edit().putBoolean(KEY_CONVOLVER_ENABLED, value).apply()
+    }
+
+    fun setConvolverIrPath(value: String) {
+        convolverIrPath.value = value
+        prefs.edit().putString(KEY_CONVOLVER_IR_PATH, value).apply()
+    }
+
+    fun setConvolverMix(value: Float) {
+        val clamped = value.coerceIn(ConvolverSettings.MIN_MIX_PERCENT, ConvolverSettings.MAX_MIX_PERCENT)
+        convolverMix.value = clamped
+        prefs.edit().putFloat(KEY_CONVOLVER_MIX, clamped).apply()
     }
 
     fun setEqualizerEnabled(value: Boolean) {
@@ -3188,6 +3217,9 @@ object AppSettings {
     private const val KEY_WARMTH_DRIVE = "dsp_warmth_drive"
     private const val KEY_WARMTH_TONE = "dsp_warmth_tone"
     private const val KEY_WARMTH_MIX = "dsp_warmth_mix"
+    private const val KEY_CONVOLVER_ENABLED = "dsp_convolver_enabled"
+    private const val KEY_CONVOLVER_IR_PATH = "dsp_convolver_ir_path"
+    private const val KEY_CONVOLVER_MIX = "dsp_convolver_mix"
     private const val KEY_EQ_ENABLED = "equalizer_enabled"
     private const val KEY_EQ_MODE = "equalizer_mode"
     private const val KEY_EQ_TONE_X = "equalizer_tone_x"

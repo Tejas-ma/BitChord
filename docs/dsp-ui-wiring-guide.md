@@ -120,6 +120,33 @@ The preference key is the `SharedPreferences` key used by `AppSettings`.
   delayed by the chain; this is reported for status only). Mono/multichannel
   streams pass through with 0 latency.
 
+### Impulse-response convolver — stage id `convolver`
+
+| AppSettings flow | Pref key | Type | Range | Default | Unit | Setter |
+|---|---|---|---|---|---|---|
+| `convolverEnabled` | `dsp_convolver_enabled` | Boolean | false/true | `false` | — | `setConvolverEnabled(Boolean)` |
+| `convolverIrPath` | `dsp_convolver_ir_path` | String | file path (blank = none) | `""` | — | `setConvolverIrPath(String)` |
+| `convolverMix` | `dsp_convolver_mix` | Float | 0..100 | 100 | % wet | `setConvolverMix(Float)` |
+
+- Loads a **user-supplied** WAV impulse response (RIFF/WAVE; PCM 8/16/24/32-bit
+  or IEEE float 32/64-bit, mono or stereo, WAVE_FORMAT_EXTENSIBLE). The native
+  backend decodes, resamples to the playback sample rate, peak-normalizes with
+  one shared stereo gain, and caps the IR at 2 seconds.
+- Native uniform partitioned-FFT convolver (`bitchord_convolver`), 256-frame
+  partitions, allocation-free and lock-free `process()`. While active it
+  reports `latencyFrames = 256`; output lags input by 256 frames. Inactive
+  (disabled, blank/missing/invalid IR, mix 0, mono/multichannel/Atmos) it is
+  bit-exact passthrough with 0 latency. Mix changes are smoothed (~20 ms).
+- **No HRIR dataset is bundled** and there is no binaural HRIR mode. The
+  `setYaw(degrees)` hook on `ImpulseConvolverProcessor`/`ImpulseConvolverRenderer`
+  is reserved for a future clearly-licensed HRIR renderer; today it clamps to
+  −180..+180 degrees and does not change the audio. Do not present head
+  tracking or binaural controls.
+- UI should offer a file picker that writes an absolute path into
+  `setConvolverIrPath`. Reloading the same path is skipped unless the path
+  changes; changing the file at the same path needs a different path or a
+  reconfigure. The stage is stereo-only, like crossfeed/warmth.
+
 ### Existing widener (for reference, not new)
 
 | AppSettings flow | Pref key | Type | Range | Default | Unit | Setter |
@@ -140,10 +167,10 @@ settings, route, volume or bypass-mode change.
 | Field | Meaning |
 |---|---|
 | `stages: List<StageStatus>` | Fixed-order list, one entry per stage. |
-| `stages[i].id` | `"analysis"`, `"karaoke"`, `"equalizer"`, `"loudness_compensation"`, `"transient_designer"`, `"sub_harmonic"`, `"analog_warmth"`, `"spatial_widener"`, `"crossfeed"`, `"transition_filter"`, `"loudness_limiter"`. |
+| `stages[i].id` | `"analysis"`, `"karaoke"`, `"equalizer"`, `"loudness_compensation"`, `"transient_designer"`, `"sub_harmonic"`, `"analog_warmth"`, `"convolver"`, `"spatial_widener"`, `"crossfeed"`, `"transition_filter"`, `"loudness_limiter"`. |
 | `stages[i].active` | True when this stage is currently changing samples (or is a read-only tap that is enabled, e.g. `analysis`). |
 | `stages[i].bypassed` | Logical inverse of `active`; true when inactive or bypassed. |
-| `stages[i].latencyFrames` | Stage latency in frames at the current sample rate (0 for bypassed/zero-latency stages; 48 for active stereo analog warmth). |
+| `stages[i].latencyFrames` | Stage latency in frames at the current sample rate (0 for bypassed/zero-latency stages; 48 for active stereo analog warmth; 256 for an active stereo convolver with an IR loaded). |
 | `stages[i].bypassReason` | Null when active. Otherwise `"bit-perfect"`, `"passthrough"` or `"unsupported format"` (stereo-only stage requested on mono/multichannel/Dolby Atmos). |
 | `totalLatencyFrames` | Sum of stage latencies in frames. |
 | `bypassReason` | Chain-wide bypass reason: `"bit-perfect"` when any bit-perfect mode is selected, `"passthrough"` when the output path is compressed passthrough (`dspAvailable == false`), otherwise null. |
@@ -158,9 +185,9 @@ Notes:
   bypassed with the chain-wide reason; the UI can show one "DSP bypassed:
   bit-perfect / passthrough" banner instead of listing every control.
 - When the track is Dolby Atmos, stereo-only stages (`spatial_widener`,
-  `crossfeed`, `transient_designer`, `sub_harmonic`, `analog_warmth`) report
-  bypassed with `"unsupported format"`; loudness compensation and EQ are not
-  stereo-only and may still run.
+  `crossfeed`, `transient_designer`, `sub_harmonic`, `analog_warmth`,
+  `convolver`) report bypassed with `"unsupported format"`; loudness
+  compensation and EQ are not stereo-only and may still run.
 - 16-bit PCM output uses TPDF dither whenever any DSP stage is active,
   including a 16-bit source; with no DSP active the encode path stays bit-exact.
 
@@ -226,6 +253,11 @@ Suggested new Android keys (same names as `DesktopStrings` fallback keys):
 | `dsp_warmth_drive` | Drive |
 | `dsp_warmth_tone` | Tone |
 | `dsp_warmth_mix` | Dry/wet mix |
+| `dsp_convolver_title` | Impulse response |
+| `dsp_convolver_subtitle` | Convolve playback with a WAV impulse response |
+| `dsp_convolver_ir_path` | Impulse response file |
+| `dsp_convolver_mix` | Dry/wet mix |
+| `dsp_convolver_no_hrir_note` | No bundled HRIR set; binaural HRIR mode is not available |
 
 ## Platform and capability notes
 

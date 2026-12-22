@@ -31,6 +31,7 @@ class DspFoundationTest {
                 "transient_designer",
                 "sub_harmonic",
                 "analog_warmth",
+                "convolver",
                 "spatial_widener",
                 "crossfeed",
                 "transition_filter",

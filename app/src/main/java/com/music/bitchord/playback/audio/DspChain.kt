@@ -12,8 +12,8 @@ import com.music.bitchord.playback.dsp.StageStatus
 /**
  * Composite DSP chain, in the fixed order:
  * AnalysisTap -> Karaoke -> EQ -> loudness compensation -> transient designer ->
- * sub-harmonic -> analog warmth -> spatial widener -> crossfeed ->
- * TransitionFilter -> LoudnessProcessor + limiter.
+ * sub-harmonic -> analog warmth -> impulse convolver -> spatial widener ->
+ * crossfeed -> TransitionFilter -> LoudnessProcessor + limiter.
  */
 class DspChain(
     val spatial: SpatialAudioProcessor = SpatialAudioProcessor(),
@@ -29,6 +29,7 @@ class DspChain(
     val subHarmonic: SubHarmonicProcessor = SubHarmonicProcessor(),
     val analogWarmth: AnalogWarmthProcessor = AnalogWarmthProcessor(),
     val crossfeed: CrossfeedProcessor = CrossfeedProcessor(),
+    val convolver: ImpulseConvolverProcessor = ImpulseConvolverProcessor(),
 ) : FloatAudioProcessor {
 
     private var currentSampleRate: Int = 0
@@ -41,6 +42,7 @@ class DspChain(
     private val transientStage = TransientStage(transientDesigner)
     private val subHarmonicStage = SubHarmonicStage(subHarmonic)
     private val warmthStage = WarmthStage(analogWarmth)
+    private val convolverStage = ConvolverStage(convolver)
     private val spatialStage = SpatialStage(spatial)
     private val crossfeedStage = CrossfeedStage(crossfeed)
     private val transitionStage = TransitionStage(transition)
@@ -55,6 +57,7 @@ class DspChain(
         transientStage,
         subHarmonicStage,
         warmthStage,
+        convolverStage,
         spatialStage,
         crossfeedStage,
         transitionStage,
@@ -83,6 +86,9 @@ class DspChain(
         )
         crossfeed.applySettings(
             if (stereoBypass) active.crossfeed.copy(enabled = false) else active.crossfeed,
+        )
+        convolver.applySettings(
+            if (stereoBypass) active.convolver.copy(enabled = false) else active.convolver,
         )
         // Widener and BS2B crossfeed are mutually exclusive; crossfeed wins.
         spatial.enabled = active.widenerEnabled && !crossfeedOn && !stereoBypass
@@ -118,6 +124,7 @@ class DspChain(
                     transientActive = transientDesigner.isActive,
                     subHarmonicActive = subHarmonic.isActive,
                     warmthActive = analogWarmth.isActive,
+                    convolverActive = convolver.isActive,
                     crossfeedActive = crossfeed.isActive,
                 )
             }
@@ -184,6 +191,7 @@ class DspChain(
         "transient_designer" -> settings.transientDesigner.isActive
         "sub_harmonic" -> settings.subHarmonic.isActive
         "analog_warmth" -> settings.analogWarmth.isActive
+        "convolver" -> settings.convolver.isActive
         "spatial_widener" -> settings.widenerEnabled
         else -> false
     }
@@ -272,6 +280,17 @@ class DspChain(
         override fun reset() = p.reset()
     }
 
+    private class ConvolverStage(private val p: ImpulseConvolverProcessor) : DspStage {
+        override val id = "convolver"
+        override val stereoOnly get() = true
+        override val isActive get() = p.isActive
+        override val latencyFrames get() = p.latencyFrames
+        override fun configure(sampleRate: Int, channelCount: Int) = p.configure(sampleRate, channelCount)
+        override fun process(block: AudioBlock) = p.process(block)
+        override fun flush() = p.flush()
+        override fun reset() = p.reset()
+    }
+
     private class SpatialStage(private val p: SpatialAudioProcessor) : DspStage {
         override val id = "spatial_widener"
         override val stereoOnly get() = true
@@ -321,6 +340,8 @@ internal fun dspNeedsLimiter(
     transientActive: Boolean = false,
     subHarmonicActive: Boolean = false,
     warmthActive: Boolean = false,
+    convolverActive: Boolean = false,
     crossfeedActive: Boolean = false,
 ): Boolean = equalizerShaping || spatialEnabled || transitionFiltering || echoEngaged ||
-    loudnessCompensationActive || transientActive || subHarmonicActive || warmthActive || crossfeedActive
+    loudnessCompensationActive || transientActive || subHarmonicActive || warmthActive ||
+    convolverActive || crossfeedActive

@@ -148,6 +148,27 @@ data class AnalogWarmthSettings(
     }
 }
 
+/**
+ * User-supplied impulse-response convolution: a WAV IR loader and a native
+ * partitioned-FFT convolver. OFF by default. Only user-supplied WAV IRs are
+ * supported; no HRIR dataset is bundled, so there is no binaural HRIR mode.
+ */
+data class ConvolverSettings(
+    val enabled: Boolean = false,
+    /** Absolute path to a user-supplied WAV impulse response, or blank. */
+    val irPath: String = "",
+    val mixPercent: Float = DEFAULT_MIX_PERCENT,
+) {
+    val normalizedMix: Float get() = mixPercent.coerceIn(0f, 100f) / 100f
+    val isActive: Boolean get() = enabled && irPath.isNotBlank() && normalizedMix > 0f
+
+    companion object {
+        const val MIN_MIX_PERCENT = 0f
+        const val MAX_MIX_PERCENT = 100f
+        const val DEFAULT_MIX_PERCENT = 100f
+    }
+}
+
 /** One immutable snapshot for the whole chain. */
 data class DspSettings(
     val crossfeed: CrossfeedSettings = CrossfeedSettings(),
@@ -155,6 +176,7 @@ data class DspSettings(
     val transientDesigner: TransientDesignerSettings = TransientDesignerSettings(),
     val subHarmonic: SubHarmonicSettings = SubHarmonicSettings(),
     val analogWarmth: AnalogWarmthSettings = AnalogWarmthSettings(),
+    val convolver: ConvolverSettings = ConvolverSettings(),
     /** Existing stereo widener; mutually exclusive with crossfeed. */
     val widenerEnabled: Boolean = false,
     /** True in bit-perfect / compressed passthrough modes; all stages bypass. */
@@ -169,6 +191,7 @@ data class DspSettings(
                 (!bypassStereoOnly && transientDesigner.isActive) ||
                 (!bypassStereoOnly && subHarmonic.isActive) ||
                 (!bypassStereoOnly && analogWarmth.isActive) ||
+                (!bypassStereoOnly && convolver.isActive) ||
                 (!bypassStereoOnly && widenerEnabled)
             )
 
