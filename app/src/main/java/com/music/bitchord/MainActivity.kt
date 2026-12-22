@@ -304,6 +304,9 @@ import com.music.bitchord.ui.components.BottomTab
 import com.music.bitchord.ui.components.FLOATING_BAR_MAX_WIDTH
 import com.music.bitchord.ui.components.FloatingBottomBar
 import com.music.bitchord.ui.components.GlassNavBar
+import com.music.bitchord.ui.desktop.DesktopAction
+import com.music.bitchord.ui.desktop.DesktopKeys
+import com.music.bitchord.ui.desktop.tabIndex
 import com.music.bitchord.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.music.bitchord.ui.components.FrostedTopBar
 import com.music.bitchord.ui.components.LastfmLoginAlert
@@ -588,7 +591,9 @@ class MainActivity : AppCompatActivity() {
      * in a window of its own asks the same through [DacVolumeKeys].
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        handleDacVolumeKey(event) || super.dispatchKeyEvent(event)
+        (event.action == KeyEvent.ACTION_DOWN &&
+            DesktopKeys.handle(event)) ||
+            handleDacVolumeKey(event) || super.dispatchKeyEvent(event)
 
     /**
      * uiMode and density are handled in place so entering DeX or moving the
@@ -3341,6 +3346,29 @@ private fun BitChordApp(
                     viewModel.onQueryChange("")
                     searchFocusRequested = true
                 }
+            }
+            // The keys are registered here, while the rail is drawn, and let go
+            // with it. Handled by the Activity, so they work before anything in
+            // the page has focus.
+            val railOnAction: (DesktopAction) -> Unit =
+                { action ->
+                    when (action) {
+                        DesktopAction.PlayPause -> togglePlayPause()
+                        DesktopAction.Next ->
+                            controller?.seekToNextMediaItem()
+                        DesktopAction.Previous ->
+                            controller?.seekToPreviousMediaItem()
+                        DesktopAction.Back -> navigator.pop()
+                        DesktopAction.Search ->
+                            railOnTabSelected(TAB_SEARCH)
+                        else -> action.tabIndex()?.let { index ->
+                            railOnTabSelected(navTabDestinations[index])
+                        }
+                    }
+                }
+            DisposableEffect(Unit) {
+                DesktopKeys.handler = railOnAction
+                onDispose { DesktopKeys.handler = null }
             }
             val railOnActiveTabTap: () -> Unit = fun() {
                 if (route != null || detail != null || selectedMoodGenre != null) return
