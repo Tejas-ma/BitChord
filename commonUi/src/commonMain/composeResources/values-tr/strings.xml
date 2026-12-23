@@ -1,0 +1,5 @@
+<resources>
+    <string name="hi_res_lossless">Hi-Res Kayıpsız</string>
+    <string name="lossless">Kayıpsız</string>
+    <string name="high_quality">Yüksek kalite</string>
+</resources>

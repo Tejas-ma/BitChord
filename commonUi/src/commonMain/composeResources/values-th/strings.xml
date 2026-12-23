@@ -1,0 +1,5 @@
+<resources>
+    <string name="hi_res_lossless">Hi-Res ไม่สูญเสียคุณภาพ</string>
+    <string name="lossless">ไม่สูญเสียคุณภาพ</string>
+    <string name="high_quality">คุณภาพสูง</string>
+</resources>

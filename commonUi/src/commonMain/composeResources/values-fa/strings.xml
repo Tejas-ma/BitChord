@@ -1,0 +1,5 @@
+<resources>
+    <string name="hi_res_lossless">بدون افت کیفیت با وضوح بالا</string>
+    <string name="lossless">بدون افت کیفیت</string>
+    <string name="high_quality">کیفیت بالا</string>
+</resources>

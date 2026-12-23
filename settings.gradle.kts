@@ -21,6 +21,9 @@ dependencyResolutionManagement {
 
 rootProject.name = "BitChord"
 include(":shared")
+// The UI both applications draw from. Always included: it has both an Android
+// and a JVM target, and each side builds it for its own.
+include(":commonUi")
 include(":sharedUi")
 
 /**

@@ -1,0 +1,5 @@
+<resources>
+    <string name="hi_res_lossless">ハイレゾロスレス</string>
+    <string name="lossless">ロスレス</string>
+    <string name="high_quality">高音質</string>
+</resources>
