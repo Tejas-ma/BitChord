@@ -1,0 +1,5 @@
+<resources>
+    <string name="hi_res_lossless">고해상도 무손실</string>
+    <string name="lossless">무손실</string>
+    <string name="high_quality">고음질</string>
+</resources>

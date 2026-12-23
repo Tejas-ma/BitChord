@@ -1,0 +1,5 @@
+<resources>
+    <string name="hi_res_lossless">हाई-रेस लॉसलेस</string>
+    <string name="lossless">लॉसलेस</string>
+    <string name="high_quality">हाई क्वालिटी</string>
+</resources>

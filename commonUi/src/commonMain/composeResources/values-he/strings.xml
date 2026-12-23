@@ -1,0 +1,5 @@
+<resources>
+    <string name="hi_res_lossless">ללא אובדן נתונים ברזולוציה גבוהה</string>
+    <string name="lossless">Lossless</string>
+    <string name="high_quality">איכות גבוהה</string>
+</resources>

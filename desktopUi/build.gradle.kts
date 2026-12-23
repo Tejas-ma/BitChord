@@ -57,6 +57,8 @@ kotlin {
 
         commonMain.dependencies {
             api(project(":shared"))
+            // The files that are the same in both applications.
+            api(project(":commonUi"))
             api("org.jetbrains.compose.runtime:runtime:$cmp")
             api("org.jetbrains.compose.foundation:foundation:$cmp")
             api("org.jetbrains.compose.animation:animation:$cmp")
