@@ -45,8 +45,10 @@ private const val TAP_SLOP_FACTOR = 2.5f
  * used. So a mouse click goes to the line, and only a click no row claimed
  * brings the controls back.
  */
+// Made public so sharedUi and desktopUi can use it; do not use it from outside
+// this module's intended scope.
 @Composable
-internal fun Modifier.revealLyricsControlsOnTap(
+fun Modifier.revealLyricsControlsOnTap(
     enabled: Boolean,
     onReveal: () -> Unit,
 ): Modifier {
@@ -104,8 +106,10 @@ internal fun Modifier.revealLyricsControlsOnTap(
  * tap window, so the deck stays as it was. Controls drawn on top consume their
  * own taps first and keep working normally.
  */
+// Made public so sharedUi and desktopUi can use it; do not use it from outside
+// this module's intended scope.
 @Composable
-internal fun Modifier.toggleSpotifyCanvasControlsOnTap(
+fun Modifier.toggleSpotifyCanvasControlsOnTap(
     enabled: Boolean,
     onToggle: () -> Unit,
     onSeekDoubleTap: ((backward: Boolean) -> Unit)? = null,
@@ -131,8 +135,10 @@ internal fun Modifier.toggleSpotifyCanvasControlsOnTap(
  * drawn on top consume their own taps first, so double tapping a button never
  * seeks.
  */
+// Made public so sharedUi and desktopUi can use it; do not use it from outside
+// this module's intended scope.
 @Composable
-internal fun Modifier.seekOnDoubleTap(
+fun Modifier.seekOnDoubleTap(
     enabled: Boolean,
     onSeek: (backward: Boolean) -> Unit,
 ): Modifier {

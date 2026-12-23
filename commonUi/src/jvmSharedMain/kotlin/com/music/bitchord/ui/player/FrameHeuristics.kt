@@ -10,7 +10,9 @@ import androidx.compose.ui.graphics.ImageBitmap
  * always exceed it because even black sleeves have noise and compression
  * artefacts that push the average up.
  */
-internal fun isLikelyBlackFrame(bitmap: ImageBitmap): Boolean {
+// Made public so sharedUi and desktopUi can use it; do not use it from outside
+// this module's intended scope.
+fun isLikelyBlackFrame(bitmap: ImageBitmap): Boolean {
     val w = bitmap.width
     val h = bitmap.height
     if (w <= 0 || h <= 0) return true
