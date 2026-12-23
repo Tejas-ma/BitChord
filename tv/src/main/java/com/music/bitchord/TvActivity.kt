@@ -6,6 +6,12 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.zIndex
 import androidx.core.view.WindowCompat
 import com.music.bitchord.data.listentogether.JamInviteLink
 import com.music.bitchord.playback.MusicLink
@@ -37,26 +43,31 @@ class TvActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
 
         setContent {
-            BitChordTvTheme {
-                // The phone's Material theme too, so the components shared with
-                // it (lyrics, mood sleeves) are set in SF Pro on its type scale.
-                BitChordTheme(darkTheme = true) {
-                    val mediaController = rememberMediaController()
-                    val playerState = rememberPlayerState(mediaController)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black),
+            ) {
+                BitChordTvTheme {
+                    // The phone's Material theme too, so the components shared with
+                    // it (lyrics, mood sleeves) are set in SF Pro on its type scale.
+                    BitChordTheme(darkTheme = true) {
+                        val mediaController = rememberMediaController()
+                        val playerState = rememberPlayerState(mediaController)
 
-                    TvApp(
-                        viewModel = viewModel,
-                        mediaController = mediaController,
-                        playerState = playerState,
-                    )
+                        TvApp(
+                            viewModel = viewModel,
+                            mediaController = mediaController,
+                            playerState = playerState,
+                        )
+                    }
+                }
+                // Top-most root overlay. The shared overlay looks up the TV
+                // clip and poster at runtime; Select, Back and Play/Pause skip it.
+                Box(modifier = Modifier.fillMaxSize().zIndex(10f)) {
+                    com.music.bitchord.ui.entrance.EntranceOverlay(tv = true)
                 }
             }
-            // The TV has the landscape clip only, from this module's own
-            // resources; D-pad Select and Back skip it.
-            com.music.bitchord.ui.entrance.EntranceOverlay(
-                videoRes = com.music.bitchord.R.raw.entrance_landscape,
-                framing = "landscape",
-            )
         }
     }
 

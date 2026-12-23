@@ -53,7 +53,9 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
-        UILaunchScreen: {}
+        # Black launch screen, matching the entrance's own background.
+        UILaunchScreen:
+          UIColorName: LaunchBackground
         # Audio keeps playing when the listener leaves the app for the TV's
         # home screen, which is the whole point of a music app on a TV.
         UIBackgroundModes:

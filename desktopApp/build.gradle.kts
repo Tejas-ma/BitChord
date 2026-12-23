@@ -960,6 +960,8 @@ compose.desktop {
                         <false/>
                         <key>NSMicrophoneUsageDescription</key>
                         <string>BitChord listens through your microphone to recognise the music playing around you.</string>
+                        <key>NSMotionUsageDescription</key>
+                        <string>BitChord reads head motion from your AirPods so you can control playback with head gestures.</string>
                         <key>LSMinimumSystemVersion</key>
                         <string>12.0</string>
                     """.trimIndent()

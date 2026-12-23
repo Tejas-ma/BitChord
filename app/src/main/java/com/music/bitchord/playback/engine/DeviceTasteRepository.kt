@@ -1,0 +1,110 @@
+package com.music.bitchord.playback.engine
+
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.File
+
+/**
+ * Disk persistence for per-device taste models:
+ * `filesDir/eq_profiles/<deviceKey>.json`, with a schema version, debounced
+ * writes on Dispatchers.IO and atomic replace (temp file then rename).
+ */
+class DeviceTasteRepository(
+    filesDir: File,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val debounceMs: Long = DEFAULT_DEBOUNCE_MS,
+) {
+    private val directory = File(filesDir, DIRECTORY_NAME)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        prettyPrint = false
+    }
+    private val pending = HashMap<String, Job>()
+
+    private fun fileFor(deviceKey: String): File = File(directory, "${safeKey(deviceKey)}.json")
+
+    /** Blocking load; call from Dispatchers.IO. Returns null when absent or unreadable. */
+    fun load(deviceKey: String): DeviceTasteState? {
+        val file = fileFor(deviceKey)
+        if (!file.isFile) return null
+        return runCatching {
+            json.decodeFromString<DeviceTasteState>(file.readText())
+        }.getOrNull()?.takeIf { it.deviceKey == deviceKey }
+    }
+
+    /** Debounced persist: repeated calls for one device coalesce. */
+    fun saveDebounced(deviceKey: String, state: DeviceTasteState) {
+        synchronized(pending) { pending.remove(deviceKey)?.cancel() }
+        val job = scope.launch {
+            delay(debounceMs)
+            writeAtomic(deviceKey, state)
+        }
+        synchronized(pending) { pending[deviceKey] = job }
+    }
+
+    /** Immediate atomic write (used by tests and on lifecycle flush). */
+    fun saveNow(deviceKey: String, state: DeviceTasteState) {
+        synchronized(pending) { pending.remove(deviceKey)?.cancel() }
+        writeAtomic(deviceKey, state)
+    }
+
+    private fun writeAtomic(deviceKey: String, state: DeviceTasteState) {
+        runCatching {
+            if (!directory.exists()) directory.mkdirs()
+            val target = fileFor(deviceKey)
+            val temp = File(directory, "${safeKey(deviceKey)}.json.tmp")
+            temp.writeText(json.encodeToString(state))
+            if (!temp.renameTo(target)) {
+                target.delete()
+                if (!temp.renameTo(target)) {
+                    temp.copyTo(target, overwrite = true)
+                    temp.delete()
+                }
+            }
+        }
+    }
+
+    fun resetDevice(deviceKey: String) {
+        synchronized(pending) { pending.remove(deviceKey)?.cancel() }
+        scope.launch {
+            runCatching {
+                fileFor(deviceKey).delete()
+                File(directory, "${safeKey(deviceKey)}.json.tmp").delete()
+            }
+        }
+    }
+
+    /** Lists persisted device keys (file names without the .json extension). */
+    fun listDeviceKeys(): List<String> =
+        directory.listFiles()
+            ?.filter { it.isFile && it.name.endsWith(".json") }
+            ?.map { it.name.removeSuffix(".json") }
+            ?.sorted()
+            .orEmpty()
+
+    fun close() {
+        scope.cancel()
+    }
+
+    private fun safeKey(deviceKey: String): String {
+        val cleaned = deviceKey.lowercase().map { ch ->
+            if (ch in 'a'..'z' || ch in '0'..'9' || ch == '-' || ch == '_') ch else '_'
+        }.joinToString("")
+        return cleaned.ifEmpty { "unknown" }
+    }
+
+    companion object {
+        const val DIRECTORY_NAME = "eq_profiles"
+        const val DEFAULT_DEBOUNCE_MS = 400L
+    }
+}

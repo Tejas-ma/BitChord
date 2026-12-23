@@ -2,6 +2,7 @@ package com.music.bitchord.ui.player
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -96,41 +97,52 @@ internal fun Modifier.revealLyricsControlsOnTap(
 }
 
 /**
- * Toggle Spotify Canvas controls from an unhandled video tap.
+ * Toggle Spotify Canvas controls from an unhandled video tap, and seek on a
+ * double tap when [onSeekDoubleTap] is given.
  *
- * Unlike [revealLyricsControlsOnTap], this observes at the final pointer pass
- * and never consumes the gesture. The compact title/artist row remains on
- * screen while the rest of the player is hidden, so its heart, overflow menu,
- * album and artist targets must receive taps normally. Any empty video space
- * that no child claimed can show or hide the full control deck.
+ * A double tap is a seek, not two toggles: the single tap waits out the double
+ * tap window, so the deck stays as it was. Controls drawn on top consume their
+ * own taps first and keep working normally.
  */
 @Composable
 internal fun Modifier.toggleSpotifyCanvasControlsOnTap(
     enabled: Boolean,
     onToggle: () -> Unit,
+    onSeekDoubleTap: ((backward: Boolean) -> Unit)? = null,
 ): Modifier {
     val currentOnToggle = rememberUpdatedState(onToggle)
+    val currentOnSeek = rememberUpdatedState(onSeekDoubleTap)
     return pointerInput(enabled) {
         if (!enabled) return@pointerInput
-        val tapSlop = viewConfiguration.touchSlop * TAP_SLOP_FACTOR
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            var dragged = false
-            var claimed = down.isConsumed
-            do {
-                val event = awaitPointerEvent(PointerEventPass.Final)
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                claimed = claimed || change.isConsumed
-                if ((change.position - down.position).getDistance() > tapSlop ||
-                    event.changes.size > 1
-                ) {
-                    dragged = true
-                }
-                if (!change.pressed) {
-                    if (!dragged && !claimed) currentOnToggle.value()
-                    break
-                }
-            } while (true)
-        }
+        detectTapGestures(
+            onTap = { currentOnToggle.value() },
+            onDoubleTap = if (onSeekDoubleTap != null) {
+                { offset -> currentOnSeek.value?.invoke(offset.x < size.width / 2f) }
+            } else null,
+        )
+    }
+}
+
+/**
+ * Double tap the left half to seek back, the right half to seek forward.
+ *
+ * The direction is reported rather than a target because the playhead moves
+ * between recompositions: the caller reads it when the tap lands. Controls
+ * drawn on top consume their own taps first, so double tapping a button never
+ * seeks.
+ */
+@Composable
+internal fun Modifier.seekOnDoubleTap(
+    enabled: Boolean,
+    onSeek: (backward: Boolean) -> Unit,
+): Modifier {
+    val currentOnSeek = rememberUpdatedState(onSeek)
+    return pointerInput(enabled) {
+        if (!enabled) return@pointerInput
+        detectTapGestures(
+            onDoubleTap = { offset ->
+                currentOnSeek.value(offset.x < size.width / 2f)
+            },
+        )
     }
 }

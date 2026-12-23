@@ -68,6 +68,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -236,6 +237,9 @@ internal const val SEEK_SETTLE_TOLERANCE_MS = 1_500L
  * slow buffer still hands over smoothly rather than snapping back.
  */
 internal const val SEEK_SETTLE_TIMEOUT_MS = 4_000L
+
+/** How far one double tap on the artwork moves the playhead. */
+private const val DOUBLE_TAP_SEEK_MS = 10_000L
 
 private val THUMB_SIZE = 54.dp
 private val HEADER_HEIGHT = 60.dp
@@ -985,6 +989,10 @@ fun NowPlayingScreen(
      * rather than a still of it.
      */
     onLiveCanvasChanged: (Boolean) -> Unit = {},
+    /** Android-only entry to the Sound screen; null hides the button elsewhere. */
+    onOpenSound: (() -> Unit)? = null,
+    /** Localized accessible name for the Sound entry. */
+    soundLabel: String = "Sound",
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -1040,6 +1048,16 @@ fun NowPlayingScreen(
     val lyricsPlayhead = rememberLyricPlayhead(position)
     val seekToLyric: (Long) -> Unit = { lineTimeMs ->
         onSeek(adjustedLyricsSeekTarget(lineTimeMs, lyricsOffsetMs))
+    }
+    // Left half goes back ten seconds, right half goes forward ten. The host
+    // clamps the target to the track, and a locked party answers instead.
+    val seekByDoubleTap: (Boolean) -> Unit = { backward ->
+        if (controlsLocked) {
+            onBlockedControl()
+        } else {
+            val step = if (backward) -DOUBLE_TAP_SEEK_MS else DOUBLE_TAP_SEEK_MS
+            onSeek((position.positionMs + step).coerceAtLeast(0L))
+        }
     }
     val hideVolumeBar by PlayerSettings.hideVolumeBar.collectAsStateWithLifecycle()
     val hidePlayerHandle by PlayerSettings.hidePlayerHandle.collectAsStateWithLifecycle()
@@ -2354,6 +2372,7 @@ fun NowPlayingScreen(
                     onRenderedChanged = { videoRendered = it },
                     onExitFullscreen = exitFullscreen,
                     onOpenQuality = { showVideoQuality = true },
+                    onSeekDoubleTap = seekByDoubleTap,
                     scrubber = {
                         PlayerScrubber(
                             shown = shown,
@@ -2523,6 +2542,11 @@ fun NowPlayingScreen(
                                     }
                                 }
                                 .then(skipSwipeGesture)
+                                .seekOnDoubleTap(
+                                    enabled = !panelOpen && !docking() &&
+                                        !showAudioPipeline && !showCast && !panelScrolling,
+                                    onSeek = seekByDoubleTap,
+                                )
                                 .graphicsLayer {
                                     // The paused shrink and the swipe nudge are
                                     // let go of on the way, as the portrait
@@ -3207,6 +3231,7 @@ fun NowPlayingScreen(
                         .toggleSpotifyCanvasControlsOnTap(
                             enabled = canvasPresentation && !mixing,
                             onToggle = { spotifyCanvasControlsOpen = !spotifyCanvasControlsOpen },
+                            onSeekDoubleTap = seekByDoubleTap,
                         )
                         .then(skipSwipeGesture),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -4111,6 +4136,10 @@ fun NowPlayingScreen(
                                     } else {
                                         Modifier
                                     },
+                                )
+                                .seekOnDoubleTap(
+                                    enabled = !queueOpen && !lyricsOpen && !docking() && !canvasPresentation,
+                                    onSeek = seekByDoubleTap,
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -4350,6 +4379,18 @@ fun NowPlayingScreen(
                                         iconSize = 25.dp,
                                     )
                                     Spacer(Modifier.width(8.dp))
+                                }
+                                if (onOpenSound != null) {
+                                    CircleGlyph(
+                                        icon = Icons.Rounded.Tune,
+                                        contentDescription = soundLabel,
+                                        onClick = onOpenSound,
+                                        showDisc = false,
+                                        iconSize = 25.dp,
+                                        // 48 dp touch target around the glyph.
+                                        modifier = Modifier.size(48.dp),
+                                    )
+                                    Spacer(Modifier.width(4.dp))
                                 }
                                 // While the lyrics are up the menu glyph becomes the share
                                 // entry: the same pick mode a long-press on a line opens,

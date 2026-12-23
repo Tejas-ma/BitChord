@@ -20,6 +20,7 @@ import com.music.bitchord.data.listentogether.invite.InviteLinks
 import com.music.bitchord.data.listentogether.keys.RoomKeyManager
 import com.music.bitchord.data.listentogether.keys.RoomKeyStorage
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.serialization.json.JsonArray
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,33 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/** Debug summary of the last welcome frame. Holds feature names only, never values or keys. */
+data class ChatWelcomeDiagnostics(
+    val featureSummary: String = "absent",
+    val reason: String = "no_features",
+)
+
+/** Parsed welcome feature list. [summary] keeps the exact strings for the debug line. */
+data class ChatWelcomeFeatures(
+    val present: Boolean,
+    val names: List<String>,
+) {
+    val values: Set<String> get() = names.toSet()
+    val summary: String get() = if (present) names.joinToString(", ", "[", "]") { "\"$it\"" } else "absent"
+}
+
+/** Parses welcome.features as an array of strings, case-sensitively, like the server sends it. */
+fun parseChatFeatures(frame: JsonObject): ChatWelcomeFeatures {
+    val element = frame["features"] ?: return ChatWelcomeFeatures(false, emptyList())
+    val array = element as? JsonArray ?: return ChatWelcomeFeatures(true, emptyList())
+    val names = array.mapNotNull { item ->
+        (item as? JsonPrimitive)?.takeIf { it.isString }?.content
+    }
+    return ChatWelcomeFeatures(true, names)
+}
+
 
 /**
  * The chat state of one party session.
@@ -60,6 +88,7 @@ class ChatInbox(
     },
     nextLocalId: (() -> Long)? = null,
     keyManager: RoomKeyManager? = null,
+    private val onDiagnostic: (String) -> Unit = {},
 ) {
     private val lock = Any()
     @Volatile private var manager: RoomKeyManager? = keyManager
@@ -71,6 +100,9 @@ class ChatInbox(
 
     private val _availability = MutableStateFlow(ChatAvailability.Unavailable)
     val availability: StateFlow<ChatAvailability> = _availability.asStateFlow()
+
+    private val _diagnostics = MutableStateFlow(ChatWelcomeDiagnostics())
+    val diagnostics: StateFlow<ChatWelcomeDiagnostics> = _diagnostics.asStateFlow()
 
     private val _mode = MutableStateFlow(ChatMode.Encrypted)
     val mode: StateFlow<ChatMode> = _mode.asStateFlow()
@@ -102,7 +134,16 @@ class ChatInbox(
      * pending ciphertexts, nonce guard, held key and mode. Any other welcome
      * clears the previous party state before it takes a new key.
      */
-    fun onWelcome(features: Set<String>, partyCode: String, serverBase: String?, selfMemberId: String?) {
+    fun onWelcome(
+        features: Set<String>,
+        partyCode: String,
+        serverBase: String?,
+        selfMemberId: String?,
+        welcomeKeys: List<String> = emptyList(),
+        featuresSummary: String? = null,
+    ) {
+        val oldAvailability = _availability.value
+        val summary = featuresSummary ?: featuresLabel(features)
         val created = synchronized(lock) {
             val flag = pendingCreatedParty
             pendingCreatedParty = false
@@ -126,6 +167,7 @@ class ChatInbox(
                 nonceGuard.clear()
                 key = null
             }
+            val keyWasDropped = !hasE2ee && key != null
             this.features = features.toSet()
             this.partyCode = partyCode
             this.serverBase = serverBase
@@ -139,7 +181,10 @@ class ChatInbox(
             if (hasE2ee && created && _mode.value == ChatMode.Encrypted && key == null) {
                 key = currentManager?.createForNewParty(partyCode, serverBase)
             }
-            recomputeAvailabilityLocked()
+            val reason = welcomeReason(features, summary, keyWasDropped, key != null)
+            val newAvailability = recomputeAvailabilityLocked()
+            _diagnostics.value = ChatWelcomeDiagnostics(summary, reason)
+            logChatDiagnostics(welcomeKeys, summary, oldAvailability, newAvailability, reason)
         }
     }
 
@@ -186,6 +231,7 @@ class ChatInbox(
     /** Stores [key] and decrypts every retained message that failed for want of one. */
     fun setKey(key: RoomKey) {
         synchronized(lock) {
+            val oldAvailability = _availability.value
             this.key = key
             val code = partyCode
             if (code != null) {
@@ -194,7 +240,10 @@ class ChatInbox(
                     decryptRetainedLocked(message, code, key)
                 }
             }
-            recomputeAvailabilityLocked()
+            val newAvailability = recomputeAvailabilityLocked()
+            if (newAvailability != oldAvailability) {
+                logChatDiagnostics(emptyList(), _diagnostics.value.featureSummary, oldAvailability, newAvailability, "set_key")
+            }
             _events.tryEmit(ChatEvent.KeyAccepted)
         }
     }
@@ -212,10 +261,14 @@ class ChatInbox(
     /** Forgets the room key and removes the persisted key for the active party. */
     fun clearKey() {
         synchronized(lock) {
+            val oldAvailability = _availability.value
             key = null
             val code = partyCode
             if (code != null) manager?.remove(code, serverBase)
-            recomputeAvailabilityLocked()
+            val newAvailability = recomputeAvailabilityLocked()
+            if (newAvailability != oldAvailability) {
+                logChatDiagnostics(emptyList(), _diagnostics.value.featureSummary, oldAvailability, newAvailability, "clear_key")
+            }
         }
     }
 
@@ -307,6 +360,8 @@ class ChatInbox(
     /** Clears every piece of party chat state. */
     fun onLeave() {
         synchronized(lock) {
+            val oldAvailability = _availability.value
+            val oldSummary = _diagnostics.value.featureSummary
             val code = partyCode
             val server = serverBase
             _messages.value = emptyList()
@@ -320,6 +375,10 @@ class ChatInbox(
             pendingCreatedParty = false
             _mode.value = ChatMode.Encrypted
             _availability.value = ChatAvailability.Unavailable
+            _diagnostics.value = ChatWelcomeDiagnostics()
+            if (oldAvailability != ChatAvailability.Unavailable) {
+                logChatDiagnostics(emptyList(), oldSummary, oldAvailability, ChatAvailability.Unavailable, "leave")
+            }
             if (code != null) manager?.remove(code, server)
         }
     }
@@ -403,13 +462,44 @@ class ChatInbox(
         pending.keys.retainAll(keptIds)
     }
 
-    private fun recomputeAvailabilityLocked() {
-        _availability.value = when {
+    private fun recomputeAvailabilityLocked(): ChatAvailability {
+        val next = when {
             "chat" !in features -> ChatAvailability.Unavailable
             "chat-e2ee" !in features -> ChatAvailability.PlainOnly
             key != null -> ChatAvailability.EncryptedReady
             else -> ChatAvailability.EncryptedNeedsKey
         }
+        _availability.value = next
+        return next
+    }
+
+    private fun welcomeReason(
+        features: Set<String>,
+        summary: String,
+        keyWasDropped: Boolean,
+        hasKey: Boolean,
+    ): String = when {
+        summary == "absent" -> "no_features"
+        "chat" !in features -> "chat_missing"
+        keyWasDropped -> "key_dropped"
+        "chat-e2ee" !in features -> "plain_only"
+        hasKey -> "e2ee_ready"
+        else -> "e2ee_needs_key"
+    }
+
+    private fun featuresLabel(features: Set<String>): String =
+        features.joinToString(", ", "[", "]") { "\"$it\"" }
+
+    private fun logChatDiagnostics(
+        welcomeKeys: List<String>,
+        featuresSummary: String,
+        oldAvailability: ChatAvailability,
+        newAvailability: ChatAvailability,
+        reason: String,
+    ) {
+        val line = "chat: welcome topLevelKeys=[${welcomeKeys.joinToString(", ")}] " +
+            "features=$featuresSummary availability=${oldAvailability.name}->${newAvailability.name} reason=$reason"
+        onDiagnostic(line)
     }
 
     companion object {

@@ -68,6 +68,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -82,6 +84,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -103,6 +106,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.music.bitchord.R
 import com.music.bitchord.data.listentogether.ListenTogether
+import com.music.bitchord.data.listentogether.PartyActivity
 import com.music.bitchord.data.listentogether.PartyMember
 import com.music.bitchord.data.listentogether.PartyTrack
 import com.music.bitchord.data.listentogether.chat.ChatAvailability
@@ -148,6 +152,7 @@ internal fun ListenTogetherChatDialog(
     isPlaying: Boolean,
     selfMemberId: String?,
     unread: ChatUnreadTracker,
+    activity: List<PartyActivity> = emptyList(),
     onClose: () -> Unit,
 ) {
     Dialog(
@@ -167,6 +172,7 @@ internal fun ListenTogetherChatDialog(
             isPlaying = isPlaying,
             selfMemberId = selfMemberId,
             unread = unread,
+            activity = activity,
             onClose = onClose,
         )
     }
@@ -182,6 +188,7 @@ private fun ListenTogetherChatScreen(
     isPlaying: Boolean,
     selfMemberId: String?,
     unread: ChatUnreadTracker,
+    activity: List<PartyActivity>,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -288,6 +295,8 @@ private fun ListenTogetherChatScreen(
 
     ChatScreenContent(
         messages = messages,
+        activity = activity,
+        focusComposerOnOpen = true,
         availability = availability,
         mode = if (availability == ChatAvailability.PlainOnly) ChatMode.Plain else mode,
         connection = connection,
@@ -321,9 +330,21 @@ private data class ChatDisplayRow(
     val tintSlot: Int,
 )
 
+private sealed interface ChatDisplayItem {
+    val key: String
+
+    data class Message(val row: ChatDisplayRow) : ChatDisplayItem {
+        override val key: String = "m-${row.message.localId}"
+    }
+
+    data class System(val row: ChatSystemRow, override val key: String) : ChatDisplayItem
+}
+
 @Composable
 private fun ChatScreenContent(
     messages: List<ChatMessage>,
+    activity: List<PartyActivity>,
+    focusComposerOnOpen: Boolean,
     availability: ChatAvailability,
     mode: ChatMode,
     connection: ListenTogether.Connection,
@@ -353,18 +374,39 @@ private fun ChatScreenContent(
         members.filter { it.isHost }.mapTo(HashSet()) { it.memberId }
     }
     val memberById = remember(members) { members.associateBy { it.memberId } }
-    val displayRows = remember(messages, hostIds) {
-        groupChatMessages(messages).map { row ->
-            ChatDisplayRow(
-                message = row.message,
-                showName = row.showSenderName,
-                showAvatar = row.showAvatar,
-                isHost = !row.message.isSelf && hostIds.contains(row.message.memberId),
-                tintSlot = chatTintSlot(row.message.memberId),
-            )
+    val displayRows = remember(messages, activity, hostIds) {
+        mergeChatFeed(messages, activity).map { item ->
+            when (item) {
+                is ChatFeedItem.Message -> {
+                    val row = item.row
+                    ChatDisplayItem.Message(
+                        ChatDisplayRow(
+                            message = row.message,
+                            showName = row.showSenderName,
+                            showAvatar = row.showAvatar,
+                            isHost = !row.message.isSelf && hostIds.contains(row.message.memberId),
+                            tintSlot = chatTintSlot(row.message.memberId),
+                        )
+                    )
+                }
+                is ChatFeedItem.System -> ChatDisplayItem.System(item.row, item.key)
+            }
         }.asReversed()
     }
     val encryptedMode = mode == ChatMode.Encrypted
+    val composerFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(focusComposerOnOpen, availability) {
+        if (focusComposerOnOpen &&
+            availability != ChatAvailability.EncryptedNeedsKey &&
+            availability != ChatAvailability.Unavailable
+        ) {
+            delay(180)
+            composerFocus.requestFocus()
+            keyboard?.show()
+        }
+    }
 
     Box(
         modifier = Modifier.fillMaxSize().background(background),
@@ -430,6 +472,7 @@ private fun ChatScreenContent(
                     onSend = onSend,
                     limit = inputLimit,
                     dark = dark,
+                    focusRequester = composerFocus,
                 )
                 Spacer(Modifier.height(6.dp))
             }
@@ -618,7 +661,7 @@ private fun NowPlayingStrip(
 
 @Composable
 private fun ChatFeed(
-    rows: List<ChatDisplayRow>,
+    rows: List<ChatDisplayItem>,
     totalMessages: Int,
     memberById: Map<String, PartyMember>,
     selfMemberId: String?,
@@ -667,20 +710,26 @@ private fun ChatFeed(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                items(rows, key = { it.message.localId }) { row ->
-                    val message = row.message
-                    val sender = memberById[message.memberId]?.displayName
-                        ?.takeIf { it.isNotBlank() }
-                        ?: message.displayName.ifBlank { message.memberId }
-                    val isMine = message.isSelf || (selfMemberId != null && message.memberId == selfMemberId)
-                    ChatMessageItem(
-                        row = row,
-                        sender = sender,
-                        avatarUrl = memberById[message.memberId]?.avatarUrl,
-                        isMine = isMine,
-                        dark = dark,
-                        maxBubbleWidth = maxBubble,
-                    )
+                items(rows, key = { it.key }) { item ->
+                    when (item) {
+                        is ChatDisplayItem.System -> ChatSystemRowItem(item.row)
+                        is ChatDisplayItem.Message -> {
+                            val row = item.row
+                            val message = row.message
+                            val sender = memberById[message.memberId]?.displayName
+                                ?.takeIf { it.isNotBlank() }
+                                ?: message.displayName.ifBlank { message.memberId }
+                            val isMine = message.isSelf || (selfMemberId != null && message.memberId == selfMemberId)
+                            ChatMessageItem(
+                                row = row,
+                                sender = sender,
+                                avatarUrl = memberById[message.memberId]?.avatarUrl,
+                                isMine = isMine,
+                                dark = dark,
+                                maxBubbleWidth = maxBubble,
+                            )
+                        }
+                    }
                 }
                 if (totalMessages >= ChatInbox.MAX_MESSAGES) {
                     item(key = "chat-cap-hint") {
@@ -717,6 +766,20 @@ private fun ChatFeed(
             }
         }
     }
+}
+
+@Composable
+private fun ChatSystemRowItem(row: ChatSystemRow) {
+    val text = if (row.count > 1) "${row.text} x${row.count}" else row.text
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+    )
 }
 
 @Composable
@@ -999,6 +1062,7 @@ private fun ChatComposer(
     onSend: () -> Unit,
     limit: Int,
     dark: Boolean,
+    focusRequester: FocusRequester? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val codePoints = value.codePointCount(0, value.length)
@@ -1051,6 +1115,7 @@ private fun ChatComposer(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
+                    .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                     .onFocusChanged { focused = it.isFocused }
                     .onPreviewKeyEvent { event ->
                         if (event.type == KeyEventType.KeyDown &&
@@ -1181,6 +1246,8 @@ private fun ChatPreview(
     BitChordTheme(darkTheme = dark) {
         ChatScreenContent(
             messages = messages,
+            activity = emptyList(),
+            focusComposerOnOpen = false,
             availability = availability,
             mode = if (availability == ChatAvailability.PlainOnly) ChatMode.Plain else ChatMode.Encrypted,
             connection = connection,

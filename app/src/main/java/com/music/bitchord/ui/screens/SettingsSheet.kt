@@ -145,6 +145,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.music.bitchord.AppIcon
 import com.music.bitchord.BuildConfig
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -214,6 +216,7 @@ fun SettingsScreen(
     onSignOut: () -> Unit,
     onAccountScrobbling: () -> Unit,
     onEqualizer: () -> Unit,
+    onSound: () -> Unit = {},
     onOpenReplay: () -> Unit,
     /** Opens [DriveBackupScreen], under Backup and Restore. */
     onDriveBackup: () -> Unit,
@@ -1145,6 +1148,15 @@ fun SettingsScreen(
                         onClick = onEqualizer,
                     )
                 }
+            }
+            val soundTitle = stringResource(R.string.sound_title)
+            row(soundTitle, "sound", "dsp", "autoeq", "headphone", "spatial", "warmth", "loudness") {
+                SettingsRow(
+                    icon = SfIcons.Waves,
+                    title = soundTitle,
+                    subtitle = stringResource(R.string.sound_subtitle),
+                    onClick = onSound,
+                )
             }
         }
 
@@ -3228,6 +3240,7 @@ internal fun SettingsRow(
     iconContent: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    iconContentDescription: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -3250,7 +3263,7 @@ internal fun SettingsRow(
         } else if (icon != null) {
             Icon(
                 imageVector = icon,
-                contentDescription = null,
+                contentDescription = iconContentDescription,
                 tint = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(ICON_SIZE),
             )
@@ -3407,6 +3420,9 @@ internal fun SliderRow(
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int,
     subtitle: String? = null,
+    /** Accessible name for the slider; defaults to nothing extra when null. */
+    sliderContentDescription: String? = null,
+    iconContentDescription: String? = null,
 ) {
     val colors = SliderDefaults.colors(
         thumbColor = MaterialTheme.colorScheme.primary,
@@ -3417,7 +3433,7 @@ internal fun SliderRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = icon,
-                contentDescription = null,
+                contentDescription = iconContentDescription,
                 tint = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(ICON_SIZE),
             )
@@ -3459,7 +3475,15 @@ internal fun SliderRow(
                     drawTick = { _, _ -> },
                 )
             },
-            modifier = Modifier.padding(start = ICON_SIZE + ICON_GAP),
+            modifier = Modifier
+                .padding(start = ICON_SIZE + ICON_GAP)
+                .then(
+                    if (sliderContentDescription != null) {
+                        Modifier.semantics { contentDescription = sliderContentDescription }
+                    } else {
+                        Modifier
+                    },
+                ),
         )
     }
 }

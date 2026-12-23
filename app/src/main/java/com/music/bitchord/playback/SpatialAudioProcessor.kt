@@ -28,6 +28,11 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
     @Volatile
     var enabled: Boolean = false
 
+    /** Read-only state for the engine state facade. */
+    val widenerActive: Boolean get() = enabled
+    val crossfeedActive: Boolean get() = enabled
+    val crossfeedAmount: Float get() = crossfeedGain
+
     /** How much wider the stereo image gets. 1.0 = untouched. */
     private val widthGain = 2.5f
 

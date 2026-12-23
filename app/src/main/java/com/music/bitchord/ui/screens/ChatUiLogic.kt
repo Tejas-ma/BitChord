@@ -9,6 +9,8 @@
  */
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.data.listentogether.PartyActivity
+import com.music.bitchord.data.listentogether.chat.ChatAvailability
 import com.music.bitchord.data.listentogether.chat.ChatEvent
 import com.music.bitchord.data.listentogether.chat.ChatInbox
 import com.music.bitchord.data.listentogether.chat.ChatMessage
@@ -16,6 +18,9 @@ import com.music.bitchord.data.listentogether.chat.SendResult
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+
+/** Debug label shown with the hidden-chat diagnostic only. */
+const val CHAT_UI_BUILD = "fix-e4e86b38"
 
 /** One message row with the grouping flags of the chat feed. */
 data class ChatMessageRow(
@@ -164,6 +169,85 @@ private val CHAT_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("H
 /** Local wall-clock time of a message, as HH:mm. */
 fun formatChatTime(atMs: Long, zone: ZoneId = ZoneId.systemDefault()): String =
     Instant.ofEpochMilli(atMs).atZone(zone).format(CHAT_TIME_FORMAT)
+
+/** The chat card is hidden only when the server does not offer chat. */
+fun chatSectionVisible(availability: ChatAvailability): Boolean =
+    availability != ChatAvailability.Unavailable
+
+/** The last [limit] chat messages for the party-screen preview. System rows are separate. */
+fun chatPreviewMessages(messages: List<ChatMessage>, limit: Int = 4): List<ChatMessage> =
+    messages.takeLast(limit)
+
+/** One collapsed activity entry rendered as a centered system row in the full feed. */
+data class ChatSystemRow(
+    val text: String,
+    val atMs: Long,
+    val count: Int,
+    val identity: String,
+)
+
+/** One row of the full-screen feed: a grouped chat message or a collapsed system row. */
+sealed interface ChatFeedItem {
+    val key: String
+    val atMs: Long
+
+    data class Message(val row: ChatMessageRow) : ChatFeedItem {
+        override val key: String = "m-${row.message.localId}"
+        override val atMs: Long = row.message.atMs
+    }
+
+    data class System(val row: ChatSystemRow, override val key: String) : ChatFeedItem {
+        override val atMs: Long = row.atMs
+    }
+}
+
+/**
+ * Takes the last [limit] activity entries, sorts them oldest first, and collapses
+ * consecutive identical actions into one row with the last time and a count.
+ * Never reads chat text, keys or links.
+ */
+fun buildChatSystemRows(activity: List<PartyActivity>, limit: Int = 30): List<ChatSystemRow> {
+    if (activity.isEmpty()) return emptyList()
+    val ordered = activity.take(limit).asReversed().sortedBy { it.atMs }
+    val rows = ArrayList<ChatSystemRow>(ordered.size)
+    for (entry in ordered) {
+        val action = entry.detail.ifBlank { entry.action }
+        val identity = "${entry.by}|$action"
+        val text = "${entry.by} $action"
+        val previous = rows.lastOrNull()
+        if (previous != null && previous.identity == identity) {
+            rows[rows.lastIndex] = previous.copy(atMs = entry.atMs, count = previous.count + 1)
+        } else {
+            rows.add(ChatSystemRow(text = text, atMs = entry.atMs, count = 1, identity = identity))
+        }
+    }
+    return rows
+}
+
+/** Merges chat messages and system rows by time, oldest first. */
+fun mergeChatFeed(
+    messages: List<ChatMessage>,
+    activity: List<PartyActivity>,
+    activityLimit: Int = 30,
+): List<ChatFeedItem> {
+    val grouped = groupChatMessages(messages)
+    val untimed = ArrayList<Triple<Long, Int, ChatFeedItem>>(grouped.size)
+    grouped.forEachIndexed { index, row ->
+        untimed.add(Triple(row.message.atMs, index, ChatFeedItem.Message(row)))
+    }
+    val systemRows = buildChatSystemRows(activity, activityLimit)
+    systemRows.forEachIndexed { index, row ->
+        val placeholderKey = "s-0-${row.atMs}-$index"
+        untimed.add(Triple(row.atMs, grouped.size + index, ChatFeedItem.System(row, placeholderKey)))
+    }
+    untimed.sortWith(compareBy<Triple<Long, Int, ChatFeedItem>> { it.first }.thenBy { it.second })
+    return untimed.mapIndexed { index, item ->
+        when (val feed = item.third) {
+            is ChatFeedItem.Message -> feed
+            is ChatFeedItem.System -> feed.copy(key = "s-$index-${feed.row.atMs}")
+        }
+    }
+}
 
 /**
  * "Near bottom" rule for a reversed LazyColumn, where item 0 is the newest.

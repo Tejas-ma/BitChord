@@ -81,35 +81,113 @@ object EqLayout {
 }
 
 /**
- * A tuning, rendered: what every slot in [EqLayout] is set to right now.
+ * A tuning, rendered: the bands the processor aims at, plus the make-up
+ * attenuation and balance trim applied around them.
  *
- * Gains and Qs both, because Broad/Focused moves Q while the pad stays put —
- * see [toneCurve].
+ * The processor core now works on up to [ParametricEq.MAX_BANDS] free-form
+ * bands. Legacy curves (the seven manual bands plus the tone pad, built from
+ * [EqLayout]) are converted into bands at construction, keeping their exact
+ * frequencies, Qs, shapes and make-up so existing users sound identical after
+ * upgrading. New parametric curves set [preampDb] to the full auto pre-amp:
+ * minus the largest positive gain across the summed response.
+ *
+ * [gainsDb] and [qs] remain as the legacy fixed-slot view for callers that
+ * still render [EqLayout] (desktop, old tests).
  */
-class EqCurve(
+class EqCurve private constructor(
     val gainsDb: FloatArray,
     val qs: FloatArray,
-    /**
-     * Make-up attenuation, always at or below zero: half of however far the
-     * curve's loudest point was pushed up.
-     *
-     * Half rather than all of it. Taking the whole boost back assumes the
-     * music has full-scale content sitting exactly on the boosted frequency,
-     * which almost nothing does, and the price of that assumption was every
-     * boost reading as "the track got quieter" — a +6 dB bass lift left the
-     * bass where it was and turned everything else down 6 dB. The overs the
-     * remaining half lets through are rare and brief, and [PeakLimiter] takes
-     * them instead.
-     */
+    /** Make-up attenuation, always at or below zero. */
     val preampDb: Float,
+    /** [EqBandType] ordinals, one per band. Primitive for the audio thread. */
+    val bandTypes: IntArray,
+    val bandFreqsHz: FloatArray,
+    val bandGainsDb: FloatArray,
+    val bandQs: FloatArray,
+    val bandCount: Int,
 ) {
+    /** The same curve as a list, for control-side code (matcher, composer, learner). */
+    fun bands(): List<EqBand> {
+        if (bandCount == 0) return emptyList()
+        val types = EqBandType.entries
+        val out = ArrayList<EqBand>(bandCount)
+        for (i in 0 until bandCount) {
+            out.add(EqBand(types[bandTypes[i]], bandFreqsHz[i], bandGainsDb[i], bandQs[i]))
+        }
+        return out
+    }
+
+    /**
+     * Legacy constructor: gains and Qs over the fixed [EqLayout] slots. The
+     * pre-amp is taken as given, which is what keeps old saved curves sounding
+     * exactly as they did.
+     */
+    constructor(gainsDb: FloatArray, qs: FloatArray, preampDb: Float) : this(
+        gainsDb = gainsDb,
+        qs = qs,
+        preampDb = preampDb,
+        bandTypes = IntArray(EqLayout.SLOTS) { EqLayout.slots[it].kind.toBandType().ordinal },
+        bandFreqsHz = FloatArray(EqLayout.SLOTS) { EqLayout.slots[it].frequencyHz },
+        bandGainsDb = FloatArray(EqLayout.SLOTS) { gainsDb.getOrElse(it) { 0f } },
+        bandQs = FloatArray(EqLayout.SLOTS) { qs.getOrElse(it) { 0.707f } },
+        bandCount = EqLayout.SLOTS,
+    )
+
     companion object {
         val FLAT = of(FloatArray(EqLayout.SLOTS), FloatArray(EqLayout.SLOTS) { 0.707f })
 
-        /** Builds a curve and works out the attenuation it needs. */
+        /**
+         * Builds a legacy curve and works out the attenuation it needs: half
+         * of the summed response peak, with the limiter covering the rest.
+         */
         fun of(gainsDb: FloatArray, qs: FloatArray): EqCurve =
             EqCurve(gainsDb, qs, preampFor(gainsDb, qs))
+
+        /**
+         * Builds a parametric curve of up to ten free-form bands. The pre-amp
+         * is the full negative of the summed response's largest positive gain.
+         */
+        fun ofBands(bands: List<EqBand>): EqCurve {
+            val clean = ParametricEq.sanitizeAll(bands)
+            val count = clean.size
+            val legacyGains = FloatArray(EqLayout.SLOTS)
+            val legacyQs = FloatArray(EqLayout.SLOTS) { 0.707f }
+            val types = IntArray(count)
+            val freqs = FloatArray(count)
+            val gains = FloatArray(count)
+            val qs = FloatArray(count)
+            for (i in 0 until count) {
+                val band = clean[i]
+                types[i] = band.type.ordinal
+                freqs[i] = band.freqHz
+                gains[i] = band.gainDb
+                qs[i] = band.q
+                if (i < EqLayout.SLOTS) {
+                    legacyGains[i] = band.gainDb
+                    legacyQs[i] = band.q
+                }
+            }
+            return EqCurve(
+                gainsDb = legacyGains,
+                qs = legacyQs,
+                preampDb = ParametricEq.autoPreampDb(clean),
+                bandTypes = types,
+                bandFreqsHz = freqs,
+                bandGainsDb = gains,
+                bandQs = qs,
+                bandCount = count,
+            )
+        }
     }
+}
+
+/** Free-form parametric curve of up to ten bands. */
+fun parametricCurve(bands: List<EqBand>): EqCurve = EqCurve.ofBands(bands)
+
+private fun FilterKind.toBandType(): EqBandType = when (this) {
+    FilterKind.BELL -> EqBandType.PEAK
+    FilterKind.LOW_SHELF -> EqBandType.LOW_SHELF
+    FilterKind.HIGH_SHELF -> EqBandType.HIGH_SHELF
 }
 
 /** The seven sliders, as a curve. Slots the tone pad owns stay flat. */

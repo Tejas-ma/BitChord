@@ -68,6 +68,65 @@ private const val FADE_MS = 250L
 
 private enum class EntrancePhase { Off, Video, Fading }
 
+/** The chosen clip and poster for this target. IDs are resolved at runtime. */
+internal data class EntranceMedia(
+    val videoRes: Int,
+    val posterRes: Int,
+    val framing: String,
+)
+
+/**
+ * Picks the clip for the target. TV uses its own resources when present;
+ * phones and tablets use the portrait clip baked into the app module.
+ */
+internal fun selectEntranceMedia(
+    tv: Boolean,
+    tvVideoRes: Int,
+    tvPosterRes: Int,
+    phoneVideoRes: Int,
+    phonePosterRes: Int,
+): EntranceMedia? = when {
+    tv && tvVideoRes != 0 -> EntranceMedia(tvVideoRes, tvPosterRes, "tv")
+    !tv && phoneVideoRes != 0 -> EntranceMedia(phoneVideoRes, phonePosterRes, "portrait")
+    else -> null
+}
+
+private fun resolveEntranceMedia(context: Context, tv: Boolean): EntranceMedia? {
+    val res = context.resources
+    val pkg = context.packageName
+    return selectEntranceMedia(
+        tv = tv,
+        tvVideoRes = res.getIdentifier("entrance_tv", "raw", pkg),
+        tvPosterRes = res.getIdentifier("entrance_poster_tv", "drawable", pkg),
+        phoneVideoRes = R.raw.entrance_portrait,
+        phonePosterRes = R.drawable.entrance_poster_portrait,
+    )
+}
+
+/** Whether the entrance clip plays with sound, and the reason when it does not. */
+internal data class EntranceSoundDecision(
+    val on: Boolean,
+    val reason: String?,
+)
+
+/**
+ * TV sound rules: play sound only when the startup setting is on, no other
+ * music is active and the music stream volume is above zero. The phone
+ * entrance stays silent. The player never requests audio focus.
+ */
+internal fun decideEntranceSound(
+    tv: Boolean,
+    startupEnabled: Boolean,
+    musicActive: Boolean,
+    streamVolume: Int,
+): EntranceSoundDecision {
+    if (!tv) return EntranceSoundDecision(false, "phone silent")
+    if (!startupEnabled) return EntranceSoundDecision(false, "setting off")
+    if (musicActive) return EntranceSoundDecision(false, "music active")
+    if (streamVolume <= 0) return EntranceSoundDecision(false, "volume 0")
+    return EntranceSoundDecision(true, null)
+}
+
 /**
  * The entrance's life belongs to the process, not to the composition.
  *
@@ -128,15 +187,11 @@ internal fun entranceMark(message: String) =
  * loading underneath: this only draws on top and never waits for anything,
  * and it is composed outside every screen and outside onboarding's state.
  *
- * @param videoRes the clip to play. The phone app has only its portrait one;
- *   the TV module passes its own landscape copy, which merges over it.
- * @param framing only names the clip in the log.
+ * @param tv true on Android TV, which looks up its own `entrance_tv` raw and
+ *   `entrance_poster_tv` drawable resources at runtime and may play sound.
  */
 @Composable
-fun EntranceOverlay(
-    videoRes: Int = R.raw.entrance_portrait,
-    framing: String = "portrait",
-) {
+fun EntranceOverlay(tv: Boolean = false) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     if (activity == null) {
@@ -146,6 +201,8 @@ fun EntranceOverlay(
     }
     val enabled by AppSettings.startupAnimation.collectAsStateWithLifecycle()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val media = remember(context, tv) { resolveEntranceMedia(context, tv) }
+    val framing = media?.framing ?: if (tv) "tv" else "portrait"
     var phase by remember { mutableStateOf(EntrancePhase.Off) }
     // The clip keeps its own shape: portrait clips get black side bars in a
     // landscape window, and the reverse. 0 until the first size is known.
@@ -153,13 +210,16 @@ fun EntranceOverlay(
     var fading by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(false) }
     var textureView by remember { mutableStateOf<TextureView?>(null) }
+    var soundOn by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
 
     // Ends the play and says why. Quiet when another path already spoke.
     val remove: (String?) -> Unit = { reason ->
         if (EntranceState.running) {
             EntranceState.running = false
-            if (reason != null) entranceLog("removed ($reason)")
+            if (reason != null) {
+                if (reason == "finished") entranceLog("done") else entranceLog("skipped($reason)")
+            }
         }
         done = true
         phase = EntrancePhase.Off
@@ -169,31 +229,47 @@ fun EntranceOverlay(
 
     // Only the first composition starts it. Nothing here reads onboarding,
     // the navigator or any screen state.
-    LaunchedEffect(Unit) {
+    LaunchedEffect(media) {
         entranceLog("composed at +${sinceProcessStart()} ms")
+        if (media == null) {
+            entranceLog("skipped(no video)")
+            EntranceState.allowApp()
+            return@LaunchedEffect
+        }
         if (!enabled) {
-            entranceLog("skipped (setting off)")
+            entranceLog("skipped(setting off)")
             EntranceState.allowApp()
             return@LaunchedEffect
         }
         if (!isPlainLaunch(activity.intent)) {
-            entranceLog("skipped (launch intent)")
+            entranceLog("skipped(launch intent)")
             EntranceState.allowApp()
             return@LaunchedEffect
         }
-        if (musicPlaying(context)) {
-            entranceLog("skipped (music playing)")
+        val musicActive = musicPlaying(context)
+        if (musicActive && !tv) {
+            entranceLog("skipped(music playing)")
             EntranceState.allowApp()
             return@LaunchedEffect
         }
         if (reduceAnimation || systemAnimationsOff(context)) {
-            entranceLog("skipped (reduce motion)")
+            entranceLog("skipped(reduce motion)")
             EntranceState.allowApp()
             return@LaunchedEffect
         }
         if (!EntranceState.claim()) {
             EntranceState.allowApp()
             return@LaunchedEffect
+        }
+        val sound = decideEntranceSound(
+            tv = tv,
+            startupEnabled = enabled,
+            musicActive = musicActive,
+            streamVolume = musicVolume(context),
+        )
+        soundOn = sound.on
+        if (tv) {
+            if (sound.on) entranceLog("sound on") else entranceLog("sound off(${sound.reason})")
         }
         EntranceState.running = true
         entranceLog("start $framing at +${sinceProcessStart()} ms")
@@ -206,7 +282,7 @@ fun EntranceOverlay(
         onDispose {
             if (EntranceState.running) {
                 EntranceState.running = false
-                entranceLog("removed (composition left)")
+                entranceLog("skipped(composition left)")
             }
             EntranceState.allowApp()
         }
@@ -226,7 +302,7 @@ fun EntranceOverlay(
 
     val skip: () -> Unit = {
         if (phase == EntrancePhase.Video && !fading) {
-            entranceLog("removed (user skip)")
+            entranceLog("skipped(user skip)")
             fading = true
         }
     }
@@ -234,9 +310,10 @@ fun EntranceOverlay(
 
     // The player is held only while its phase runs. Leaving the phase cancels
     // this effect, which releases it at once.
-    LaunchedEffect(phase, textureView) {
+    LaunchedEffect(phase, textureView, media, soundOn) {
         val view = textureView
-        if (phase != EntrancePhase.Video || view == null) return@LaunchedEffect
+        val chosen = media
+        if (phase != EntrancePhase.Video || view == null || chosen == null) return@LaunchedEffect
         val player = runCatching {
             ExoPlayer.Builder(context)
                 // Never asks for audio focus: the entrance is silent.
@@ -263,9 +340,10 @@ fun EntranceOverlay(
                     if (!rendered.isCompleted) rendered.completeExceptionally(error)
                 }
             })
-            player.volume = 0f
+            // TV may play the clip's own sound; never request or duck focus.
+            player.volume = if (tv && soundOn) 1f else 0f
             player.setVideoTextureView(view)
-            player.setMediaItem(MediaItem.fromUri(Uri.parse("android.resource://${context.packageName}/$videoRes")))
+            player.setMediaItem(MediaItem.fromUri(Uri.parse("android.resource://${context.packageName}/${chosen.videoRes}")))
             player.repeatMode = Player.REPEAT_MODE_OFF
             // Prepared paused. The clip's clock used to start here, while the
             // decoder was still warming up: the first frame to reach the screen
@@ -289,7 +367,7 @@ fun EntranceOverlay(
                 return@LaunchedEffect
             }
             val waitMs = SystemClock.elapsedRealtime() - preparedAt
-            entranceLog("first frame after ${waitMs} ms")
+            entranceLog("first frame $waitMs ms")
             // Now, and only now, does the clip's own time begin: prepared and
             // paused, frame 0 is already on screen when playback starts.
             player.play()
@@ -333,7 +411,8 @@ fun EntranceOverlay(
                         event.key == Key.Spacebar ||
                         event.key == Key.DirectionCenter ||
                         event.key == Key.Escape ||
-                        event.key == Key.Back
+                        event.key == Key.Back ||
+                        event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
                     if (event.type == KeyEventType.KeyDown && skipKey) {
                         skip()
                         true
@@ -393,6 +472,11 @@ private fun isPlainLaunch(intent: Intent?): Boolean {
 private fun musicPlaying(context: Context): Boolean = runCatching {
     (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isMusicActive
 }.getOrDefault(false)
+
+private fun musicVolume(context: Context): Int = runCatching {
+    (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
+        .getStreamVolume(AudioManager.STREAM_MUSIC)
+}.getOrDefault(0)
 
 private fun systemAnimationsOff(context: Context): Boolean = runCatching {
     Settings.Global.getFloat(
