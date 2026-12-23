@@ -12,6 +12,7 @@ on:
     paths:
       - 'desktopApp/**'
       - 'desktopUi/**'
+      - 'commonUi/**'
       - 'shared/**'
       - 'native/**'
       - 'build.gradle.kts'
@@ -26,6 +27,7 @@ on:
     paths:
       - 'desktopApp/**'
       - 'desktopUi/**'
+      - 'commonUi/**'
       - 'shared/**'
       - 'native/**'
       - 'build.gradle.kts'
