@@ -54,8 +54,9 @@ class PlayerDock {
      * a landscape player has no sleeve that could become a cover, and keeps
      * the plain slide.
      */
+    // The setter is public so sharedUi and desktopUi can use it; do not use it
+    // from outside this module's intended scope.
     var attached by mutableStateOf(false)
-        internal set
 
     /** Reported by the mini player's cover whenever it is placed. */
     fun reportMiniArt(coordinates: LayoutCoordinates, corner: Dp) {
@@ -68,14 +69,18 @@ class PlayerDock {
         if (miniArt === coordinates) miniArt = null
     }
 
-    internal fun hasMiniArt(): Boolean = miniArt?.isAttached == true
+    // Made public so sharedUi and desktopUi can use it; do not use it from
+    // outside this module's intended scope.
+    fun hasMiniArt(): Boolean = miniArt?.isAttached == true
 
     /**
      * Both corners mapped through every transform above the cover, not its
      * position plus its laid-out size: the glass bar draws its player scaled,
      * and the artwork landed on a cover a fifth bigger than the one on screen.
      */
-    internal fun miniArtOnScreen(): Rect? {
+    // Made public so sharedUi and desktopUi can use it; do not use it from
+    // outside this module's intended scope.
+    fun miniArtOnScreen(): Rect? {
         val coordinates = miniArt?.takeIf { it.isAttached } ?: return null
         val size = coordinates.size.toSize()
         return Rect(
@@ -84,10 +89,14 @@ class PlayerDock {
         )
     }
 
-    internal fun miniArtCorner(): Dp = miniArtCorner
+    // Made public so sharedUi and desktopUi can use it; do not use it from
+    // outside this module's intended scope.
+    fun miniArtCorner(): Dp = miniArtCorner
 
     /** The sheet's offset this frame, or null with no sheet laid out. */
-    internal fun offset(): Float? = sheetOffset?.invoke()?.takeUnless { it.isNaN() }
+    // Made public so sharedUi and desktopUi can use it; do not use it from
+    // outside this module's intended scope.
+    fun offset(): Float? = sheetOffset?.invoke()?.takeUnless { it.isNaN() }
 
     /**
      * 1 with the player fully open, 0 down on the mini player. 0 too while
