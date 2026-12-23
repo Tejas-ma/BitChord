@@ -23,6 +23,7 @@ sealed interface AppRoute {
     data object WearOs : AppRoute
     data object Connect : AppRoute
     data object Equalizer : AppRoute
+    data object Sound : AppRoute
     data object Replay : AppRoute
 
     /** Library → Blend: the pairing hub, its code and the saved Blends. */

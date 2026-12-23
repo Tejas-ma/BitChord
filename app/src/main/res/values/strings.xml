@@ -1287,6 +1287,120 @@
     <string name="loudness_normalization_subtitle">Levels every track to the same loudness</string>
     <string name="loudness_off_on_speaker">Disable on Phone Speaker</string>
 
+    <!-- Sound screen: new keys marked translatable="false" until translated. -->
+    <string name="sound_title" translatable="false">Sound</string>
+    <string name="sound_subtitle" translatable="false">Headphone tuning, EQ, space, character and loudness</string>
+    <string name="sound_output_title" translatable="false">Output</string>
+    <string name="audio_engine_no_device" translatable="false">No output device</string>
+    <string name="sound_tuned_for_headphone" translatable="false">Tuned for this headphone</string>
+    <string name="sound_change" translatable="false">Change</string>
+    <string name="sound_no_correction" translatable="false">No correction</string>
+    <string name="sound_no_correction_hint" translatable="false">AutoEQ correction is turned off for this device.</string>
+    <string name="sound_no_autoeq_match" translatable="false">No AutoEQ match for this device</string>
+    <string name="sound_no_autoeq_hint" translatable="false">Pick a profile to tune this headphone.</string>
+    <string name="sound_profile_picked_manually" translatable="false">Picked by you</string>
+    <string name="sound_match_confidence" translatable="false">Match confidence: %1$d%%</string>
+    <string name="sound_suggested_profile" translatable="false">Suggested: %1$s</string>
+    <string name="sound_match_low_confidence" translatable="false">Low confidence (%1$d%%). Pick a profile if this is wrong.</string>
+    <string name="sound_choose_profile" translatable="false">Choose AutoEQ profile</string>
+    <string name="sound_profile_search_hint" translatable="false">Search headphones</string>
+    <string name="sound_profile_list_empty" translatable="false">No AutoEQ profiles are available yet.</string>
+    <string name="sound_profile_automatic" translatable="false">Automatic matching</string>
+    <string name="sound_profile_none_option" translatable="false">No correction</string>
+    <string name="sound_chip_not_opened" translatable="false">Output not opened</string>
+    <string name="sound_chip_hires" translatable="false">Hi-Res</string>
+    <string name="sound_chip_16bit" translatable="false">16-bit</string>
+    <string name="sound_chip_bit_perfect" translatable="false">Bit-perfect</string>
+    <string name="sound_chip_not_bit_perfect" translatable="false">Not bit-perfect</string>
+    <string name="sound_chip_spatial_available" translatable="false">Spatial available</string>
+    <string name="sound_chip_spatial_unavailable" translatable="false">Spatial unavailable</string>
+    <string name="sound_bluetooth_permission_title" translatable="false">Allow Bluetooth device names</string>
+    <string name="sound_bluetooth_permission_body" translatable="false">Android needs permission to read the name of the connected Bluetooth headphones. Without it, AutoEQ can only use the device type.</string>
+    <string name="sound_bluetooth_permission_shared_hint" translatable="false">Without this permission, identical headphones may share a profile.</string>
+    <string name="sound_allow" translatable="false">Allow</string>
+    <string name="sound_device_bluetooth" translatable="false">Bluetooth</string>
+    <string name="sound_device_usb" translatable="false">USB</string>
+    <string name="sound_device_wired" translatable="false">Wired</string>
+    <string name="sound_device_speaker" translatable="false">Built-in speaker</string>
+    <string name="sound_device_other" translatable="false">Other</string>
+    <string name="sound_profile_flat" translatable="false">Flat</string>
+    <string name="sound_profile_warm" translatable="false">Warm</string>
+    <string name="sound_profile_bass" translatable="false">Bass</string>
+    <string name="sound_profile_vocal" translatable="false">Vocal</string>
+    <string name="sound_profile_custom" translatable="false">Custom</string>
+    <string name="sound_profile_applied" translatable="false">%1$s profile applied</string>
+    <string name="sound_profile_undo" translatable="false">Undo</string>
+    <string name="sound_bypass_bit_perfect" translatable="false">Effects are bypassed in bit-perfect mode</string>
+    <string name="sound_bypass_passthrough" translatable="false">Effects are bypassed in passthrough mode</string>
+    <string name="sound_bypass_footer" translatable="false">Controls are hidden while this mode is active.</string>
+    <string name="sound_advanced" translatable="false">Advanced</string>
+    <string name="sound_advanced_expand" translatable="false">Show advanced controls</string>
+    <string name="sound_advanced_collapse" translatable="false">Hide advanced controls</string>
+    <string name="sound_autotuning_title" translatable="false">Auto-tuning</string>
+    <string name="sound_adapt_each_song" translatable="false">Adapt to each song</string>
+    <string name="sound_adapt_each_song_subtitle" translatable="false">Automatically adjusts tone as the song plays</string>
+    <string name="sound_strength" translatable="false">Strength</string>
+    <string name="sound_learned_taste" translatable="false">Learned taste: %1$d adjustments</string>
+    <string name="sound_learned_taste_subtitle" translatable="false">Learns from your EQ changes on this device</string>
+    <string name="sound_learned_taste_reset" translatable="false">Reset for this headphone</string>
+    <string name="sound_reset_confirm_title" translatable="false">Reset learned taste?</string>
+    <string name="sound_reset_confirm_message" translatable="false">This removes the learned tone changes for %1$s. AutoEQ and your EQ stay as they are.</string>
+    <string name="sound_reset_confirm_action" translatable="false">Reset</string>
+    <string name="sound_autoeq_curve" translatable="false">AutoEQ baseline</string>
+    <string name="sound_autoeq_curve_footer" translatable="false">Read-only correction applied for this headphone. Your equalizer is added on top.</string>
+    <string name="sound_autoeq_curve_description" translatable="false">AutoEQ correction curve</string>
+    <string name="sound_space" translatable="false">Space</string>
+    <string name="sound_space_crossfeed" translatable="false">Crossfeed</string>
+    <string name="sound_space_widen" translatable="false">Widen</string>
+    <string name="sound_space_room" translatable="false">Room</string>
+    <string name="sound_space_unavailable_atmos" translatable="false">Space effects are not available for Dolby Atmos audio.</string>
+    <string name="sound_space_unavailable_multichannel" translatable="false">Space effects are not available for multichannel audio.</string>
+    <string name="sound_crossfeed_custom_value" translatable="false">Custom: %1$s, %2$s</string>
+    <string name="sound_room_choose_file" translatable="false">Choose WAV impulse response</string>
+    <string name="sound_room_choose_file_hint" translatable="false">WAV, PCM or float, mono or stereo, 2 seconds or less</string>
+    <string name="sound_room_replace_file" translatable="false">Replace impulse response</string>
+    <string name="sound_room_file_details" translatable="false">%1$s · %2$d frames latency</string>
+    <string name="sound_room_importing" translatable="false">Copying impulse response…</string>
+    <string name="sound_room_error_too_long" translatable="false">This impulse response is too long. Use a WAV file of 2 seconds or less.</string>
+    <string name="sound_room_error_unsupported" translatable="false">This file is not a supported WAV impulse response. Use PCM or float WAV, mono or stereo.</string>
+    <string name="sound_room_error_read" translatable="false">Could not read the selected file.</string>
+    <string name="sound_warmth_battery" translatable="false">May use more battery</string>
+    <string name="sound_warmth_tube" translatable="false">Tube</string>
+    <string name="sound_warmth_tape" translatable="false">Tape</string>
+    <string name="sound_bass_depth" translatable="false">Bass depth</string>
+    <string name="sound_punch" translatable="false">Punch</string>
+    <string name="sound_loudness" translatable="false">Loudness</string>
+    <string name="sound_loudness_keep" translatable="false">Keep bass and treble at low volume</string>
+    <string name="sound_loudness_normalization_link_subtitle" translatable="false">Open loudness normalization in Settings</string>
+    <string name="sound_loudness_gains" translatable="false">Bass +%1$.1f dB · Treble +%2$.1f dB</string>
+    <string name="dsp_crossfeed_preset_label" translatable="false">Preset</string>
+    <string name="dsp_crossfeed_preset_default" translatable="false">Default</string>
+    <string name="dsp_crossfeed_preset_chu_moy" translatable="false">Chu Moy</string>
+    <string name="dsp_crossfeed_preset_jan_meier" translatable="false">Jan Meier</string>
+    <string name="dsp_crossfeed_preset_custom" translatable="false">Custom</string>
+    <string name="dsp_crossfeed_cutoff" translatable="false">Cutoff</string>
+    <string name="dsp_crossfeed_level" translatable="false">Crossfeed level</string>
+    <string name="dsp_loudness_comp_subtitle" translatable="false">Adds bass and treble when listening below your reference level</string>
+    <string name="dsp_loudness_comp_strength" translatable="false">Strength</string>
+    <string name="dsp_loudness_comp_reference" translatable="false">Reference level</string>
+    <string name="dsp_loudness_comp_relative_note" translatable="false">Relative approximation; absolute loudness depends on your headphones</string>
+    <string name="dsp_transient_title" translatable="false">Transient designer</string>
+    <string name="dsp_transient_subtitle" translatable="false">Shapes attack and sustain of drums and plucks</string>
+    <string name="dsp_transient_attack" translatable="false">Attack</string>
+    <string name="dsp_transient_sustain" translatable="false">Sustain</string>
+    <string name="dsp_subharmonic_title" translatable="false">Sub-harmonic bass</string>
+    <string name="dsp_subharmonic_subtitle" translatable="false">Synthesizes an octave below low bass notes</string>
+    <string name="dsp_subharmonic_level" translatable="false">Level</string>
+    <string name="dsp_subharmonic_route_warning" translatable="false">Your current output may not reproduce sub-bass</string>
+    <string name="dsp_warmth_title" translatable="false">Warmth</string>
+    <string name="dsp_warmth_drive" translatable="false">Drive</string>
+    <string name="dsp_warmth_tone" translatable="false">Tone</string>
+    <string name="dsp_warmth_mix" translatable="false">Dry/wet mix</string>
+    <string name="dsp_convolver_mix" translatable="false">Dry/wet mix</string>
+    <string name="dsp_bypass_unsupported_format" translatable="false">Not available for this audio format</string>
+    <string name="dsp_bypass_bit_perfect" translatable="false">Bypassed in bit-perfect mode</string>
+    <string name="dsp_bypass_passthrough" translatable="false">Bypassed for passthrough output</string>
+
     <string name="loudness_target">Target loudness</string>
 
     <string name="loudness_target_subtitle">Quieter suits headphones; louder suits a car or a phone speaker</string>

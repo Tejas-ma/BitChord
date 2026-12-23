@@ -287,7 +287,7 @@ fun EqualizerScreen(
  * was caught.
  */
 @Composable
-private fun TonePad(
+internal fun TonePad(
     x: Int,
     y: Int,
     enabled: Boolean,
@@ -415,7 +415,7 @@ private fun stepAt(offset: Offset, size: Size, inset: Float, steps: Int): Pair<I
 
 /** The two numbers under the pad: how far it is tilted, and how far contoured. */
 @Composable
-private fun ToneReadout(x: Int, y: Int) {
+internal fun ToneReadout(x: Int, y: Int) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -456,7 +456,7 @@ private fun signed(value: Int): String = if (value > 0) "+$value" else value.toS
 
 /** A row that is one of a set, ticked when it is the one in force. */
 @Composable
-private fun ChoiceRow(
+internal fun ChoiceRow(
     label: String,
     selected: Boolean,
     enabled: Boolean,
@@ -508,7 +508,7 @@ private fun ChoiceRow(
  * one.
  */
 @Composable
-private fun BandSliders(
+internal fun BandSliders(
     bands: List<Float>,
     enabled: Boolean,
     onChange: (List<Float>) -> Unit,
@@ -832,7 +832,7 @@ fun EqualizerPresetPage(
 }
 
 @Composable
-private fun EqualizerMode.localizedLabel(): String = stringResource(
+internal fun EqualizerMode.localizedLabel(): String = stringResource(
     when (this) {
         EqualizerMode.DYNAMIC -> R.string.equalizer_dynamic
         EqualizerMode.MANUAL -> R.string.equalizer_manual
@@ -840,7 +840,7 @@ private fun EqualizerMode.localizedLabel(): String = stringResource(
 )
 
 @Composable
-private fun EqualizerPreset.localizedLabel(): String = stringResource(
+internal fun EqualizerPreset.localizedLabel(): String = stringResource(
     when (this) {
         EqualizerPreset.FLAT -> R.string.eq_preset_flat
         EqualizerPreset.ACOUSTIC -> R.string.eq_preset_acoustic

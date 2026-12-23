@@ -16,6 +16,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.SystemClock
 import com.music.bitchord.data.TelemetryProvenance
+import com.music.bitchord.playback.engine.AudioEngineBus
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import android.util.Log
@@ -9164,6 +9165,7 @@ class PlaybackService : MediaLibraryService() {
             equalizerProcessorA.setTuning(enabled, curve, balance)
             equalizerProcessorB.setTuning(enabled, curve, balance)
         }
+        AudioEngineBus.attach(controller, scope)
         return controller
     }
 
@@ -9835,6 +9837,7 @@ class PlaybackService : MediaLibraryService() {
         audioManager?.unregisterAudioDeviceCallback(outputDeviceCallback)
         engineDeviceTracker.cancel()
         runCatching { engineController.close() }
+        AudioEngineBus.detach(engineController)
         partySync?.stop()
         partySync = null
         player?.let {
