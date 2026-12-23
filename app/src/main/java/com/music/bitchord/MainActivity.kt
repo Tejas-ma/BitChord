@@ -3379,13 +3379,26 @@ private fun BitChordApp(
                     currentListState.scrollToTopEased()
                 }
             }
+            // 0 follows the window, 1 pins the labels, 2 pins the icons. An
+            // Int, not a Boolean?, because a nullable state is not something
+            // rememberSaveable can put in the bundle.
+            var railPinned by rememberSaveable { mutableIntStateOf(0) }
+            val railIsExpanded = com.music.bitchord.ui.desktop.railExpanded(
+                windowDp,
+                when (railPinned) {
+                    1 -> true
+                    2 -> false
+                    else -> null
+                },
+            )
             com.music.bitchord.ui.desktop.DesktopRail(
                 tabs = navTabs,
                 selectedIndex = navSelectedIndex,
                 onTabSelected = { index -> railOnTabSelected(navTabDestinations[index]) },
                 onActiveTabTap = railOnActiveTabTap,
-                expanded = com.music.bitchord.ui.desktop.railExpanded(windowDp),
+                expanded = railIsExpanded,
                 modifier = Modifier.fillMaxHeight(),
+                onToggleExpanded = { railPinned = if (railIsExpanded) 2 else 1 },
             )
         }
 
