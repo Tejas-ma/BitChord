@@ -19,6 +19,7 @@ on:
     paths: &paths
       - 'desktopApp/**'
       - 'desktopUi/**'
+      - 'commonUi/**'
       - 'shared/**'
       - 'native/**'
       - 'build.gradle.kts'
