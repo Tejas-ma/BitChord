@@ -1,7 +1,9 @@
 # Common UI plan (UI-SHARE1, step 1)
 
-Status: **recon only. No source file has been moved.** Step 2 is blocked on the
-answers at the end of this document.
+Status: **step 2 in progress.** 26 of the 34 identical files now live in
+`:commonUi` (see section 8). The other 8 stay duplicated until the owner decides
+how to resolve their diverged call sites, which is still the open question in
+section 7.
 
 ## 1. Confirmed context
 
@@ -62,6 +64,7 @@ The 34 identical files:
 
 ```
 LyricAnimationWindowTest.kt, LyricFocusTest.kt, LyricsOffsetTest.kt,
+QueueKeyUniquenessTest.kt,
 ui/ForegroundState.kt, ui/LyricsProviderState.kt,
 ui/components/BlurredBackdrop.jvm.kt, BlurredBackdrop.kt, ContextClick.jvm.kt,
 ContextClick.kt, LongPressOrigin.kt, MenuAnchor.kt, SourceQualityBadge.kt,
@@ -200,3 +203,47 @@ because each of them changes what a user sees.
    the desktop UI stay exactly as it is today?
 3. Should `:commonUi` also carry the tests (the 8 shared test files), so both
    platforms run them, or do the tests stay in each module?
+
+## 8. What has shipped (2026-12-23)
+
+The owner chose option 2 for the first pass: move only the identical files and
+leave the diverged ones alone.
+
+- `:commonUi` is a module of its own (`namespace
+  com.music.bitchord.commonui`, source sets `jvmSharedMain` / `jvmSharedTest`),
+  with `androidMain`, `jvmMain` and `commonMain` resource sets. `desktopUi` and
+  `sharedUi` both depend on it.
+- The five CI workflows (`android.yml`, `tv.yml`, `build-linux.yml`,
+  `build-macos.yml`, `windows-exe.yml`) now trigger on `commonUi/**`.
+- **26 of the 34 identical files moved.** The four that moved last
+  (`FrameHeuristics.kt`, `LyricFocus.kt`, `LyricsControlsGesture.kt`,
+  `PlayerDock.kt`) needed six declarations widened from `internal` to `public`
+  so callers in `desktopUi` and `sharedUi` still compile.
+- `app/src/debug/.../ui/desktop/DesktopRailPreviews.kt` adds four `@Preview`
+  composables for the desktop rail: expanded and collapsed, in light and dark.
+- Every one of the 91 `desktopApp` catalogues now carries `gestures` and
+  `head_gestures`, using the English text as the placeholder. `en-IN` was
+  missing them; `DesktopStringsTest` requires all languages to equal English.
+
+### The 8 files that stay duplicated
+
+Widening visibility cannot move these, because each one calls a declaration that
+lives in a **diverged** file in its own module:
+
+| File | Declaration it needs, in a diverged file |
+|---|---|
+| `ui/player/AudioOutputLabels.kt` | `PlayerHost.kt` |
+| `ui/player/ListenTogetherMembersSheet.kt` | `PlayerDrawer.kt` |
+| `ui/player/LyricsProviderSheet.kt` | `PlayerLyrics.kt` |
+| `ui/replay/ReplayCard.kt` | `ArtworkPalette.kt` |
+| `LyricsOffsetTest.kt` | `LyricClock.kt` |
+| `ArtworkPaletteTest.kt` | `ArtworkPalette.kt` |
+| `StatusBarContrastTest.kt` | `StatusBarIcons.kt` |
+| `QueueKeyUniquenessTest.kt` | `PlayerQueue.kt`, `QueueSelection.kt` |
+
+Moving any of them means first picking one side of a diverged file, which is a
+visible behaviour decision on one of the two apps. That is why they wait for
+section 7 question 2.
+
+New drift found during the move: `MeshGradientBackground` and
+`rememberArtworkColors` have an extra `internal` overload in `sharedUi` only.
