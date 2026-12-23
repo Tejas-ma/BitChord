@@ -25,6 +25,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,10 +37,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.music.bitchord.R
 import com.music.bitchord.ui.components.BottomTab
 
 /**
@@ -47,6 +52,10 @@ import com.music.bitchord.ui.components.BottomTab
  *
  * It is the same taps and the same order, so nobody has to learn a second
  * navigation to use a monitor.
+ *
+ * The toggle at the bottom folds the labels away and back. Without it a
+ * monitor 1210 dp wide put labels where the user might not want them and a
+ * window 1190 dp wide took them away again with no way to argue.
  */
 @Composable
 fun DesktopRail(
@@ -56,6 +65,7 @@ fun DesktopRail(
     onActiveTabTap: () -> Unit,
     expanded: Boolean,
     modifier: Modifier = Modifier,
+    onToggleExpanded: () -> Unit = {},
 ) {
     val width = railWidth(expanded)
     Column(
@@ -118,6 +128,51 @@ fun DesktopRail(
                 }
             }
             Spacer(Modifier.height(4.dp))
+        }
+        // Pinned to the bottom, away from the tabs it does not navigate to.
+        Spacer(Modifier.weight(1f))
+        val toggleInteraction = remember { MutableInteractionSource() }
+        val toggleHovered by toggleInteraction.collectIsHoveredAsState()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(
+                    if (toggleHovered) {
+                        MaterialTheme.colorScheme.surface
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    },
+                )
+                .hoverable(toggleInteraction)
+                .clickable(
+                    interactionSource = toggleInteraction,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onToggleExpanded,
+                )
+                .padding(horizontal = if (expanded) 16.dp else 0.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = if (expanded) Icons.Rounded.ChevronLeft else Icons.Rounded.ChevronRight,
+                contentDescription = stringResource(
+                    if (expanded) R.string.desktop_sidebar_collapse else R.string.desktop_sidebar_expand,
+                ),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+            if (expanded) {
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = stringResource(R.string.desktop_sidebar_collapse),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

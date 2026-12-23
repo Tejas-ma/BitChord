@@ -80,8 +80,14 @@ fun shellMode(
     }
 }
 
-/** Labels beside the rail icons, or icons alone on a narrow desktop window. */
-fun railExpanded(widthDp: Int): Boolean = widthDp >= DesktopShell.RAIL_EXPANDED_WIDTH_DP
+/**
+ * Labels beside the rail icons, or icons alone on a narrow desktop window.
+ *
+ * The window decides until the user presses the rail's own toggle; from then
+ * on [userChoice] wins, whatever the window is doing.
+ */
+fun railExpanded(widthDp: Int, userChoice: Boolean? = null): Boolean =
+    userChoice ?: (widthDp >= DesktopShell.RAIL_EXPANDED_WIDTH_DP)
 
 /** The width the rail takes from the page. */
 fun railWidth(expanded: Boolean): Dp =

@@ -1751,4 +1751,6 @@
     <string name="listen_together_invite_key_note">Anyone with this link can read the chat. The server cannot.</string>
     <string name="listen_together_chat_err_rate_limited_send">Slow down a little before sending another message.</string>
     <string name="listen_together_key_waiting_slow">This can take a few seconds in a busy room.</string>
+    <string name="desktop_sidebar_collapse">Collapse sidebar</string>
+    <string name="desktop_sidebar_expand">Expand sidebar</string>
 </resources>

@@ -84,6 +84,15 @@ class DesktopModeTest {
     }
 
     @Test
+    fun theUserCanPinTheLabels() {
+        // A pin from the rail's own toggle beats the window, either way.
+        assertTrue(railExpanded(900, userChoice = true))
+        assertFalse(railExpanded(1600, userChoice = false))
+        // No pin: the window decides, as before.
+        assertTrue(railExpanded(1600, userChoice = null))
+    }
+
+    @Test
     fun dialogsAreCappedOnlyOnDesktop() {
         assertEquals(640f, dialogMaxWidth(desktopShell = true).value, 0f)
         assertEquals(Dp.Unspecified, dialogMaxWidth(desktopShell = false))
