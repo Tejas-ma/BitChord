@@ -3427,6 +3427,13 @@ private fun BitChordApp(
                 .fillMaxSize()
                 .snapshotBackdropSource(pageBackdrop, floor = MaterialTheme.colorScheme.background),
         ) {
+            // Every heading inside the content reads this one flag, so the
+            // desktop shell changes their type and the phone shell does not
+            // touch one of them. Nothing below is conditional on it except
+            // the two style constants it selects.
+            CompositionLocalProvider(
+                com.music.bitchord.ui.components.LocalDesktopContentHeader provides desktopShell,
+            ) {
             if (desktopShell) desktopRail()
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 AnimatedContent(
@@ -5066,6 +5073,7 @@ private fun BitChordApp(
                     }
                 }
                 bottomBars()
+            }
             }
 
         }

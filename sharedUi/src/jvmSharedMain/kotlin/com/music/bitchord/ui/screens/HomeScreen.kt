@@ -94,6 +94,7 @@ import com.music.bitchord.data.model.UiState
 import java.util.Locale
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.ui.components.MessageState
+import com.music.bitchord.ui.components.LocalDesktopContentHeader
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.RowMoreButton
 import com.music.bitchord.ui.components.PullToRefresh
@@ -746,7 +747,9 @@ private val HEADER_CHEVRON_SIZE = 28.dp
 private val HEADER_CHEVRON_PULL = (-2).dp
 
 @Composable
-internal fun SectionHeader(
+// Public rather than internal so the desktop shell's header previews, which
+// live in :app's debug sources, can draw it beside the phone's.
+fun SectionHeader(
     title: String,
     subtitle: String = "",
     onShowAll: (() -> Unit)? = null,
@@ -754,6 +757,10 @@ internal fun SectionHeader(
 ) {
     val displayTitle = localizeShelfTitle(title)
     val displaySubtitle = localizeShelfSubtitle(subtitle)
+    // The desktop app's section headings are one step larger than the phone's:
+    // headlineMedium over titleMedium, with the subtitle at titleMedium rather
+    // than bodyMedium. See docs/DEX_DESIGN_TOKENS.md §11.
+    val desktopHeader = LocalDesktopContentHeader.current
     Row(
         modifier = Modifier
             .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
@@ -768,7 +775,11 @@ internal fun SectionHeader(
             ) {
                 Text(
                     text = displayTitle,
-                    style = if (large) largeSectionTitleStyle() else MaterialTheme.typography.titleMedium,
+                    style = when {
+                        desktopHeader -> MaterialTheme.typography.headlineMedium
+                        large -> largeSectionTitleStyle()
+                        else -> MaterialTheme.typography.titleMedium
+                    },
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -788,7 +799,11 @@ internal fun SectionHeader(
             if (displaySubtitle.isNotBlank() && (SHOW_HOME_SECTION_SUBTITLES || !large)) {
                 Text(
                     text = displaySubtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = if (desktopHeader) {
+                        MaterialTheme.typography.titleMedium
+                    } else {
+                        MaterialTheme.typography.bodyMedium
+                    },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -161,6 +161,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import com.music.bitchord.ui.components.LocalDesktopContentHeader
 import com.music.bitchord.ui.components.PillSegmentedControl
 import com.music.bitchord.ui.components.isGlassSupported
 import com.music.bitchord.ui.components.languageDisplayNameRes
@@ -3146,9 +3147,16 @@ private inline fun SearchableSettingsGroup(
  */
 @Composable
 internal fun SettingsPageTitle(text: String) {
+    // The desktop app's own Settings page leads with headlineMedium in bold
+    // rather than the phone's displayLarge — see docs/DEX_DESIGN_TOKENS.md §11.
+    val desktopHeader = LocalDesktopContentHeader.current
     Text(
         text = text,
-        style = MaterialTheme.typography.displayLarge,
+        style = if (desktopHeader) {
+            MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
+        } else {
+            MaterialTheme.typography.displayLarge
+        },
         color = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
     )

@@ -127,6 +127,16 @@ val BAR_GUTTER = PAGE_GUTTER
 val ROW_DIVIDER_INSET = PAGE_GUTTER + 68.dp
 
 /**
+ * True while a page is drawn inside the desktop shell.
+ *
+ * Set once by the shell and read by the headings that have a desktop
+ * counterpart — see docs/DEX_DESIGN_TOKENS.md §11. False everywhere else, so
+ * every phone screen keeps the type it has always drawn: the value only
+ * selects between two constant styles, never between two layouts.
+ */
+val LocalDesktopContentHeader = compositionLocalOf { false }
+
+/**
  * A numbered row's track-number column, the number centred in it: room for
  * three digits. It sits between two page gutters — the row's own on the left,
  * a matching gap before the title on the right — so the number has the same

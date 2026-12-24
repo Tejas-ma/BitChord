@@ -363,3 +363,88 @@ circles are mouse-sized, and §6's 48dp rule is not relaxed for this bar.
 | Loading spinner in the play button | The phone bar already shows one in the same place; unchanged. |
 | Cover → title block as a click target with its own `8.dp` corner | The whole phone bar is already the tap target for opening the player. A smaller inner target would shrink it, not restyle it. |
 | `compactDensity` `7.dp` vertical padding | Not modelled in `:app`; the normal-density `10.dp` is used (also §8.6). |
+
+## 11. Content screen headers (D5)
+
+Read from `desktopUi/.../screens/HomeScreen.kt`,
+`desktopUi/.../screens/LibraryScreen.kt` and `desktopApp/.../DesktopApp.kt`.
+
+### The page's own heading
+
+The desktop's pages carry none. `LibraryScreen` has a `showTitle` flag whose
+KDoc says so (`LibraryScreen.kt:122-125`), and the shell passes it off; the
+page starts straight at its first shelf. The window's search field lives in the
+**sidebar**, not in the page (`DesktopApp.kt:5693`).
+
+| Token | Value | Source |
+| --- | --- | --- |
+| Phone page heading, when drawn | `displayLarge`, `PAGE_GUTTER` h, `8.dp` v | `LibraryScreen.kt:138-147` |
+| Desktop page heading | none | `LibraryScreen.kt:122-125` |
+
+### Section heading (the row above every shelf)
+
+| Token | Value | Source |
+| --- | --- | --- |
+| Row padding | `PAGE_GUTTER` horizontal, `10.dp` vertical | `HomeScreen.kt:447`, `:741` |
+| Title | `headlineMedium` (`22.sp` / W700 in the desktop theme) | `HomeScreen.kt:454`, `:748`; `DesktopApp.kt:571` |
+| Subtitle | `titleMedium`, `onSurfaceVariant`, one line | `HomeScreen.kt:462` |
+| Title block | `weight(1f)`, up to two lines, ellipsised | `:449-466` |
+| "Show all" | `titleSmall`, `primary`, `12.dp` start padding, `4.dp` vertical | `:766-771` |
+| View toggle (Recents) | `32.dp` circle, `19.dp` glyph, `8.dp` before it | `:470-495` |
+
+### Settings page heading
+
+| Token | Value | Source |
+| --- | --- | --- |
+| Title | `headlineMedium`, Bold | `DesktopApp.kt:6947-6951` |
+| Row | `top = 20.dp`, `bottom = 12.dp`, title left, search right | `:6941-6944` |
+| Search field beside it | `280.dp` wide, `24.dp` start gap | `:6952-6958` |
+
+### Release (album / playlist) heading
+
+| Token | Value | Source |
+| --- | --- | --- |
+| Type label | `labelMedium`, SemiBold, upper case, letter spacing `1.2.sp` | `DesktopApp.kt:8340-8345` |
+| Title (no wordmark) | `displaySmall`, Bold, up to two lines | `:8368-8375` |
+| Credit line | `titleMedium` in the accent colour, `6.dp` under the title | `:8377-8383` |
+| Metadata line | `bodySmall`, `8.dp` under the credit | `:8384-8386` |
+
+### The desktop search field
+
+Moved to the sidebar in the desktop shell, so it is not part of a page header
+here at all — recorded for reference only.
+
+| Token | Value | Source |
+| --- | --- | --- |
+| Field | `36.dp` tall, corner `7.dp` | `DesktopApp.kt:6066-6070` |
+| Fill and edge | `onSurface` at `0.07`, border `1.dp` at `0.10` | `:6070-6071` |
+| Inner padding | `9.dp` horizontal | `:6073` |
+| Search glyph → text | `18.dp` glyph, `8.dp` gap | `:6095-6101` |
+| Text | `bodyMedium` | `:6085` |
+
+### What D5 applied, and where
+
+One flag, `LocalDesktopContentHeader` (`sharedUi/.../Common.kt`), is provided
+by the shell around the content area and read by the headings below. False on
+every phone screen, so each one draws the constant it drew before.
+
+| Heading | Phone | Desktop shell now |
+| --- | --- | --- |
+| Section heading (`SectionHeader`) | `titleMedium` | `headlineMedium` |
+| Section subtitle | `bodyMedium` | `titleMedium` |
+| Settings page title | `displayLarge` | `headlineMedium` Bold |
+| Release title (`DetailScreen`) | `displayLarge` | `displaySmall` Bold |
+
+The headings, their padding, the "Show all" action and the section rows are
+otherwise untouched: `PAGE_GUTTER` and the `10.dp` vertical padding were
+already the desktop's own numbers.
+
+### Not copied in D5, and why
+
+| desktopUi item | Why not |
+| --- | --- |
+| Removing the page heading entirely | A reskin, not a restructure: the app's pages are told whether to draw a heading by their callers, and turning it off per shell would move every list up a row. The heading is restyled instead. |
+| Search field in the sidebar | The rail has no search field, and adding one would be a new control in the rail. Search stays a destination. |
+| Search field beside the Settings title | Same reason: a second place to search settings the phone does not have. |
+| Release page's left-aligned header with a type label, credit and metadata lines | A different layout of the header, not a different style of it. The centred hero keeps its structure; only the title's type changed. |
+| Library's `displayLarge` heading, as drawn when `showTitle` is on | That is the phone's own heading, drawn by the same composable; the desktop shell uses the app's page heading and restyles it, so there is nothing separate to copy. |

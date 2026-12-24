@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.LocalDesktopContentHeader
 import com.music.bitchord.ui.components.trackArtSize
 import com.music.bitchord.ui.components.LockBadge
 import com.music.bitchord.ui.components.isCollectionLocked
@@ -1587,7 +1588,15 @@ private fun ArtistHeader(
         }
         if (!logoShown) Text(
             text = page.title,
-            style = MaterialTheme.typography.displayLarge,
+            // The desktop app titles a release with displaySmall in bold, not
+            // the phone's displayLarge — see docs/DEX_DESIGN_TOKENS.md §11.
+            // The alignment and the hero around it stay the phone's: the
+            // desktop's left-aligned header is a different layout, not a style.
+            style = if (LocalDesktopContentHeader.current) {
+                MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold)
+            } else {
+                MaterialTheme.typography.displayLarge
+            },
             color = palette.onBackground,
             textAlign = TextAlign.Center,
             maxLines = 2,
