@@ -25,6 +25,18 @@ enum class UserShell {
     Desktop,
 }
 
+/**
+ * The [UserShell] a stored preference names.
+ *
+ * Absent reads as [UserShell.Auto], which is what a device that has never
+ * opened the setting has, and is also where an unknown name lands: a value
+ * written by a build this one does not know about must not leave the user
+ * with a shell they cannot change.
+ */
+fun userShellOf(stored: String?): UserShell = runCatching {
+    UserShell.valueOf(stored ?: UserShell.Auto.name)
+}.getOrDefault(UserShell.Auto)
+
 /** The rail is wide enough for a label at this width, and narrow below it. */
 object DesktopShell {
     /** The window must be this wide to show the rail. */

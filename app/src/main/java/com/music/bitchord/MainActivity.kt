@@ -1599,9 +1599,12 @@ private fun BitChordApp(
     val navSelectedIndex = navTabDestinations.indexOf(selectedTab).coerceAtLeast(0)
 
     // The desktop shell: the same page and the same tabs, with the tabs on the
-    // left. Decided from the window's measured width, with 40 dp of play, so
-    // dragging a window across the boundary does not flip the layout back and
-    // forth. Never from the phone's own bar: one tree, two chromes.
+    // left. The user's Settings choice comes first — Always and Never override
+    // the window entirely — and Auto (the default) is decided from the window's
+    // measured width, with 40 dp of play, so dragging a window across the
+    // boundary does not flip the layout back and forth. Never from the phone's
+    // own bar: one tree, two chromes.
+    val userShell by AppSettings.userShell.collectAsStateWithLifecycle()
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val windowDp = windowWidth.value.toInt()
     val desktopLike = remember(configuration.uiMode, windowDp) {
@@ -1613,14 +1616,16 @@ private fun BitChordApp(
                 previous = false,
                 desktopLike = desktopLike,
                 widthDp = windowDp,
+                userSetting = userShell,
             ),
         )
     }
-    LaunchedEffect(desktopLike, windowDp) {
+    LaunchedEffect(desktopLike, windowDp, userShell) {
         desktopShell = com.music.bitchord.ui.desktop.shellMode(
             previous = desktopShell,
             desktopLike = desktopLike,
             widthDp = windowDp,
+            userSetting = userShell,
         )
     }
 

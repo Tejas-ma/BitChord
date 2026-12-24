@@ -1889,4 +1889,12 @@
     <string name="listen_together_key_waiting_slow">This can take a few seconds in a busy room.</string>
     <string name="desktop_sidebar_collapse">Collapse sidebar</string>
     <string name="desktop_sidebar_expand">Expand sidebar</string>
+    <string name="desktop_layout">Desktop layout</string>
+    <string name="desktop_layout_auto">Auto</string>
+    <string name="desktop_layout_auto_detail">Switch automatically when DeX is active</string>
+    <string name="desktop_layout_always">Always</string>
+    <string name="desktop_layout_always_detail">Always use the desktop layout</string>
+    <string name="desktop_layout_never">Never</string>
+    <string name="desktop_layout_never_detail">Always use the phone layout</string>
+    <string name="desktop_layout_footer">The desktop layout puts the tabs at the side of the page, the way the BitChord computer app does.</string>
 </resources>

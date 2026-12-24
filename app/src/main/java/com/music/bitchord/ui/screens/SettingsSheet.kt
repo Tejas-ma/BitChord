@@ -186,6 +186,7 @@ import com.music.bitchord.data.sources.DeviceCodecs
 import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.data.settings.DownloadQuality
 import com.music.bitchord.data.settings.ThemeMode
+import com.music.bitchord.ui.desktop.UserShell
 import com.music.bitchord.data.settings.AppFont
 import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.stats.Backup
@@ -1285,6 +1286,22 @@ fun SettingsScreen(
                     selectedIndex = ThemeMode.entries.indexOf(theme),
                     onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            // Where the app runs in a desktop window (Samsung DeX, a wide
+            // window), the shell can draw the phone's tabs or the desktop's
+            // rail. This is the user's answer; Auto is the default and keeps
+            // the window in charge, which is what every build before this
+            // row did.
+            val userShell by AppSettings.userShell.collectAsStateWithLifecycle()
+            val desktopLayoutTitle = stringResource(R.string.desktop_layout)
+            row(desktopLayoutTitle, "dex", "desktop", "tablet", "window", "rail", "sidebar", "layout") {
+                SettingsRow(
+                    icon = SfIcons.Apps,
+                    title = desktopLayoutTitle,
+                    subtitle = userShell.description(),
+                    value = userShell.localizedLabel(),
+                    onClick = { onOpenChoice(SettingsChoiceKind.DESKTOP_LAYOUT) },
                 )
             }
             val fontTitle = stringResource(R.string.font)
@@ -2716,6 +2733,24 @@ private fun ThemeMode.localizedLabel(): String = stringResource(
 )
 
 @Composable
+private fun UserShell.localizedLabel(): String = stringResource(
+    when (this) {
+        UserShell.Auto -> R.string.desktop_layout_auto
+        UserShell.Desktop -> R.string.desktop_layout_always
+        UserShell.Phone -> R.string.desktop_layout_never
+    },
+)
+
+@Composable
+private fun UserShell.description(): String = stringResource(
+    when (this) {
+        UserShell.Auto -> R.string.desktop_layout_auto_detail
+        UserShell.Desktop -> R.string.desktop_layout_always_detail
+        UserShell.Phone -> R.string.desktop_layout_never_detail
+    },
+)
+
+@Composable
 private fun PlayerTheme.localizedLabel(): String = stringResource(
     when (this) {
         PlayerTheme.DEFAULT -> R.string.player_theme_default
@@ -3554,6 +3589,7 @@ private fun LockTimeout.label(): String = stringResource(
 )
 
 enum class SettingsChoiceKind(@param:StringRes val title: Int) {
+    DESKTOP_LAYOUT(R.string.desktop_layout),
     AUDIO_QUALITY_WIFI(R.string.on_wifi),
     AUDIO_QUALITY_CELLULAR(R.string.on_mobile_data),
     DOWNLOAD_QUALITY(R.string.download_quality),
@@ -3600,6 +3636,22 @@ fun SettingsChoicePage(
     ) {
         SettingsPageTitle(stringResource(choice.title))
         when (choice) {
+            // Auto first: it is the default, and the two overrides read as
+            // departures from it.
+            SettingsChoiceKind.DESKTOP_LAYOUT -> {
+                val selected by AppSettings.userShell.collectAsStateWithLifecycle()
+                ChoiceGroup(
+                    options = listOf(UserShell.Auto, UserShell.Desktop, UserShell.Phone),
+                    selected = selected,
+                    label = { it.localizedLabel() },
+                    detail = { it.description() },
+                    footer = stringResource(R.string.desktop_layout_footer),
+                ) { shell ->
+                    AppSettings.setUserShell(shell)
+                    onChosen()
+                }
+            }
+
             SettingsChoiceKind.AUDIO_QUALITY_WIFI, SettingsChoiceKind.AUDIO_QUALITY_CELLULAR -> {
                 val wifi = choice == SettingsChoiceKind.AUDIO_QUALITY_WIFI
                 val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()

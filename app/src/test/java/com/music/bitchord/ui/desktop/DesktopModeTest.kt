@@ -74,6 +74,46 @@ class DesktopModeTest {
     }
 
     @Test
+    fun theStoredSettingIsWhatDecidesTheShell() {
+        // The shell reads the saved preference through userShellOf, so these
+        // walk the same path a window takes: stored name in, shell out.
+        for (width in listOf(0, 200, 839, 840, 879, 880, 2000)) {
+            for (desktopLike in listOf(true, false)) {
+                for (previous in listOf(true, false)) {
+                    assertTrue(
+                        "Always must draw the desktop shell at ${width}dp",
+                        shellMode(previous, desktopLike, width, userShellOf("Desktop")),
+                    )
+                    assertFalse(
+                        "Never must draw the phone shell at ${width}dp",
+                        shellMode(previous, desktopLike, width, userShellOf("Phone")),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun autoIsTheDefaultAndWhatAnUnknownValueFallsBackTo() {
+        // Nothing stored is what a device that never opened the row has, and
+        // it must behave exactly as the shell did before the setting existed.
+        assertEquals(UserShell.Auto, userShellOf(null))
+        assertEquals(UserShell.Auto, userShellOf(""))
+        assertEquals(UserShell.Auto, userShellOf("SomethingElse"))
+        assertEquals(UserShell.Auto, userShellOf("Auto"))
+        assertEquals(UserShell.Desktop, userShellOf("Desktop"))
+        assertEquals(UserShell.Phone, userShellOf("Phone"))
+        for (width in listOf(0, 839, 880, 2000)) {
+            for (desktopLike in listOf(true, false)) {
+                assertEquals(
+                    shellMode(true, desktopLike, width, UserShell.Auto),
+                    shellMode(true, desktopLike, width, userShellOf(null)),
+                )
+            }
+        }
+    }
+
+    @Test
     fun theRailIsWideOnlyWhenTheWindowIs() {
         assertFalse(railExpanded(1199))
         assertTrue(railExpanded(1200))

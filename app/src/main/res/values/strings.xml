@@ -466,6 +466,14 @@
     <string name="app_icon_pixel_neon_cyan" translatable="false">Pixel Neon Cyan</string>
     <string name="app_icon_pixel_neon_violet" translatable="false">Pixel Neon Violet</string>
     <string name="theme">Theme</string>
+    <string name="desktop_layout">Desktop layout</string>
+    <string name="desktop_layout_auto">Auto</string>
+    <string name="desktop_layout_auto_detail">Switch automatically when DeX is active</string>
+    <string name="desktop_layout_always">Always</string>
+    <string name="desktop_layout_always_detail">Always use the desktop layout</string>
+    <string name="desktop_layout_never">Never</string>
+    <string name="desktop_layout_never_detail">Always use the phone layout</string>
+    <string name="desktop_layout_footer">The desktop layout puts the tabs at the side of the page, the way the BitChord computer app does.</string>
     <string name="font">Font</string>
     <string name="font_default">Default</string>
     <string name="font_legacy">Legacy</string>

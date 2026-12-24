@@ -4,6 +4,8 @@ import com.music.bitchord.data.DisplayMode
 import com.music.bitchord.data.model.HomeLayout
 import com.music.bitchord.data.webdav.update
 import com.music.bitchord.ui.components.VideoThumbnails
+import com.music.bitchord.ui.desktop.UserShell
+import com.music.bitchord.ui.desktop.userShellOf
 import com.music.bitchord.ui.haptics.HapticsSettings
 import android.content.Context
 import android.content.SharedPreferences
@@ -529,6 +531,14 @@ object AppSettings {
     val karaokeStatus = MutableStateFlow(com.music.bitchord.ui.player.KaraokeStatus.Off)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
+
+    /**
+     * Which shell to draw: the phone's, the desktop's, or whichever the
+     * window asks for. [UserShell.Auto] is the default, so a phone that has
+     * never opened this row behaves exactly as it did before the setting
+     * existed. Read by the shell where MainActivity decides the chrome.
+     */
+    val userShell = MutableStateFlow(UserShell.Auto)
 
     /** Keep playing similar music once the queue runs out. */
     val autoplay = MutableStateFlow(true)
@@ -1386,6 +1396,7 @@ object AppSettings {
         appFont.value = runCatching {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
         }.getOrDefault(AppFont.DEFAULT)
+        userShell.value = userShellOf(prefs.getString(KEY_USER_SHELL, null))
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
         autoPlayOnBluetoothConnection.value = prefs.getBoolean(KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION, false)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
@@ -1920,6 +1931,11 @@ object AppSettings {
     fun setAppFont(value: AppFont) {
         appFont.value = value
         prefs.edit().putString(KEY_APP_FONT, value.name).apply()
+    }
+
+    fun setUserShell(value: UserShell) {
+        userShell.value = value
+        prefs.edit().putString(KEY_USER_SHELL, value.name).apply()
     }
 
     fun setStartupAnimation(value: Boolean) {
@@ -3005,6 +3021,7 @@ object AppSettings {
     private const val KEY_KARAOKE_OTHER = "karaoke_other_level"
     private const val KEY_THEME = "theme_mode"
     private const val KEY_APP_FONT = "app_font"
+    private const val KEY_USER_SHELL = "user_shell"
     private const val KEY_AUTOPLAY = "autoplay"
     private const val KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION = "auto_play_on_bluetooth_connection"
     private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
