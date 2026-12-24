@@ -1,19 +1,63 @@
 name: Release
 
-# Every v* tag builds the desktop installers for all three platforms plus the
-# Android release APK and attaches them to a GitHub release. The desktop commands
-# are the ones documented in DESKTOP.md and desktopApp/BUILDING-WINDOWS.md —
-# jpackage through Compose Desktop, plus the AppImage wrapper and the portable zip
-# the build defines itself. The APK is the same assembleProdRelease that
-# android.yml publishes, signed with the same keystore.
+# One workflow for every release, with selective per-OS builds.
 #
-# Each platform job stands on its own: skipAndroid/skipDesktop keep the other
-# half of the build out of it, and the publish job attaches whatever succeeded
-# instead of being a single all-or-nothing gate.
+# A `v*` tag still builds everything and attaches it to a GitHub release, as it
+# always has. A manual run picks its platforms with the checkboxes below, so a
+# fix that touches only Android does not spend runners on three desktop builds
+# and an Xcode archive.
+#
+# Versioning starts at 1.12.0. The version is either typed in, taken from the
+# pushed tag, or bumped from the newest v* tag — and never goes below 1.12.0.
+# The Android versionCode is derived from the version name, so 1.12.0 is 11200,
+# 1.12.1 is 11201 and 1.13.0 is 11300. Every job is handed the same numbers.
+#
+# The per-platform commands are the ones the other workflows document:
+# android.yml, windows-exe.yml, build-macos.yml, build-linux.yml and tvos.yml.
+# Those workflows are untouched and still run on their own triggers.
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Explicit SemVer, e.g. 1.12.0. Blank derives it from the latest v* tag."
+        type: string
+        required: false
+      bump_type:
+        description: "How to bump the latest v* tag when version is blank"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+          - none
+        default: patch
+      build_android:
+        description: "Android — build and publish the signed release APK"
+        type: boolean
+        default: true
+      build_windows:
+        description: "Windows — build and publish x64 and arm64"
+        type: boolean
+        default: true
+      build_macos:
+        description: "macOS — build and publish arm64 and x64"
+        type: boolean
+        default: true
+      build_linux:
+        description: "Linux — build and publish AppImage and .deb"
+        type: boolean
+        default: true
+      build_tvos:
+        description: "Apple TV — build and publish the unsigned .ipa"
+        type: boolean
+        default: true
+      is_prerelease:
+        description: "Mark the GitHub release as a pre-release"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -26,9 +70,123 @@ env:
   JAVA_VERSION: "21"
 
 jobs:
-  # Fail on a broken tag before spending three runners on packaging.
+  # ---------------------------------------------------------------------------
+  # Version resolution
+  #
+  # Runs first and on its own runner: everything below is told what version it
+  # is building, so a tag push and a manual run can never stamp two different
+  # numbers into the same release. `fetch-depth: 0` is what puts the tags here.
+  # ---------------------------------------------------------------------------
+  prepare-release:
+    name: Resolve the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version_name: ${{ steps.version.outputs.version_name }}
+      version_code: ${{ steps.version.outputs.version_code }}
+      tag_name: ${{ steps.version.outputs.tag_name }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Work out the version
+        id: version
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          BUMP_TYPE: ${{ inputs.bump_type }}
+          INPUT_PRERELEASE: ${{ inputs.is_prerelease }}
+        run: |
+          set -euo pipefail
+          # 1.12.0 is the floor: nothing this workflow builds is older than it.
+          floor_major=1
+          floor_minor=12
+
+          is_newer_than_floor() {
+            [ "$1" -gt "$floor_major" ] && return 0
+            [ "$1" -eq "$floor_major" ] && [ "$2" -ge "$floor_minor" ] && return 0
+            return 1
+          }
+
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            # The tag that started this run *is* the version.
+            version="${GITHUB_REF_NAME#v}"
+          elif [ -n "${INPUT_VERSION:-}" ]; then
+            version="${INPUT_VERSION#v}"
+          else
+            latest=$(git tag -l 'v*' \
+              | sed 's/^v//' \
+              | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' \
+              | sort -V \
+              | tail -1 || true)
+            [ -n "$latest" ] || latest="1.12.0"
+            IFS=. read -r major minor patch <<< "$latest"
+            if ! is_newer_than_floor "$major" "$minor"; then
+              major=$floor_major
+              minor=$floor_minor
+              patch=0
+            fi
+            case "${BUMP_TYPE:-patch}" in
+              major) major=$((major + 1)); minor=0; patch=0 ;;
+              minor) minor=$((minor + 1)); patch=0 ;;
+              patch) patch=$((patch + 1)) ;;
+              none) ;;
+              *)
+                echo "::error::unknown bump_type '${BUMP_TYPE}'"
+                exit 1
+                ;;
+            esac
+            version="$major.$minor.$patch"
+          fi
+
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$version' is not a SemVer version (MAJOR.MINOR.PATCH)"
+            exit 1
+          fi
+
+          IFS=. read -r major minor patch <<< "$version"
+          if ! is_newer_than_floor "$major" "$minor"; then
+            echo "::error::$version is below the 1.12.0 floor"
+            exit 1
+          fi
+
+          # MAJOR * 10000 + MINOR * 100 + PATCH, so the code always rises with
+          # the name and Android accepts the update.
+          code=$((major * 10000 + minor * 100 + patch))
+
+          # A tag with a suffix, or the checkbox, makes this a pre-release.
+          prerelease=false
+          if [ "${INPUT_PRERELEASE:-false}" = "true" ] || [[ "${GITHUB_REF_NAME:-}" == *-* && "${GITHUB_EVENT_NAME}" = "push" ]]; then
+            prerelease=true
+          fi
+
+          echo "version_name=$version" >> "$GITHUB_OUTPUT"
+          echo "version_code=$code" >> "$GITHUB_OUTPUT"
+          echo "tag_name=v$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Release v$version"
+            echo ""
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Version | \`$version\` |"
+            echo "| versionCode | \`$code\` |"
+            echo "| Tag | \`v$version\` |"
+            echo "| Pre-release | \`$prerelease\` |"
+          } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+  # ---------------------------------------------------------------------------
+  # Tests: one cheap run that fails a broken tag before any packaging starts.
+  # Skipped when only the tvOS build was asked for, since that has its own.
+  # ---------------------------------------------------------------------------
   test:
     name: Test
+    needs: prepare-release
+    if: >-
+      github.event_name == 'push' ||
+      inputs.build_android || inputs.build_windows || inputs.build_macos || inputs.build_linux
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -44,12 +202,135 @@ jobs:
 
       - run: chmod +x gradlew
 
-      - name: Desktop tests
-        run: ./gradlew :desktopApp:test -Pbitchord.skipAndroid=true --console=plain
+      - name: Shared and Android tests
+        run: >-
+          ./gradlew :shared:jvmTest :app:testDevDebugUnitTest
+          "-Pbitchord.version=${{ needs.prepare-release.outputs.version_name }}" --console=plain
 
+  # ---------------------------------------------------------------------------
+  # Android
+  # ---------------------------------------------------------------------------
+  android:
+    name: Android · release APK
+    needs: [prepare-release, test]
+    if: >-
+      always() && needs.prepare-release.result == 'success' &&
+      (needs.test.result == 'success' || needs.test.result == 'skipped') &&
+      (github.event_name == 'push' || inputs.build_android)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      VERSION_NAME: ${{ needs.prepare-release.outputs.version_name }}
+      VERSION_CODE: ${{ needs.prepare-release.outputs.version_code }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v5
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      # A published release must be signed with the real key: an unsigned APK
+      # is not an update anyone can install. A pre-release may fall back to
+      # AGP's debug key, the way a sideloaded test build always has.
+      - name: Require the release signing secrets
+        if: github.event_name == 'push' || inputs.is_prerelease == false
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$KEYSTORE_BASE64" ] || missing="$missing KEYSTORE_BASE64"
+          [ -n "$KEYSTORE_PASSWORD" ] || missing="$missing KEYSTORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing KEY_ALIAS"
+          [ -n "$KEY_PASSWORD" ] || missing="$missing KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::a release needs all four signing secrets; missing:$missing"
+            exit 1
+          fi
+
+      - name: Write local.properties and the keystore
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          : > local.properties
+          echo "sdk.dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> local.properties
+          [ -n "$LASTFM_API_KEY" ] && echo "LASTFM_API_KEY=$LASTFM_API_KEY" >> local.properties
+          [ -n "$LASTFM_SECRET" ] && echo "LASTFM_SECRET=$LASTFM_SECRET" >> local.properties
+          [ -n "$LISTEN_TOGETHER_SERVER" ] && echo "LISTEN_TOGETHER_SERVER=$LISTEN_TOGETHER_SERVER" >> local.properties
+          signable=true
+          for value in "$KEYSTORE_BASE64" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD"; do
+            [ -n "$value" ] || signable=false
+          done
+          if [ "$signable" = "true" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > bitchord-release.jks
+            {
+              echo "storeFile=bitchord-release.jks"
+              echo "storePassword=$KEYSTORE_PASSWORD"
+              echo "keyAlias=$KEY_ALIAS"
+              echo "keyPassword=$KEY_PASSWORD"
+            } > keystore.properties
+          else
+            echo "::warning::signing secrets are not all set; the APK will use AGP's debug key"
+          fi
+          exit 0
+
+      - run: chmod +x gradlew
+
+      - name: Build the release APK
+        run: >-
+          ./gradlew :app:assembleProdRelease -Pbitchord.skipDesktop=true
+          "-PappVersion=${VERSION_NAME}" "-PappVersionCode=${VERSION_CODE}"
+          "-Pbitchord.version=${VERSION_NAME}" --console=plain
+
+      # Gradle emits a universal APK plus one per ABI. The universal one takes
+      # the plain name the updater documents; the split ones keep their ABI.
+      - name: Collect
+        run: |
+          mkdir -p out
+          for apk in app/build/outputs/apk/prod/release/*.apk; do
+            [ -e "$apk" ] || continue
+            abi=$(basename "$apk" | sed -E 's/^app-prod-(.*)-release(-unsigned)?\.apk$/\1/')
+            name="BitChord-${VERSION_NAME}-android-${abi}.apk"
+            if [ "$abi" = "universal" ] || [ "$abi" = "release" ]; then
+              name="BitChord-${VERSION_NAME}-android.apk"
+            fi
+            cp "$apk" "out/$name"
+          done
+          ls -l out
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: android
+          path: out/*.apk
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Remove the signing material
+        if: always()
+        run: rm -f bitchord-release.jks keystore.properties
+
+  # ---------------------------------------------------------------------------
+  # Windows: x64 and arm64, each its own runner.
+  # ---------------------------------------------------------------------------
   windows:
-    name: Windows · ${{ matrix.arch }} exe, msi, portable zip
-    needs: test
+    name: Windows · ${{ matrix.arch }}
+    needs: [prepare-release, test]
+    if: >-
+      always() && needs.prepare-release.result == 'success' &&
+      (needs.test.result == 'success' || needs.test.result == 'skipped') &&
+      (github.event_name == 'push' || inputs.build_windows)
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -60,10 +341,10 @@ jobs:
             arch: x64
           - runner: windows-11-arm
             arch: arm64
-    # `secrets` cannot be referenced from an `if:` (job or step level), so the
-    # "is SignPath configured?" check is resolved into a flag here, where `env`
-    # does accept `secrets`. Only the flag is exposed, not the token.
     env:
+      VERSION_NAME: ${{ needs.prepare-release.outputs.version_name }}
+      # `secrets` cannot be referenced from an `if:`, so the "is SignPath
+      # configured?" answer is resolved here, where `env` does accept secrets.
       SIGNPATH_ENABLED: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
     steps:
       - uses: actions/checkout@v6
@@ -76,13 +357,6 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v5
 
-      - name: Read the version from the tag
-        id: version
-        shell: bash
-        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-
-      # Same optional keys the Android job writes; the desktop build folds them into
-      # the launcher's JVM args, and builds without them when they are absent.
       - name: Write local.properties
         shell: bash
         env:
@@ -118,25 +392,19 @@ jobs:
             throw 'candle.exe was not found in wix314-binaries.zip'
           }
 
-      # packageExe and packageMsi build the natives (Automix analyser, SMTC) first and
-      # log which features the installer will be missing; windowsPortable zips the
-      # same app folder with a launcher batch file.
       - name: Build the installers
         shell: pwsh
         run: |
           Remove-Item Env:ANDROID_HOME -ErrorAction SilentlyContinue
           Remove-Item Env:ANDROID_SDK_ROOT -ErrorAction SilentlyContinue
           .\gradlew.bat :desktopApp:packageExe :desktopApp:packageMsi :desktopApp:windowsPortable `
-            "-Pbitchord.skipAndroid=true" "-Pbitchord.arch=${{ matrix.arch }}" "-Pbitchord.version=${{ steps.version.outputs.value }}" --console=plain
+            "-Pbitchord.skipAndroid=true" "-Pbitchord.arch=${{ matrix.arch }}" `
+            "-PappVersion=$env:VERSION_NAME" "-Pbitchord.version=$env:VERSION_NAME" --console=plain
 
-      # The names BUILDING-WINDOWS.md documents for the release assets. jpackage
-      # emits BitChord-<version>.exe / .msi, and the MSI carries the four-part
-      # version, so both are renamed rather than published as they come out; the
-      # portable zip is already named BitChord-<version>-windows-portable.zip.
       - name: Collect
         shell: bash
         run: |
-          v=${{ steps.version.outputs.value }}
+          v="$VERSION_NAME"
           mkdir -p out
           for f in desktopApp/build/compose/binaries/main/exe/*.exe; do
             [ -e "$f" ] || continue
@@ -146,47 +414,41 @@ jobs:
             [ -e "$f" ] || continue
             cp "$f" "out/BitChord-$v-windows-${{ matrix.arch }}.msi"
           done
-          cp desktopApp/build/distributions/*portable.zip "out/BitChord-$v-windows-${{ matrix.arch }}-portable.zip" 2>/dev/null || true
+          cp desktopApp/build/distributions/*portable.zip \
+            "out/BitChord-$v-windows-${{ matrix.arch }}-portable.zip" 2>/dev/null || true
           ls -l out
 
-      # One direct artifact per installer (`archive: false`): the release
-      # attaches the .exe, .msi and .zip themselves rather than a zip of a zip.
-      # Each step is separate because an un-archived upload takes one file, and
-      # a folder or a multi-file glob would be uploaded as an archive anyway.
       - name: Upload the setup
         id: upload-setup
         uses: actions/upload-artifact@v7
         with:
-          name: BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-setup
-          path: out/BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-setup.exe
+          name: BitChord-${{ env.VERSION_NAME }}-windows-${{ matrix.arch }}-setup
+          path: out/BitChord-${{ env.VERSION_NAME }}-windows-${{ matrix.arch }}-setup.exe
           if-no-files-found: error
           archive: false
           compression-level: 0
 
       - name: Upload the MSI
-        id: upload-msi
         uses: actions/upload-artifact@v7
         with:
-          name: BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-msi
-          path: out/BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}.msi
+          name: BitChord-${{ env.VERSION_NAME }}-windows-${{ matrix.arch }}-msi
+          path: out/BitChord-${{ env.VERSION_NAME }}-windows-${{ matrix.arch }}.msi
           if-no-files-found: error
           archive: false
           compression-level: 0
 
       - name: Upload the portable build
-        id: upload-portable
         uses: actions/upload-artifact@v7
         with:
-          name: BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-portable
-          path: out/BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-portable.zip
+          name: BitChord-${{ env.VERSION_NAME }}-windows-${{ matrix.arch }}-portable
+          path: out/BitChord-${{ env.VERSION_NAME }}-windows-${{ matrix.arch }}-portable.zip
           if-no-files-found: error
           archive: false
           compression-level: 0
 
       # SignPath Foundation, guarded the same way as in windows-exe.yml: a
       # repository without the token and organization id publishes the setup
-      # unsigned instead of failing the release. The step tests the job-level
-      # flag because `secrets` is not readable inside an `if:`.
+      # unsigned instead of failing the release.
       - name: Submit the setup for signing
         id: signpath
         if: env.SIGNPATH_ENABLED == 'true'
@@ -202,13 +464,11 @@ jobs:
           output-artifact-directory: signed
           skip-decompress: true
 
-      # Copied, never rewritten: anything that touches the file after signing
-      # would invalidate the signature.
       - name: Take the signed setup
         if: ${{ steps.signpath.outcome == 'success' }}
         shell: pwsh
         run: |
-          $name = "BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-setup.exe"
+          $name = "BitChord-$env:VERSION_NAME-windows-${{ matrix.arch }}-setup.exe"
           $signed = Get-ChildItem 'signed' -Recurse -Filter $name -File -ErrorAction SilentlyContinue |
             Select-Object -First 1
           if (-not $signed) { throw "SignPath returned no $name" }
@@ -219,16 +479,25 @@ jobs:
         if: ${{ steps.signpath.outcome == 'success' }}
         uses: actions/upload-artifact@v7
         with:
-          name: BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-setup
-          path: out/BitChord-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}-setup.exe
+          name: BitChord-${{ env.VERSION_NAME }}-windows-${{ matrix.arch }}-setup
+          path: out/BitChord-${{ env.VERSION_NAME }}-windows-${{ matrix.arch }}-setup.exe
           if-no-files-found: error
           archive: false
           overwrite: true
           compression-level: 0
 
+  # ---------------------------------------------------------------------------
+  # macOS: Apple Silicon and Intel, each its own runner.
+  # ---------------------------------------------------------------------------
   macos:
-    name: macOS · ${{ matrix.arch }} dmg
-    needs: test
+    name: macOS · ${{ matrix.arch }}
+    needs: [prepare-release, test]
+    if: >-
+      always() && needs.prepare-release.result == 'success' &&
+      (needs.test.result == 'success' || needs.test.result == 'skipped') &&
+      (github.event_name == 'push' || inputs.build_macos)
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -237,8 +506,8 @@ jobs:
             arch: arm64
           - runner: macos-15-intel
             arch: x64
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    env:
+      VERSION_NAME: ${{ needs.prepare-release.outputs.version_name }}
     steps:
       - uses: actions/checkout@v6
 
@@ -249,10 +518,6 @@ jobs:
           distribution: temurin
 
       - uses: gradle/actions/setup-gradle@v5
-
-      - name: Read the version from the tag
-        id: version
-        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
       - name: Write local.properties
         env:
@@ -270,16 +535,32 @@ jobs:
 
       - name: Build the disk image
         run: >-
-          ./gradlew :desktopApp:packageDmg
-          -Pbitchord.skipAndroid=true
-          -Pbitchord.version=${{ steps.version.outputs.value }} --console=plain
+          ./gradlew :desktopApp:packageDmg -Pbitchord.skipAndroid=true
+          "-PappVersion=${VERSION_NAME}" "-Pbitchord.version=${VERSION_NAME}" --console=plain
+
+      # The Automix analyser is a native library; without it inside the JAR the
+      # installed app starts and then cannot analyse anything. Checked here so
+      # a release cannot ship that build.
+      - name: Check the native analyser is bundled
+        run: |
+          jar=$(find desktopApp/build/libs -name '*.jar' -print -quit)
+          [ -n "$jar" ] || { echo "::error::no desktopApp jar was built"; exit 1; }
+          if ! unzip -l "$jar" | grep -q 'libbitchord_analysis\.dylib'; then
+            echo "::error::libbitchord_analysis.dylib is missing from $jar"
+            exit 1
+          fi
+          echo "$jar carries libbitchord_analysis.dylib"
 
       - name: Collect
         run: |
           mkdir -p out
           for dmg in desktopApp/build/compose/binaries/main/dmg/*.dmg; do
             [ -e "$dmg" ] || continue
-            cp "$dmg" "out/BitChord-${{ steps.version.outputs.value }}-macos-${{ matrix.arch }}.dmg"
+            cp "$dmg" "out/BitChord-${VERSION_NAME}-macos-${{ matrix.arch }}.dmg"
+          done
+          for pkg in desktopApp/build/compose/binaries/main/pkg/*.pkg; do
+            [ -e "$pkg" ] || continue
+            cp "$pkg" "out/BitChord-${VERSION_NAME}-macos-${{ matrix.arch }}.pkg"
           done
           ls -l out
 
@@ -289,11 +570,20 @@ jobs:
           path: out/*
           if-no-files-found: error
 
+  # ---------------------------------------------------------------------------
+  # Linux: deb, rpm and the AppImage wrapper.
+  # ---------------------------------------------------------------------------
   linux:
     name: Linux · deb, rpm, AppImage
-    needs: test
+    needs: [prepare-release, test]
+    if: >-
+      always() && needs.prepare-release.result == 'success' &&
+      (needs.test.result == 'success' || needs.test.result == 'skipped') &&
+      (github.event_name == 'push' || inputs.build_linux)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      VERSION_NAME: ${{ needs.prepare-release.outputs.version_name }}
     steps:
       - uses: actions/checkout@v6
 
@@ -304,10 +594,6 @@ jobs:
           distribution: temurin
 
       - uses: gradle/actions/setup-gradle@v5
-
-      - name: Read the version from the tag
-        id: version
-        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
       - name: Write local.properties
         env:
@@ -323,12 +609,10 @@ jobs:
 
       - run: chmod +x gradlew
 
-      # rpm and fakeroot for the packages, file for the AppImage, and the tool that
-      # wraps jpackage's app folder — the one format Gradle cannot make itself.
       - name: Install packaging tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends rpm fakeroot binutils file
+          sudo apt-get install -y --no-install-recommends rpm fakeroot binutils file unzip
           curl -fsSL -o appimagetool \
             https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool
@@ -337,21 +621,28 @@ jobs:
         run: >-
           ./gradlew :desktopApp:packageDeb :desktopApp:packageRpm :desktopApp:createDistributable
           -Pbitchord.skipAndroid=true
-          -Pbitchord.version=${{ steps.version.outputs.value }} --console=plain
+          "-PappVersion=${VERSION_NAME}" "-Pbitchord.version=${VERSION_NAME}" --console=plain
 
       - name: Wrap the AppImage
         run: |
           ./desktopApp/packaging/appimage.sh \
             desktopApp/build/compose/binaries/main/app/BitChord \
-            "desktopApp/build/distributions/BitChord-${{ steps.version.outputs.value }}-linux-x86_64.AppImage" \
+            "desktopApp/build/distributions/BitChord-${VERSION_NAME}-linux-x86_64.AppImage" \
             ./appimagetool
 
       - name: Collect
         run: |
           mkdir -p out
-          cp desktopApp/build/compose/binaries/main/deb/*.deb out/ 2>/dev/null || true
-          cp desktopApp/build/compose/binaries/main/rpm/*.rpm out/ 2>/dev/null || true
-          cp desktopApp/build/distributions/*.AppImage out/ 2>/dev/null || true
+          for deb in desktopApp/build/compose/binaries/main/deb/*.deb; do
+            [ -e "$deb" ] || continue
+            cp "$deb" "out/BitChord-${VERSION_NAME}-linux-x86_64.deb"
+          done
+          for rpm in desktopApp/build/compose/binaries/main/rpm/*.rpm; do
+            [ -e "$rpm" ] || continue
+            cp "$rpm" "out/BitChord-${VERSION_NAME}-linux-x86_64.rpm"
+          done
+          cp desktopApp/build/distributions/*.AppImage \
+            "out/BitChord-${VERSION_NAME}-linux-x86_64.AppImage" 2>/dev/null || true
           ls -l out
 
       - uses: actions/upload-artifact@v6
@@ -360,11 +651,21 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-  android:
-    name: Android · release APK
-    needs: test
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
+  # ---------------------------------------------------------------------------
+  # tvOS: the same XCFramework, XcodeGen and archive flow tvos.yml proves,
+  # reduced to the one artifact a release publishes.
+  # ---------------------------------------------------------------------------
+  tvos:
+    name: Apple TV · unsigned .ipa
+    needs: prepare-release
+    if: >-
+      always() && needs.prepare-release.result == 'success' &&
+      (github.event_name == 'push' || inputs.build_tvos)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      VERSION_NAME: ${{ needs.prepare-release.outputs.version_name }}
+      GRADLE_OPTS: "-Xmx4g -Dorg.gradle.jvmargs=-Xmx4g"
     steps:
       - uses: actions/checkout@v6
 
@@ -376,81 +677,61 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v5
 
-      # Same optional keys the desktop jobs write, plus the keystore android.yml
-      # signs with. Without the keystore secrets the build still runs and produces
-      # an unsigned APK; it is never a broken tag.
-      - name: Write local.properties and the keystore
-        env:
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
-          LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER }}
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          : > local.properties
-          echo "sdk.dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> local.properties
-          [ -n "$LASTFM_API_KEY" ] && echo "LASTFM_API_KEY=$LASTFM_API_KEY" >> local.properties
-          [ -n "$LASTFM_SECRET" ] && echo "LASTFM_SECRET=$LASTFM_SECRET" >> local.properties
-          [ -n "$LISTEN_TOGETHER_SERVER" ] && echo "LISTEN_TOGETHER_SERVER=$LISTEN_TOGETHER_SERVER" >> local.properties
-          signable=true
-          for value in "$KEYSTORE_BASE64" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD"; do
-            [ -n "$value" ] || signable=false
-          done
-          if [ "$signable" = "true" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > bitchord-release.jks
-            {
-              echo "storeFile=bitchord-release.jks"
-              echo "storePassword=$KEYSTORE_PASSWORD"
-              echo "keyAlias=$KEY_ALIAS"
-              echo "keyPassword=$KEY_PASSWORD"
-            } > keystore.properties
-          else
-            echo "::warning::the four keystore secrets are not all set; the APK will be signed with AGP's debug key"
-          fi
-          exit 0
-
-      - name: Read the version from the tag
-        id: version
-        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-
       - run: chmod +x gradlew
 
-      - name: Build the release APK
-        run: ./gradlew :app:assembleProdRelease -Pbitchord.skipDesktop=true --console=plain
+      - name: Assemble Shared.xcframework
+        run: ./gradlew :shared:assembleSharedXCFramework --console=plain
 
-      # Gradle emits a universal APK plus one per ABI. Both the signed and the
-      # unsigned names end in -release.apk / -release-unsigned.apk, so the ABI is
-      # whatever sits between the "app-prod-" prefix and that suffix.
-      - name: Collect
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate --spec tvosApp/project.yml
+
+      - name: Archive for generic tvOS
         run: |
+          set -o pipefail
+          mkdir -p build/tvos
+          xcodebuild archive \
+            -project tvosApp/BitChordTV.xcodeproj \
+            -scheme BitChordTV \
+            -configuration Release \
+            -destination 'generic/platform=tvOS' \
+            -archivePath build/tvos/BitChordTV.xcarchive \
+            -derivedDataPath build/tvos \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" 2>&1 | tee build/tvos/xcodebuild.log
+
+      - name: Package the unsigned device .ipa
+        run: |
+          APP=$(find build/tvos/BitChordTV.xcarchive/Products/Applications -maxdepth 1 -name 'BitChordTV.app' -print -quit)
+          [ -n "$APP" ] || { echo "::error::the tvOS archive has no BitChordTV.app"; exit 1; }
+          # The extension only loads from inside the app bundle.
+          EXT="$APP/PlugIns/BitChordTopShelf.appex"
+          [ -d "$EXT" ] || { echo "::error::the Top Shelf extension is missing from the archived app"; exit 1; }
+          rm -rf build/tvos/Payload
+          mkdir -p build/tvos/Payload
+          cp -R "$APP" build/tvos/Payload/
           mkdir -p out
-          for apk in app/build/outputs/apk/prod/release/*.apk; do
-            [ -e "$apk" ] || continue
-            abi=$(basename "$apk" | sed -E 's/^app-prod-(.*)-release(-unsigned)?\.apk$/\1/')
-            cp "$apk" "out/BitChord-${{ steps.version.outputs.value }}-android-${abi}.apk"
-          done
-          ls -l out
+          (cd build/tvos && zip -qry "../../out/BitChord-${VERSION_NAME}-tvOS.ipa" Payload)
+          ls -lh out
 
       - uses: actions/upload-artifact@v6
         with:
-          name: android
-          path: out/*.apk
+          name: tvos
+          path: out/*
           if-no-files-found: error
-          compression-level: 0
 
-      - name: Remove the signing material
-        if: always()
-        run: rm -f bitchord-release.jks keystore.properties
-
-  # Attaches whatever was built. `if: always()` means a broken macOS or Linux job
-  # cannot stop a finished Windows installer or Android APK from being published;
-  # only a failed test job (no platform build ran at all) skips it.
+  # ---------------------------------------------------------------------------
+  # Publish: attaches whatever was built. `if: always()` means one platform's
+  # failure cannot stop another's finished artifact from being published; only
+  # a failed version resolution skips it.
+  # ---------------------------------------------------------------------------
   publish:
     name: Attach to the release
-    needs: [test, windows, macos, linux, android]
-    if: always() && needs.test.result == 'success'
+    needs: [prepare-release, android, windows, macos, linux, tvos]
+    if: always() && needs.prepare-release.result == 'success'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v7
@@ -466,16 +747,21 @@ jobs:
 
       - uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ needs.prepare-release.outputs.tag_name }}
+          name: ${{ needs.prepare-release.outputs.tag_name }}
+          target_commitish: ${{ github.sha }}
           files: artifacts/*
           fail_on_unmatched_files: false
-          # A tag with a suffix (v1.9.1-beta.1) is a pre-release.
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ needs.prepare-release.outputs.prerelease }}
           body: |
-            BitChord ${{ github.ref_name }} — desktop builds.
+            BitChord ${{ needs.prepare-release.outputs.version_name }}
 
             | Platform | File |
             | --- | --- |
-            | Windows | `.exe` installer, `.msi`, portable `.zip` |
-            | macOS | `.dmg` (Apple Silicon and Intel) |
-            | Linux | `.deb`, `.rpm`, `.AppImage` |
-            | Android | release `.apk` (signed with the release key) |
+            | Android | `BitChord-${{ needs.prepare-release.outputs.version_name }}-android.apk` (signed with the release key) |
+            | Windows | `-windows-x64-setup.exe`, `.msi`, `-portable.zip` (and arm64) |
+            | macOS | `-macos-arm64.dmg` (and x64) |
+            | Linux | `-linux-x86_64.deb`, `.rpm`, `.AppImage` |
+            | Apple TV | `-tvOS.ipa` (unsigned; sign it to install) |
+
+            versionCode `${{ needs.prepare-release.outputs.version_code }}` — required by the in-app updater.

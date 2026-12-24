@@ -41,8 +41,23 @@ buildscript {
  * No "v" in the name — the in-app updater reads it as a number; the "v" is the
  * release tag's alone.
  */
-extra["bitchordVersionCode"] = 45
-extra["bitchordVersionName"] = "1.11"
+/*
+ * The release workflow stamps the version it is building here, so a build from
+ * a dispatch and a build from a tag cannot disagree about what they are.
+ * `-PappVersion=1.12.0 -PappVersionCode=11200` wins over the defaults; a local
+ * build passes neither and gets the numbers below, which are the last release.
+ *
+ * 1.12.0 is the first release of the new versioning scheme, and the code is
+ * MAJOR * 10000 + MINOR * 100 + PATCH — 1.12.0 is 11200, 1.12.1 is 11201.
+ */
+val releaseVersionName = (findProperty("appVersion") ?: findProperty("bitchord.version"))
+    ?.toString()
+    ?.removePrefix("v")
+    ?.takeIf { it.isNotEmpty() }
+val releaseVersionCode = findProperty("appVersionCode")?.toString()?.toIntOrNull()
+
+extra["bitchordVersionCode"] = releaseVersionCode ?: 11200
+extra["bitchordVersionName"] = releaseVersionName ?: "1.12.0"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",
