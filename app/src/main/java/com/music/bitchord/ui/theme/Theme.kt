@@ -3,6 +3,7 @@ package com.music.bitchord.ui.theme
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Typography
@@ -19,6 +20,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppFont
+import com.music.bitchord.themes.MobileThemeTokens
+import com.music.bitchord.themes.MobileThemes
+import com.music.bitchord.themes.ThemeBaseMode
 
 // Apple Music's signature red. No longer the primary accent, but kept for the
 // spots (Replay's rank badge) that want that specific red regardless of theme.
@@ -163,15 +167,77 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
     labelSmall = labelSmall.copy(fontFamily = family),
 )
 
+/**
+ * A `.bitlook` theme's colours as a Material scheme.
+ *
+ * The text colour has already been through
+ * [MobileThemes.enforceReadableText] by the time a theme is stored, and it is
+ * run again here so a caller that built tokens itself cannot skip the guard.
+ * Secondary labels are drawn at the format's alpha floor over the surface they
+ * sit on rather than at whatever the file asked for.
+ */
+private fun MobileThemeTokens.toColorScheme(): ColorScheme {
+    val tokens = MobileThemes.enforceReadableText(this)
+    fun color(value: Long) = Color(value)
+    val secondaryOnSurface = MobileThemes.blend(
+        tokens.secondary,
+        tokens.surface,
+        MobileThemes.SECONDARY_TEXT_ALPHA,
+    )
+    val outlineColor = Color(
+        MobileThemes.blend(tokens.borderColor, tokens.surface, tokens.borderAlpha),
+    )
+    val onPrimary = if (MobileThemes.relativeLuminance(tokens.primary) > 0.5) {
+        Color(0xFF14161A)
+    } else {
+        Color(0xFFF5F7FA)
+    }
+    return if (tokens.baseMode == ThemeBaseMode.DARK) {
+        darkColorScheme(
+            primary = color(tokens.primary),
+            onPrimary = onPrimary,
+            background = color(tokens.background),
+            onBackground = color(tokens.onSurface),
+            surface = color(tokens.surface),
+            onSurface = color(tokens.onSurface),
+            surfaceVariant = color(tokens.card),
+            onSurfaceVariant = color(secondaryOnSurface),
+            outline = outlineColor,
+        )
+    } else {
+        lightColorScheme(
+            primary = color(tokens.primary),
+            onPrimary = onPrimary,
+            background = color(tokens.background),
+            onBackground = color(tokens.onSurface),
+            surface = color(tokens.surface),
+            onSurface = color(tokens.onSurface),
+            surfaceVariant = color(tokens.card),
+            onSurfaceVariant = color(secondaryOnSurface),
+            outline = outlineColor,
+        )
+    }
+}
+
+/**
+ * The app's colours and type.
+ *
+ * [mobileTheme] is a custom `.bitlook` theme when one is in force. It replaces
+ * the colour scheme and, with it, pins the mode: [darkTheme] is ignored while a
+ * theme is active, because the theme itself says which mode it is — see
+ * [ThemeBaseMode]. Toggling Android's own dark mode therefore cannot invert,
+ * wash out or flash the theme.
+ */
 @Composable
 fun BitChordTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     font: AppFont = AppFont.DEFAULT,
+    mobileTheme: MobileThemeTokens? = null,
     content: @Composable () -> Unit,
 ) {
     val isPersian = LocalConfiguration.current.locales.get(0)?.language == "fa"
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = mobileTheme?.toColorScheme() ?: if (darkTheme) DarkColors else LightColors,
         typography = when {
             isPersian -> VazirmatnTypography
             font == AppFont.LEGACY -> LegacyTypography
@@ -192,14 +258,14 @@ fun BitChordTheme(
  * surface follows the theme. Hence a parameter rather than reading it here.
  */
 @Composable
-fun SystemBarIcons(dark: Boolean) {
+fun SystemBarIcons(dark: Boolean, navBarDark: Boolean = dark) {
     val view = LocalView.current
     if (view.isInEditMode) return
     val window = findWindow(view) ?: return
     SideEffect {
         WindowCompat.getInsetsController(window, view).apply {
             isAppearanceLightStatusBars = dark
-            isAppearanceLightNavigationBars = dark
+            isAppearanceLightNavigationBars = navBarDark
         }
     }
 }

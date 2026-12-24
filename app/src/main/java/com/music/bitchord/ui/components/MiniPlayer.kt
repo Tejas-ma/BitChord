@@ -61,6 +61,10 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
+import com.music.bitchord.ui.theme.DoomSparklesOverlay
+import com.music.bitchord.ui.theme.SimpleGramophoneCover
+import com.music.bitchord.ui.theme.ThemeEffects
+import com.music.bitchord.ui.theme.applyThemeSurface
 import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.ui.player.PlayerDock
 import com.music.bitchord.ui.player.PlayerSkipGlyph
@@ -410,6 +414,10 @@ fun MiniPlayer(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    // A custom .bitlook theme, if one is in force. Each of its three effects is
+    // drawn here, on the bar that is visible whenever a track plays: the cover
+    // slot, the bar's own surface, and a sparkle layer that takes no touches.
+    val mobileTheme by com.music.bitchord.data.themes.MobileThemeStore.active.collectAsStateWithLifecycle()
     val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = reduceAnimation)
     val playPauseMotion = rememberPlayerPlayPauseMotion(
         isPlaying = isPlaying,
@@ -444,10 +452,12 @@ fun MiniPlayer(
             )
             .clip(shape)
             .then(
-                if (reduceDynamicBlur) {
-                    Modifier.background(MaterialTheme.colorScheme.surface)
-                } else {
-                    Modifier.optimizedHazeEffect(
+                when {
+                    // Claymorphism: the bar becomes one of the theme's soft
+                    // surfaces. Painting only — its own gestures are below.
+                    mobileTheme?.clayShadows == true -> Modifier.applyThemeSurface(mobileTheme!!, shape)
+                    reduceDynamicBlur -> Modifier.background(MaterialTheme.colorScheme.surface)
+                    else -> Modifier.optimizedHazeEffect(
                         state = hazeState,
                         style = HazeMaterials.thin(MaterialTheme.colorScheme.surface),
                     )
@@ -468,6 +478,16 @@ fun MiniPlayer(
             // its own confirmation. The glyphs on it still buzz.
             .clickable(onClick = onExpand),
     ) {
+        // Doctor Doom: sparks behind the row, on a layer with no pointer
+        // handlers, so every control below keeps its own touches. Stopped
+        // outright with reduce-animation on.
+        mobileTheme?.takeIf { it.doomSparkles }?.let { tokens ->
+            DoomSparklesOverlay(
+                tokens = tokens,
+                running = ThemeEffects.sparklesRunning(visible = true, reduceAnimation = reduceAnimation),
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -498,7 +518,21 @@ fun MiniPlayer(
                     .thumbnailBorder(RoundedCornerShape(artCorner))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
-                MiniPlayerArtwork(song, autoMixArtwork)
+                // Wooden vintage: the cover slot becomes the platter, and only
+                // the cover slot. The angle holds where it stopped on pause.
+                val tokens = mobileTheme
+                if (tokens?.gramophoneCover == true) {
+                    SimpleGramophoneCover(
+                        tokens = tokens,
+                        isPlaying = isPlaying,
+                        reduceAnimation = reduceAnimation,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        MiniPlayerArtwork(song, autoMixArtwork)
+                    }
+                } else {
+                    MiniPlayerArtwork(song, autoMixArtwork)
+                }
                 // A music video keeps playing in the cover's place, cropped to
                 // it, as the web player's mini player does — the full player,
                 // when it is up, takes the picture over.

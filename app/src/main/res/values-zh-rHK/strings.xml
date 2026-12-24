@@ -1911,4 +1911,15 @@
     <string name="desktop_layout_never">Never</string>
     <string name="desktop_layout_never_detail">Always use the phone layout</string>
     <string name="desktop_layout_footer">The desktop layout puts the tabs at the side of the page, the way the BitChord computer app does.</string>
+    <string name="mobile_theme">Custom theme</string>
+    <string name="mobile_theme_none">The app\'s own look</string>
+    <string name="mobile_theme_footer">A theme is a .bitlook file. It sets the app\'s colours, its dark or light mode, and the effects the player draws.</string>
+    <string name="mobile_theme_offline_ready">Ready offline</string>
+    <string name="mobile_theme_refresh">Check for new themes</string>
+    <string name="mobile_theme_downloaded">%1$d themes ready</string>
+    <string name="mobile_theme_offline">%1$d themes available offline</string>
+    <string name="mobile_theme_failed">Could not read the theme list</string>
+    <string name="mobile_theme_import">Import a .bitlook file</string>
+    <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
+    <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
 </resources>

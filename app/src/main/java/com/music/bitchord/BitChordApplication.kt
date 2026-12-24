@@ -166,6 +166,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
+        // The .bitlook themes on this device, and the one last chosen. Reads the
+        // cache only: nothing is downloaded until the theme row is opened.
+        com.music.bitchord.data.themes.MobileThemeStore.init(this)
         // LAN Playback & Queue Sync: on by default and gated on being signed in. It
         // watches the setting and the account itself, so nothing else has to start it.
         LanSyncAndroid.install(this)

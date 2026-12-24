@@ -512,6 +512,9 @@ class MainActivity : AppCompatActivity() {
             val entranceDone = com.music.bitchord.ui.entrance.EntranceState.finished
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+            // A custom .bitlook theme, if one is in force. It owns the colours
+            // and the mode; see BitChordTheme.
+            val mobileTheme by com.music.bitchord.data.themes.MobileThemeStore.active.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
             val iosOverscrollFactory = rememberIosOverscrollFactory()
@@ -520,12 +523,16 @@ class MainActivity : AppCompatActivity() {
             LaunchedEffect(highPerformance, performanceRefreshRate, composeView) {
                 applyPerformanceMode(highPerformance, performanceRefreshRate, composeView)
             }
-            val darkTheme = when (theme) {
-                ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
-            }
-            BitChordTheme(darkTheme = darkTheme, font = appFont) {
+            // Pinned while a theme is active: the OS dark/light setting must not
+            // invert, wash out or flash the theme. Auto (null) keeps the app's
+            // own Theme setting in charge, exactly as before.
+            val darkTheme = mobileTheme?.let { it.baseMode == com.music.bitchord.themes.ThemeBaseMode.DARK }
+                ?: when (theme) {
+                    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                    ThemeMode.LIGHT -> false
+                    ThemeMode.DARK -> true
+                }
+            BitChordTheme(darkTheme = darkTheme, font = appFont, mobileTheme = mobileTheme) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for BitChord, is a page that
                 // paints no background of its own. Everywhere a page is not
@@ -1012,8 +1019,15 @@ private fun BitChordApp(
         if (reorderTarget?.browseId != detail?.browseId) reorderTarget = null
     }
 
+    // The bars follow the content being painted. With a .bitlook theme that is
+    // the theme's own systemBars flags, not the OS dark-mode toggle.
+    val mobileTheme by com.music.bitchord.data.themes.MobileThemeStore.active.collectAsStateWithLifecycle()
+    val barContentHidden = !showNowPlaying && route != AppRoute.Replay && replayStory == null && !onboardingVisible
+    val lightBars = mobileTheme?.lightStatusBarIcons ?: !darkTheme
+    val lightNavBar = mobileTheme?.lightNavBarIcons ?: !darkTheme
     SystemBarIcons(
-        dark = !darkTheme && !showNowPlaying && route != AppRoute.Replay && replayStory == null && !onboardingVisible,
+        dark = lightBars && barContentHidden,
+        navBarDark = lightNavBar && barContentHidden,
     )
 
     val homeState by viewModel.home.collectAsStateWithLifecycle()

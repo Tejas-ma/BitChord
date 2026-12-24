@@ -1305,6 +1305,20 @@ fun SettingsScreen(
                     onClick = { onOpenChoice(SettingsChoiceKind.DESKTOP_LAYOUT) },
                 )
             }
+            // A .bitlook theme, when one is chosen. Its colours, its mode and
+            // its effects all come from the file; the app's own look is what
+            // an unchosen row means.
+            val mobileTheme by com.music.bitchord.data.themes.MobileThemeStore.active.collectAsStateWithLifecycle()
+            val mobileThemeTitle = stringResource(R.string.mobile_theme)
+            row(mobileThemeTitle, "bitlook", "theme", "skin", "appearance") {
+                SettingsRow(
+                    icon = SfIcons.Appearance,
+                    title = mobileThemeTitle,
+                    subtitle = mobileTheme?.name ?: stringResource(R.string.mobile_theme_none),
+                    value = if (mobileTheme == null) "" else mobileTheme!!.baseMode.name.lowercase(),
+                    onClick = { onOpenChoice(SettingsChoiceKind.MOBILE_THEME) },
+                )
+            }
             val fontTitle = stringResource(R.string.font)
             row(fontTitle, "typeface", "sf pro", "legacy") {
                 SettingsRow(
@@ -3597,6 +3611,7 @@ private fun LockTimeout.label(): String = stringResource(
 )
 
 enum class SettingsChoiceKind(@param:StringRes val title: Int) {
+    MOBILE_THEME(R.string.mobile_theme),
     DESKTOP_LAYOUT(R.string.desktop_layout),
     AUDIO_QUALITY_WIFI(R.string.on_wifi),
     AUDIO_QUALITY_CELLULAR(R.string.on_mobile_data),
@@ -3646,6 +3661,9 @@ fun SettingsChoicePage(
         when (choice) {
             // Auto first: it is the default, and the two overrides read as
             // departures from it.
+            SettingsChoiceKind.MOBILE_THEME -> {
+                MobileThemeChoicePage(contentPadding = contentPadding)
+            }
             SettingsChoiceKind.DESKTOP_LAYOUT -> {
                 val selected by AppSettings.userShell.collectAsStateWithLifecycle()
                 ChoiceGroup(

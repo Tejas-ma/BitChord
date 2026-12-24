@@ -540,6 +540,14 @@ object AppSettings {
      */
     val userShell = MutableStateFlow(UserShell.Auto)
 
+    /**
+     * The `.bitlook` theme in force, by its id, or blank for the app's own
+     * look. Stored by id rather than by tokens so a theme that is updated
+     * upstream is the updated one next launch; the tokens are read from the
+     * cache — see [com.music.bitchord.data.themes.MobileThemeStore].
+     */
+    val mobileThemeId = MutableStateFlow("")
+
     /** Keep playing similar music once the queue runs out. */
     val autoplay = MutableStateFlow(true)
 
@@ -1397,6 +1405,7 @@ object AppSettings {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
         }.getOrDefault(AppFont.DEFAULT)
         userShell.value = userShellOf(prefs.getString(KEY_USER_SHELL, null))
+        mobileThemeId.value = prefs.getString(KEY_MOBILE_THEME, "") ?: ""
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
         autoPlayOnBluetoothConnection.value = prefs.getBoolean(KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION, false)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
@@ -1936,6 +1945,11 @@ object AppSettings {
     fun setUserShell(value: UserShell) {
         userShell.value = value
         prefs.edit().putString(KEY_USER_SHELL, value.name).apply()
+    }
+
+    fun setMobileThemeId(value: String) {
+        mobileThemeId.value = value
+        prefs.edit().putString(KEY_MOBILE_THEME, value).apply()
     }
 
     fun setStartupAnimation(value: Boolean) {
@@ -3022,6 +3036,7 @@ object AppSettings {
     private const val KEY_THEME = "theme_mode"
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_USER_SHELL = "user_shell"
+    private const val KEY_MOBILE_THEME = "mobile_theme_id"
     private const val KEY_AUTOPLAY = "autoplay"
     private const val KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION = "auto_play_on_bluetooth_connection"
     private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
