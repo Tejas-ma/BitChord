@@ -42,8 +42,10 @@ object DesktopShell {
     /** The gap between enter and exit. Below it, the mode does not change. */
     const val HYSTERESIS_DP = ENTER_WIDTH_DP - EXIT_WIDTH_DP
 
-    val RAIL_WIDTH: Dp = 240.dp
-    val RAIL_COMPACT_WIDTH: Dp = 72.dp
+    // The desktop sidebar's own two widths (DesktopNavigationSidebar.kt:82-83),
+    // so the rail takes the same share of the page it takes there.
+    val RAIL_WIDTH: Dp = 220.dp
+    val RAIL_COMPACT_WIDTH: Dp = 64.dp
 }
 
 /**

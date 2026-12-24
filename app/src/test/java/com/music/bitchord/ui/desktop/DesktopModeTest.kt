@@ -79,8 +79,11 @@ class DesktopModeTest {
         assertTrue(railExpanded(1200))
         assertEquals(DesktopShell.RAIL_WIDTH, railWidth(expanded = true))
         assertEquals(DesktopShell.RAIL_COMPACT_WIDTH, railWidth(expanded = false))
-        assertTrue(DesktopShell.RAIL_COMPACT_WIDTH.value >= 72f)
-        assertEquals(240f, DesktopShell.RAIL_WIDTH.value, 0f)
+        // The desktop sidebar's own widths, so the rail takes the share of the
+        // page it takes there — but never narrower than a finger can hit.
+        assertEquals(220f, DesktopShell.RAIL_WIDTH.value, 0f)
+        assertEquals(64f, DesktopShell.RAIL_COMPACT_WIDTH.value, 0f)
+        assertTrue(DesktopShell.RAIL_COMPACT_WIDTH.value >= 48f)
     }
 
     @Test
