@@ -76,6 +76,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Upgrade
 import com.music.bitchord.data.listentogether.ServerConnectionState
@@ -3370,6 +3371,18 @@ private fun BitChordApp(
                 DesktopKeys.handler = railOnAction
                 onDispose { DesktopKeys.handler = null }
             }
+            // The rail's own order and glyphs, which are not the phone bar's:
+            // the desktop lists Home, Search, Radio, Library (its "New" row has
+            // no page here) and draws the stroked icon family rather than the
+            // bar's filled tab glyphs. See `docs/DEX_DESIGN_TOKENS.md`.
+            val railItems = listOf(
+                com.music.bitchord.ui.desktop.DesktopRailItem(homeLabel, BitChordIcons.Home),
+                com.music.bitchord.ui.desktop.DesktopRailItem(searchLabel, BitChordIcons.Search),
+                com.music.bitchord.ui.desktop.DesktopRailItem(radioLabel, Icons.Rounded.Radio),
+                com.music.bitchord.ui.desktop.DesktopRailItem(libraryLabel, BitChordIcons.Library),
+            )
+            val railDestinations = listOf(TAB_HOME, TAB_SEARCH, TAB_RADIO, TAB_LIBRARY)
+            val railSelectedIndex = railDestinations.indexOf(selectedTab).coerceAtLeast(0)
             val railOnActiveTabTap: () -> Unit = fun() {
                 if (route != null || detail != null || selectedMoodGenre != null) return
                 if (selectedTab == TAB_SEARCH) return
@@ -3392,13 +3405,15 @@ private fun BitChordApp(
                 },
             )
             com.music.bitchord.ui.desktop.DesktopRail(
-                tabs = navTabs,
-                selectedIndex = navSelectedIndex,
-                onTabSelected = { index -> railOnTabSelected(navTabDestinations[index]) },
-                onActiveTabTap = railOnActiveTabTap,
+                items = railItems,
+                selectedIndex = railSelectedIndex,
+                onSelected = { index -> railOnTabSelected(railDestinations[index]) },
+                onActiveItemTap = railOnActiveTabTap,
                 expanded = railIsExpanded,
                 modifier = Modifier.fillMaxHeight(),
                 onToggleExpanded = { railPinned = if (railIsExpanded) 2 else 1 },
+                settingsSelected = route == AppRoute.Settings,
+                onOpenSettings = { navigator.push(AppRoute.Settings) },
             )
         }
 
