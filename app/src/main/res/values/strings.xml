@@ -1909,4 +1909,6 @@
     <string name="shared_artwork_subtitle" translatable="false">Approved lock-screen apps can read the current clip through a read-only provider and track-change broadcast. Off by default.</string>
     <string name="shared_artwork_approve_target" translatable="false">Allow com.example.wallpaper</string>
     <string name="shared_artwork_approve_target_subtitle" translatable="false">Approves the com.example.wallpaper app. It must also be signed with the same key and hold com.example.permission.TRACK.</string>
+    <string name="connect_download_pc">Download BitChord for PC</string>
+    <string name="connect_download_pc_subtitle">The desktop app, free on GitHub</string>
 </resources>
