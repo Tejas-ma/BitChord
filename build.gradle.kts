@@ -58,6 +58,12 @@ val releaseVersionCode = findProperty("appVersionCode")?.toString()?.toIntOrNull
 
 extra["bitchordVersionCode"] = releaseVersionCode ?: 11200
 extra["bitchordVersionName"] = releaseVersionName ?: "1.12.0"
+tasks.register("printBitchordReleaseMetadata") {
+    doLast {
+        println("version=${rootProject.extra["bitchordVersionName"]}")
+        println("suffix=${rootProject.extra["bitchordBetaSuffix"]}")
+    }
+}
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",

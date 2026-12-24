@@ -244,12 +244,13 @@ jobs:
         run: |
           set -euo pipefail
 
-          version="$(sed -n 's/^extra\["bitchordVersionName"\] = "\(.*\)"/\1/p' build.gradle.kts | head -n 1)"
+          metadata="$(./gradlew -q -Pbitchord.skipDesktop=true printBitchordReleaseMetadata)"
+          version="$(sed -n 's/^version=//p' <<<"$metadata" | head -n 1)"
           if [ -z "$version" ]; then
             echo "::error::Could not read bitchordVersionName from build.gradle.kts"
             exit 1
           fi
-          suffix="$(sed -n 's/^extra\["bitchordBetaSuffix"\] = "\(.*\)"/\1/p' build.gradle.kts | head -n 1)"
+          suffix="$(sed -n 's/^suffix=//p' <<<"$metadata" | head -n 1)"
           if [ -n "$suffix" ]; then
             version="$version-$suffix"
           fi
