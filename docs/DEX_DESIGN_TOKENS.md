@@ -271,3 +271,95 @@ mini player sits inside the content column, right of the rail.
 | 32dp row height, 34dp brand row | Below Android's 48dp minimum touch target; heights are kept at 48dp while icon, text, corner and padding values match. |
 | Hover-revealed affordances | Touch has no hover. In the rail the hover wash is replaced by the selected wash only; there is no hover state. |
 | Row-level hover state for play buttons | On Android the play affordance is always visible; the rail has no hover-only controls. |
+
+## 10. The docked player bar (D4)
+
+Read from `desktopApp/.../DesktopDockedPlayerBar.kt` and the helpers it uses.
+The shape (§2) and title type (§5) rows above come from the same file and are
+repeated here only where the D4 work needed the exact line.
+
+### Shape, frame and width
+
+| Token | Value | Source |
+| --- | --- | --- |
+| Bar corner | `RoundedCornerShape(22.dp)` | `DesktopDockedPlayerBar.kt:82` |
+| Max bar width | `1240.dp` | `:91` |
+| Outer margin around the bar | `24.dp` horizontal, `10.dp` vertical | `:86` |
+| Inner padding | `18.dp` horizontal, `10.dp` vertical (compact density `7.dp`) | `:99` |
+| Bar tint | `playerBarBackground` at `0.62` alpha over the frosted pane | `:97-98` |
+| Bar tint, dark default look | `#0D0D0F` (same as the app's `surface`) | `BitLookTheme.kt:72`, `:103` |
+| Bar tint, light default look | `#FFFBF2` | `BitLookTheme.kt:246` |
+| Glass | `surface` at `0.62` alpha, tint alpha `0.55` | `DesktopApp.kt:397`, `:8758` |
+| Edge | hairline border at `0.55` alpha, `0.5.dp` | `DesktopApp.kt:409`, `:8758` |
+
+### Left block: what is playing
+
+| Token | Value | Source |
+| --- | --- | --- |
+| Cover | `46.dp` square, corner `6.dp` | `:112` |
+| Empty-cover placeholder | `surface` fill, `MusicNote` glyph `19.dp` at `0.6` alpha | `:122-126` |
+| Cover → title gap | `12.dp` | `:130` |
+| Title block max width | `260.dp` | `:131` |
+| Title | `titleSmall`, SemiBold, one line, ellipsised | `:134-140` |
+| Artist | `bodySmall`, one line, ellipsised, secondary colour | `:143-149` |
+| Block is also the "open the full player" target | clickable, corner `8.dp`, `2.dp` vertical padding | `:104-108` |
+
+### Centre block: transport over the seek line
+
+| Token | Value | Source |
+| --- | --- | --- |
+| Centre column width share | `weight(1.35f)`, `18.dp` horizontal padding | `:154` |
+| Left and right blocks | `weight(1f)` each | `:105`, `:249` |
+| Transport row spacing | `2.dp` | `:159` |
+| Toolbar button | `30.dp` circle; play button `34.dp` | `:164`, `:181`; `DesktopApp.kt:5599` |
+| Toolbar glyph | `18.dp`; play/pause glyph `24.dp` | `:178`, `:193` |
+| Shuffle and repeat icons | `16.dp` | `:170`, `:218` |
+| Time labels | `labelSmall`, `38.dp` wide each side | `:228-243` |
+| Seek slider | fills the centre column, `20.dp` tall | `:236` |
+| Slider colours | thumb and active track `onSurface`, inactive `onSurface` at `0.24` | `DesktopApp.kt:9374-9378` |
+
+### Right block: panels and volume
+
+| Token | Value | Source |
+| --- | --- | --- |
+| Panel buttons (lyrics, queue, identify, output) | four `30.dp` circles, `18.dp` glyphs, `2.dp` apart | `:253-282`, `:159` |
+| Gap before the volume glyph | `6.dp` | `:285` |
+| Volume glyph | `16.dp` | `:288` |
+| Gap after the volume glyph | `6.dp` | `:294` |
+| Volume slider | `88.dp` wide, track `4.dp` idle / `8.dp` active | `:296-299` |
+| Selected panel tint | `onSurface`; the rest secondary | `:257`, `:265` |
+
+### What D4 applied, and where
+
+`MiniPlayer.kt` takes a `desktop: Boolean = false` parameter. Only the one call
+site in the desktop shell passes `true`; every phone call site passes nothing
+and reads the same constants it always read.
+
+| Token | Phone bar | Desktop bar now |
+| --- | --- | --- |
+| Corner | `percent 50` pill | `22.dp` |
+| Outer margin | `BAR_GUTTER` (`16.dp`) sides | `24.dp` sides, `10.dp` vertical |
+| Inner padding | `12.dp` / `8.dp` | `18.dp` / `10.dp` |
+| Cover | `40.dp`, corner `8.dp` | `46.dp`, corner `6.dp` |
+| Video cover width | `71.dp` | `82.dp` |
+| Cover → title gap | `10.dp` | `12.dp` |
+| Title block | fills | capped at `260.dp` |
+| Title | `titleMedium` | `titleSmall` SemiBold |
+| Artist | `bodyMedium` | `bodySmall` |
+| Edge | white at `0.10`, `0.5.dp` | `outline` at `0.55`, `0.5.dp` |
+| Widest the bar gets | `440.dp` (`FLOATING_BAR_MAX_WIDTH`) | `1240.dp` (`DesktopShell.PLAYER_BAR_MAX_WIDTH`) |
+
+Touch targets stay at the phone bar's `40.dp` slots: the desktop's `30.dp`
+circles are mouse-sized, and §6's 48dp rule is not relaxed for this bar.
+
+### Not copied in D4, and why
+
+| desktopUi item | Why not |
+| --- | --- |
+| Transport row with shuffle, previous, next and repeat buttons | The phone bar has one transport pair (play/pause and next) plus a swipe for previous. Adding buttons is new functionality, not a reskin. |
+| Seek line with two time labels | The mini player has no seek control at all; seeking lives in the full player. |
+| Volume glyph and `88.dp` slider | The phone bar has no volume slider; the full player and the system volume own it. |
+| Lyrics, queue, identify-song and output buttons on the bar | Same reason: features the phone bar does not expose. They stay in the full player. |
+| Loading spinner in the play button | The phone bar already shows one in the same place; unchanged. |
+| Cover → title block as a click target with its own `8.dp` corner | The whole phone bar is already the tap target for opening the player. A smaller inner target would shrink it, not restyle it. |
+| `compactDensity` `7.dp` vertical padding | Not modelled in `:app`; the normal-density `10.dp` is used (also §8.6). |

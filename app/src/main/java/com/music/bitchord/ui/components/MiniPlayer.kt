@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
@@ -41,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -97,6 +99,33 @@ private val GLYPH_SIZE = 32.dp
 
 /** The spinner that stands in for the play glyph, kept in proportion to it. */
 private val SPINNER_SIZE = 22.dp
+
+/*
+ * The DESKTOP shell's own numbers, taken from the desktop app's docked player
+ * bar — see docs/DEX_DESIGN_TOKENS.md §10 for the file:line each comes from.
+ * They apply only when [MiniPlayer] is told it is on a desktop window; every
+ * value below this block is the phone bar's and is left alone.
+ */
+
+/** The docked bar's corner: a rounded rectangle, not the phone bar's pill. */
+private val DESKTOP_BAR_CORNER = 22.dp
+
+/** Margin around the bar inside the content column: `24.dp` across, `10.dp` down. */
+private val DESKTOP_BAR_GUTTER = 24.dp
+private val DESKTOP_BAR_VERTICAL_GUTTER = 10.dp
+
+/** The bar's own padding around its row. */
+private val DESKTOP_BAR_PADDING_HORIZONTAL = 18.dp
+private val DESKTOP_BAR_PADDING_VERTICAL = 10.dp
+
+/** Cover, its corner, and the gap from it to the title. */
+private val DESKTOP_ART_SIZE = 46.dp
+private val DESKTOP_VIDEO_ART_WIDTH = 82.dp
+private val DESKTOP_ART_CORNER = 6.dp
+private val DESKTOP_ART_GAP = 12.dp
+
+/** The widest the title block gets before it starts ellipsising. */
+private val DESKTOP_TITLE_MAX_WIDTH = 260.dp
 
 /**
  * The gap between the two transport controls.
@@ -368,6 +397,13 @@ fun MiniPlayer(
     pull: MiniPlayerPull? = null,
     /** False while the expanded player covers this bar. */
     animationsActive: Boolean = true,
+    /**
+     * True when the bar is drawn inside the DESKTOP shell ([com.music.bitchord.ui.desktop.shellMode]'s
+     * result). Draws the desktop app's docked-bar shape, frame, cover and type.
+     * False — every phone call site — draws exactly what it drew before this
+     * parameter existed: the value only ever selects between two constants.
+     */
+    desktop: Boolean = false,
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
 ) {
@@ -383,11 +419,15 @@ fun MiniPlayer(
     // percent rather than a dp figure, so the corner stays exactly half the
     // height if the row's contents ever change it — which is what keeps a pill
     // a pill instead of a rounded rectangle. Same idiom as [FloatingBottomBar]
-    // directly below it, so the two shapes are the same family.
-    val shape = RoundedCornerShape(percent = 50)
+    // directly below it, so the two shapes are the same family. On a desktop
+    // window it is the docked bar's own 22dp rectangle instead.
+    val shape = if (desktop) RoundedCornerShape(DESKTOP_BAR_CORNER) else RoundedCornerShape(percent = 50)
     Box(
         modifier = modifier
-            .padding(horizontal = BAR_GUTTER)
+            .padding(
+                horizontal = if (desktop) DESKTOP_BAR_GUTTER else BAR_GUTTER,
+                vertical = if (desktop) DESKTOP_BAR_VERTICAL_GUTTER else 0.dp,
+            )
             // Ahead of the surface, so a pull lifts the whole of it, frost and all.
             .miniPlayerGestures(
                 pull = pull,
@@ -413,7 +453,16 @@ fun MiniPlayer(
                     )
                 },
             )
-            .border(0.5.dp, Color.White.copy(alpha = 0.10f), shape)
+            .border(
+                0.5.dp,
+                if (desktop) {
+                    // The docked bar's edge: the hairline role at 0.55.
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                } else {
+                    Color.White.copy(alpha = 0.10f)
+                },
+                shape,
+            )
             // Deliberately silent: the whole bar is the target, so it catches
             // stray taps meant for the page behind it, and the sheet rising is
             // its own confirmation. The glyphs on it still buzz.
@@ -423,24 +472,30 @@ fun MiniPlayer(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    horizontal = ROW_PADDING_HORIZONTAL,
-                    vertical = ROW_PADDING_VERTICAL,
+                    horizontal = if (desktop) DESKTOP_BAR_PADDING_HORIZONTAL else ROW_PADDING_HORIZONTAL,
+                    vertical = if (desktop) DESKTOP_BAR_PADDING_VERTICAL else ROW_PADDING_VERTICAL,
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // A music video plays here at its own 16:9, as the web player's
             // mini player does, rather than cropped into the square cover.
             val showsPicture = song.isVideo && MusicOnlyPlayback.showsPicture(song.videoId)
+            val artHeight = if (desktop) DESKTOP_ART_SIZE else 40.dp
+            val artCorner = if (desktop) DESKTOP_ART_CORNER else ART_CORNER
             val artWidth by animateDpAsState(
-                targetValue = if (showsPicture && !VideoThumbnails.square) VIDEO_ART_WIDTH else 40.dp,
+                targetValue = if (showsPicture && !VideoThumbnails.square) {
+                    if (desktop) DESKTOP_VIDEO_ART_WIDTH else VIDEO_ART_WIDTH
+                } else {
+                    artHeight
+                },
                 label = "miniArtWidth",
             )
             Box(
                 modifier = Modifier
-                    .size(width = artWidth, height = 40.dp)
-                    .playerDockArt(dock, ART_CORNER)
-                    .clip(RoundedCornerShape(ART_CORNER))
-                    .thumbnailBorder(RoundedCornerShape(ART_CORNER))
+                    .size(width = artWidth, height = artHeight)
+                    .playerDockArt(dock, artCorner)
+                    .clip(RoundedCornerShape(artCorner))
+                    .thumbnailBorder(RoundedCornerShape(artCorner))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 MiniPlayerArtwork(song, autoMixArtwork)
@@ -457,20 +512,36 @@ fun MiniPlayer(
                     )
                 }
             }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
+            Spacer(Modifier.width(if (desktop) DESKTOP_ART_GAP else 10.dp))
+            Column(
+                Modifier
+                    .weight(1f)
+                    .then(
+                        if (desktop) Modifier.widthIn(max = DESKTOP_TITLE_MAX_WIDTH) else Modifier,
+                    ),
+            ) {
                 // The badge in the artist line's colour and a long line faded
                 // out at its end, as on the glass bar's mini player.
                 ExplicitSongTitle(
                     song = song,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = if (desktop) {
+                        // The docked bar's title: titleSmall at SemiBold, where the
+                        // phone bar reads titleMedium at the theme's weight.
+                        MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                    } else {
+                        MaterialTheme.typography.titleMedium
+                    },
                     color = MaterialTheme.colorScheme.onBackground,
                     badgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     fadeOverflow = true,
                 )
                 FadingLine(
                     text = song.artist,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = if (desktop) {
+                        MaterialTheme.typography.bodySmall
+                    } else {
+                        MaterialTheme.typography.bodyMedium
+                    },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

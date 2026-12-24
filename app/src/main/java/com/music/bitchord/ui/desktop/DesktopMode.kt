@@ -58,6 +58,10 @@ object DesktopShell {
     // so the rail takes the same share of the page it takes there.
     val RAIL_WIDTH: Dp = 220.dp
     val RAIL_COMPACT_WIDTH: Dp = 64.dp
+
+    // The docked player bar's cap (DesktopDockedPlayerBar.kt:91), so the bar
+    // stops growing once the content column is wider than it (doc §10).
+    val PLAYER_BAR_MAX_WIDTH: Dp = 1240.dp
 }
 
 /**

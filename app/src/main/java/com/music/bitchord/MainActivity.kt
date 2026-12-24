@@ -5004,7 +5004,18 @@ private fun BitChordApp(
                             // width and keep the shared left and right edge they have
                             // on a phone. Before fillMaxWidth, so the fill has
                             // already been bounded by the time it is applied.
-                            .widthIn(max = FLOATING_BAR_MAX_WIDTH)
+                            //
+                            // The desktop shell's docked bar is a much wider
+                            // object (docs/DEX_DESIGN_TOKENS.md §10: max
+                            // 1240dp), and it is the only thing in this column
+                            // there — the tab bar is on the rail.
+                            .widthIn(
+                                max = if (desktopShell) {
+                                    com.music.bitchord.ui.desktop.DesktopShell.PLAYER_BAR_MAX_WIDTH
+                                } else {
+                                    FLOATING_BAR_MAX_WIDTH
+                                },
+                            )
                             .fillMaxWidth()
                             .onSizeChanged { floatingBarsHeight.intValue = it.height },
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -5031,6 +5042,11 @@ private fun BitChordApp(
                                 onBlockedControl = showHostOnlyNotice,
                                 dock = activeDock,
                                 pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                                // On a desktop window the bar is the desktop app's
+                                // docked one: its own shape, frame and type, up to
+                                // the wider cap below. A phone passes nothing and
+                                // draws the bar it always has.
+                                desktop = desktopShell,
                                 modifier = Modifier.fillMaxWidth(),
                                 autoMixArtwork = miniArtwork,
                             )

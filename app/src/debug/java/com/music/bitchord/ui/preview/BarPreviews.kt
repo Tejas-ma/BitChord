@@ -257,6 +257,55 @@ private fun MiniPlayerPreview() {
  * The stack above shows it in place; this shows the ramp itself, which is what
  * banding would be visible in. Judge it here before judging it there.
  */
+/**
+ * The DESKTOP shell's docked player bar (docs/DEX_DESIGN_TOKENS.md §10), on
+ * both themes. The same [MiniPlayer] the shell draws, with `desktop = true`:
+ * the 22dp corner, the 46dp cover, the 18/10 padding and the wider cap.
+ *
+ * There is no preview rendering check in this project — no screenshot test, no
+ * Paparazzi, no Robolectric — so these compile but are never drawn by the
+ * build. Open them in Android Studio or look at a DeX window to judge them.
+ */
+@Preview(name = "Desktop player bar · dark", widthDp = 1000, heightDp = 200)
+@Preview(
+    name = "Desktop player bar · light",
+    widthDp = 1000,
+    heightDp = 200,
+    uiMode = Configuration.UI_MODE_NIGHT_NO,
+)
+@Composable
+private fun DesktopMiniPlayerPreview() {
+    BitChordTheme {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            val haze = remember { HazeState() }
+            MiniPlayer(
+                song = PreviewSong,
+                isPlaying = true,
+                isLoading = false,
+                hazeState = haze,
+                onPlayPause = {}, onNext = {}, onPrevious = {}, onExpand = {},
+                desktop = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            MiniPlayer(
+                song = PreviewSong.copy(title = "A considerably longer track title that has to truncate"),
+                isPlaying = false,
+                isLoading = false,
+                hazeState = haze,
+                onPlayPause = {}, onNext = {}, onPrevious = {}, onExpand = {},
+                desktop = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
 @Preview(name = "Scrim ramp · dark", widthDp = 300, heightDp = 260)
 @Preview(
     name = "Scrim ramp · light",
