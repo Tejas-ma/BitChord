@@ -2306,12 +2306,15 @@ class PlaybackService : MediaLibraryService() {
         // smb:// tracks read straight off the share below the cache (so they
         // cache and seek like HTTP); everything else flows as before, and the
         // YouTube resolver never sees a scheme it cannot answer.
+        // The cache's own upstream reads ahead for *other* tracks (the next
+        // one, automix analysis, a share), so it never files a segment under
+        // the track being buffered: that would download the next track's
+        // audio as if it belonged to this one.
         val defaultDataSourceFactory = SmartTrackBuffer.DataSourceFactory(
             SmbDataSource.RoutingFactory(
                 DefaultDataSource.Factory(this, resolvingFactory(reopenManifests = false)),
             ),
-            mediaIdProvider = { smartBufferFor },
-            renditionKeyProvider = { smartBufferUri },
+            enabled = { AppSettings.smartTrackBuffering.value },
         )
         AudioCache.setUpstream(defaultDataSourceFactory)
         // DsdExtractorsFactory: the stock extractors plus DSF/DFF, which Media3
@@ -2322,6 +2325,7 @@ class PlaybackService : MediaLibraryService() {
             ),
             mediaIdProvider = { smartBufferFor },
             renditionKeyProvider = { smartBufferUri },
+            enabled = { AppSettings.smartTrackBuffering.value },
         )
         mediaSourceFactory = DefaultMediaSourceFactory(
             MusicOnlyPlayback.holdingFactory(AudioCache.playbackFactory(playbackDataSourceFactory)),
