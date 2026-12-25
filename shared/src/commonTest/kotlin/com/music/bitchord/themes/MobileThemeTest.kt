@@ -61,8 +61,43 @@ class MobileThemeTest {
     """.trimIndent()
 
     @Test
-    fun theThreeFeatureFlagsAreReadFromEachTheme() {
-        val clayTokens = assertNotNull(MobileThemes.parse(clay))
+    fun texturesAreReadPerLayerAndUnsafeRefsAreDropped() {
+        val themed = clay.replace(
+            "\"systemBars\"",
+            "\"textures\": { \"wood\": \"bundled:wood_oak\", \"vinyl\": \"cache:vinyl_grooves\", " +
+                "\"runes\": \"../../etc/passwd\", \"clay\": \"https://example.com/x.png\" },\n" +
+                "          \"systemBars\"",
+        )
+        val tokens = assertNotNull(MobileThemes.parse(themed))
+        assertEquals("bundled:wood_oak", tokens.textures.wood)
+        assertEquals("cache:vinyl_grooves", tokens.textures.vinyl)
+        // Unsafe names are dropped, not kept and not fatal.
+        assertNull(tokens.textures.runes)
+        assertNull(tokens.textures.clay)
+        assertEquals("bundled:wood_oak", tokens.textures.refFor(ThemeTextureKind.WOOD))
+        assertNull(tokens.textures.refFor(ThemeTextureKind.RUNES))
+    }
+
+    @Test
+    fun aThemeWithoutTexturesIsValidAndFallsBack() {
+        val tokens = assertNotNull(MobileThemes.parse(doom))
+        assertTrue(tokens.textures.isEmpty)
+        assertNull(tokens.textures.refFor(ThemeTextureKind.WOOD))
+    }
+
+    @Test
+    fun textureReferencesCannotEscapeTheCacheFolder() {
+        assertNull(MobileThemes.normalizeTextureRef(null))
+        assertNull(MobileThemes.normalizeTextureRef("  "))
+        assertNull(MobileThemes.normalizeTextureRef("a/../../b"))
+        assertNull(MobileThemes.normalizeTextureRef("http://x"))
+        assertNull(MobileThemes.normalizeTextureRef("a".repeat(MobileThemes.MAX_TEXTURE_REF_LENGTH + 1)))
+        assertEquals("wood_oak", MobileThemes.normalizeTextureRef(" Wood_Oak "))
+        assertEquals("cache:runes.png", MobileThemes.normalizeTextureRef("cache:runes.png"))
+    }
+
+    @Test
+    fun theThreeFeatureFlagsAreReadFromEachTheme() {        val clayTokens = assertNotNull(MobileThemes.parse(clay))
         assertTrue(clayTokens.clayShadows)
         assertFalse(clayTokens.gramophoneCover)
         assertFalse(clayTokens.doomSparkles)

@@ -65,6 +65,7 @@ import com.music.bitchord.ui.theme.DoomSparklesOverlay
 import com.music.bitchord.ui.theme.SimpleGramophoneCover
 import com.music.bitchord.ui.theme.ThemeEffects
 import com.music.bitchord.ui.theme.applyThemeSurface
+import com.music.bitchord.ui.theme.woodenSurface
 import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.ui.player.PlayerDock
 import com.music.bitchord.ui.player.PlayerSkipGlyph
@@ -453,6 +454,9 @@ fun MiniPlayer(
             .clip(shape)
             .then(
                 when {
+                    // Wooden vintage: the bar itself is polished oak. Painting
+                    // only — its own gestures are below.
+                    mobileTheme?.gramophoneCover == true -> Modifier.woodenSurface(mobileTheme!!, shape)
                     // Claymorphism: the bar becomes one of the theme's soft
                     // surfaces. Painting only — its own gestures are below.
                     mobileTheme?.clayShadows == true -> Modifier.applyThemeSurface(mobileTheme!!, shape)
@@ -484,7 +488,10 @@ fun MiniPlayer(
         mobileTheme?.takeIf { it.doomSparkles }?.let { tokens ->
             DoomSparklesOverlay(
                 tokens = tokens,
-                running = ThemeEffects.sparklesRunning(visible = true, reduceAnimation = reduceAnimation),
+                running = ThemeEffects.sparklesRunning(
+                    visible = animationsActive,
+                    reduceAnimation = reduceAnimation,
+                ),
                 modifier = Modifier.fillMaxSize(),
             )
         }

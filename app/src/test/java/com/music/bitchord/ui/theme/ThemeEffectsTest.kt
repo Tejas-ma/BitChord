@@ -55,6 +55,21 @@ class ThemeEffectsTest {
     }
 
     @Test
+    fun aPauseHoldsTheAngleAndResumeContinuesFromIt() {
+        var angle = 0f
+        // Play for a while.
+        repeat(120) { angle = ThemeEffects.platterAngleAfter(angle, isPlaying = true, frameDeltaMs = 16L) }
+        val atPause = angle
+        // Paused frames, exactly as the frame loop would see them.
+        repeat(600) { angle = ThemeEffects.platterAngleAfter(angle, isPlaying = false, frameDeltaMs = 16L) }
+        assertEquals("a pause must hold the record where it stopped", atPause, angle, 0f)
+        // Resume: the platter turns on from the held angle, not from zero.
+        val resumed = ThemeEffects.platterAngleAfter(angle, isPlaying = true, frameDeltaMs = 16L)
+        assertTrue(resumed > atPause || (atPause + 0.1f > 360f))
+        assertTrue(resumed in 0f..360f)
+    }
+
+    @Test
     fun theTonearmLiftsWhenPlaybackStops() {
         assertEquals(1f, ThemeEffects.tonearmSwing(isPlaying = true), 0f)
         assertEquals(0f, ThemeEffects.tonearmSwing(isPlaying = false), 0f)

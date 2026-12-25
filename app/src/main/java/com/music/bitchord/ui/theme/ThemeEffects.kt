@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
@@ -33,9 +34,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.themes.MobileThemeTokens
+import com.music.bitchord.themes.ThemeTextureKind
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -145,32 +148,97 @@ fun Modifier.applyThemeSurface(
     val top = Color(tokens.card)
     val bottom = Color(tokens.surface)
     val edge = Color(tokens.borderColor).copy(alpha = tokens.borderAlpha * 0.6f)
+    val clay = rememberThemeTexture(ThemeTextureKind.CLAY, tokens)
+    val density = LocalDensity.current
+    val radiusPx = with(density) { tokens.cornerRadiusDp.dp.toPx() }
+    val corner = { androidx.compose.ui.geometry.CornerRadius(radiusPx, radiusPx) }
     return this
+        // Soft outer elevation, then the surface itself.
         .shadow(elevation, shape, clip = false)
         .clip(shape)
         .background(Brush.verticalGradient(listOf(top, bottom)), shape)
         .then(
             Modifier.drawWithContent {
-                drawContent()
+                // The fine clay grain, if the theme brought one; a shader-less
+                // gradient still reads as clay when it did not.
+                drawTexture(clay, ThemeTextureKind.CLAY)
+                // Inner light, off-centre at the top, as clay is lit.
                 drawRoundRect(
-                    color = edge,
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(
-                        tokens.cornerRadiusDp.dp.toPx(),
-                        tokens.cornerRadiusDp.dp.toPx(),
+                    brush = Brush.radialGradient(
+                        listOf(Color.White.copy(alpha = 0.34f), Color.Transparent),
+                        center = Offset(size.width * 0.42f, size.height * 0.12f),
+                        radius = size.minDimension * 0.9f,
                     ),
-                    style = Stroke(width = 1.dp.toPx()),
+                    cornerRadius = corner(),
                 )
-                // The soft inner light that makes the surface read as clay
-                // rather than as a flat card.
+                // Inner shadow along the bottom, under the content, so the
+                // card looks raised rather than painted on.
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = 0.18f),
-                        0.45f to Color.Transparent,
+                        0.55f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.20f),
                     ),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(
-                        tokens.cornerRadiusDp.dp.toPx(),
-                        tokens.cornerRadiusDp.dp.toPx(),
+                    cornerRadius = corner(),
+                )
+                drawContent()
+                // A pale rim on top of the light, a dark one at the bottom.
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = 0.45f),
+                        0.5f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.16f),
                     ),
+                    cornerRadius = corner(),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+                drawRoundRect(color = edge, cornerRadius = corner(), style = Stroke(width = 1.dp.toPx()))
+            },
+        )
+}
+
+/**
+ * Wooden vintage's surface: polished oak, with a warm varnish sheen and a
+ * brass rim. Like [applyThemeSurface] it only paints — the bar's own gesture
+ * and its buttons are untouched.
+ */
+@Composable
+fun Modifier.woodenSurface(
+    tokens: MobileThemeTokens,
+    shape: RoundedCornerShape = RoundedCornerShape(tokens.cornerRadiusDp.dp),
+    elevation: Dp = 6.dp,
+): Modifier {
+    val wood = rememberThemeTexture(ThemeTextureKind.WOOD, tokens)
+    val card = Color(tokens.card)
+    val rim = Color(tokens.primary).copy(alpha = 0.55f)
+    val density = LocalDensity.current
+    val radiusPx = with(density) { tokens.cornerRadiusDp.dp.toPx() }
+    val corner = { androidx.compose.ui.geometry.CornerRadius(radiusPx, radiusPx) }
+    return this
+        .shadow(elevation, shape, clip = false)
+        .clip(shape)
+        .then(
+            Modifier.drawWithContent {
+                // The oak grain, darkened by the card colour so the theme's
+                // own palette still sets the tone.
+                drawRect(color = card)
+                drawTexture(wood, ThemeTextureKind.WOOD)
+                // A varnish highlight across the top and a darker foot.
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = 0.10f),
+                        0.35f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.28f),
+                    ),
+                )
+                drawContent()
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        0f to rim,
+                        0.5f to Color(tokens.borderColor).copy(alpha = 0.18f),
+                        1f to Color.Black.copy(alpha = 0.30f),
+                    ),
+                    cornerRadius = corner(),
+                    style = Stroke(width = 1.dp.toPx()),
                 )
             },
         )
@@ -213,11 +281,15 @@ fun SimpleGramophoneCover(
     )
     val wood = Color(tokens.card)
     val rim = Color(tokens.primary)
+    // The oak under the record. The platter itself stays round; only this
+    // cover slot is affected.
+    val oak = rememberThemeTexture(ThemeTextureKind.WOOD, tokens)
     Box(modifier) {
         Canvas(Modifier.fillMaxSize()) {
             val radius = size.minDimension / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
             drawCircle(brush = Brush.radialGradient(listOf(wood, Color.Black.copy(alpha = 0.55f))), radius = radius, center = center)
+            drawTexture(oak, ThemeTextureKind.WOOD)
             drawCircle(color = rim.copy(alpha = 0.5f), radius = radius, center = center, style = Stroke(width = 1.5.dp.toPx()))
         }
         Box(
@@ -291,7 +363,13 @@ fun DoomSparklesOverlay(
     }
     val spark = Color(tokens.primary)
     val second = Color(tokens.secondary)
-    Canvas(modifier) {
+    // Doctor Doom's engraved runes sit under the particles. Both are painted
+    // here, on the same non-interactive Canvas.
+    val runes = rememberThemeTexture(ThemeTextureKind.RUNES, tokens)
+    // Clipped to the caller's box and with no pointer handler of any kind:
+    // a touch on a rune or a sparkle reaches the control underneath it.
+    Canvas(modifier.clipToBounds()) {
+        drawTexture(runes, ThemeTextureKind.RUNES)
         sparkles.forEachIndexed { index, sparkle ->
             val at = ThemeEffects.sparklePosition(sparkle, timeMs, size.width, size.height)
             drawCircle(

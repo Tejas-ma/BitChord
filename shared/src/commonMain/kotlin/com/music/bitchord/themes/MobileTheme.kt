@@ -34,6 +34,34 @@ import kotlin.math.roundToInt
  * colour that cannot be read falls back to [MobileThemes.DEFAULT], the app's
  * own dark look. A theme is never half applied.
  */
+/** The four picture layers a textured theme can name. */
+enum class ThemeTextureKind { WOOD, VINYL, RUNES, CLAY }
+
+/**
+ * Optional raster textures a theme can point at, one reference per layer.
+ *
+ * A reference is a short, safe name, optionally prefixed `bundled:` or
+ * `cache:`. It is never a URL and never a path: the app resolves it against
+ * its own bundled drawables and its theme cache folder, and falls back to the
+ * built-in procedural layer when the name is missing or unsafe. A theme that
+ * names no textures still gets the layer its feature flags imply.
+ */
+data class ThemeTextureRefs(
+    val wood: String? = null,
+    val vinyl: String? = null,
+    val runes: String? = null,
+    val clay: String? = null,
+) {
+    fun refFor(kind: ThemeTextureKind): String? = when (kind) {
+        ThemeTextureKind.WOOD -> wood
+        ThemeTextureKind.VINYL -> vinyl
+        ThemeTextureKind.RUNES -> runes
+        ThemeTextureKind.CLAY -> clay
+    }
+
+    val isEmpty: Boolean get() = wood == null && vinyl == null && runes == null && clay == null
+}
+
 data class MobileThemeTokens(
     val id: String,
     val name: String,
@@ -59,6 +87,8 @@ data class MobileThemeTokens(
     val waveformEnd: Long,
     val lightStatusBarIcons: Boolean,
     val lightNavBarIcons: Boolean,
+    /** Picture layers the theme names; empty means the feature defaults. */
+    val textures: ThemeTextureRefs = ThemeTextureRefs(),
 )
 
 /** Whether a theme is a dark or a light look. Pinned; the OS setting cannot change it. */
@@ -111,6 +141,23 @@ object MobileThemes {
     /** The contrast a body line needs, and the one a large heading needs (WCAG AA). */
     const val BODY_CONTRAST = 4.5
     const val HEADING_CONTRAST = 3.0
+
+    /** The longest texture reference a theme may carry. */
+    const val MAX_TEXTURE_REF_LENGTH = 80
+
+    /**
+     * A texture reference, or null when the text is not one this app will
+     * resolve. Only letters, digits, `_`, `-`, `.` and `:` are allowed, `..`
+     * is refused, and so is anything longer than [MAX_TEXTURE_REF_LENGTH].
+     * This keeps a theme from naming a URL or escaping its cache folder.
+     */
+    fun normalizeTextureRef(raw: String?): String? {
+        val text = raw?.trim()?.lowercase() ?: return null
+        if (text.isEmpty() || text.length > MAX_TEXTURE_REF_LENGTH) return null
+        if (text.contains("..")) return null
+        if (!text.all { it.isLetterOrDigit() || it == '_' || it == '-' || it == '.' || it == ':' }) return null
+        return text
+    }
 
     /** Secondary labels never go below this alpha over their surface. */
     const val SECONDARY_ALPHA_FLOOR = 0.72f
@@ -197,6 +244,7 @@ object MobileThemes {
                 "lightNavBarIcons",
                 (if (root["baseMode"].stringOrNull()?.lowercase() == "light") true else false),
             ),
+            textures = parseTextureRefs(root["textures"]?.asObject()),
         )
     }
 
@@ -277,6 +325,22 @@ object MobileThemes {
         }
         return 0xFF000000L or channel(16) or channel(8) or channel(0)
     }
+
+    /**
+     * The `textures` object, read safely: an unsafe or missing reference is
+     * simply absent, so the app draws the built-in layer instead of failing
+     * the whole theme over one optional picture.
+     */
+    private fun parseTextureRefs(objects: JsonObject?): ThemeTextureRefs =
+        ThemeTextureRefs(
+            wood = normalizeTextureRef(objects.stringOrNull("wood")),
+            vinyl = normalizeTextureRef(objects.stringOrNull("vinyl")),
+            runes = normalizeTextureRef(objects.stringOrNull("runes")),
+            clay = normalizeTextureRef(objects.stringOrNull("clay")),
+        )
+
+    private fun JsonObject?.stringOrNull(key: String): String? =
+        runCatching { this?.get(key)?.jsonPrimitive?.contentOrNull }.getOrNull()
 
     private fun kotlinx.serialization.json.JsonElement?.asObject(): JsonObject? =
         runCatching { this?.jsonObject }.getOrNull()

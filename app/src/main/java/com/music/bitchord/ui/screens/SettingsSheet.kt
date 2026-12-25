@@ -193,6 +193,8 @@ import com.music.bitchord.data.settings.PlayerTheme
 import com.music.bitchord.data.stats.Backup
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.ui.player.fullBleedArtworkAvailable
+import com.music.bitchord.ui.theme.applyThemeSurface
+import com.music.bitchord.ui.theme.themeBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -324,6 +326,11 @@ fun SettingsScreen(
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+    // The active .bitlook theme, read here so the page itself can carry its
+    // textured backdrop. It paints behind the scrolling rows and adds no
+    // pointer handler: the settings rows keep every touch they had.
+    val activeTheme by com.music.bitchord.data.themes.MobileThemeStore.active
+        .collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
     val preferUsbDac by AppSettings.preferUsbDac.collectAsStateWithLifecycle()
@@ -511,6 +518,9 @@ fun SettingsScreen(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            // The themed picture, when one is in force, is part of the page's
+            // own background — never a card over the rows.
+            .themeBackdrop(activeTheme)
             .verticalScroll(scrollState)
             .padding(contentPadding),
     ) {
@@ -3203,12 +3213,21 @@ internal fun SettingsGroup(
     } else {
         Spacer(Modifier.height(topSpacing))
     }
+    val clayTheme by com.music.bitchord.data.themes.MobileThemeStore.active
+        .collectAsStateWithLifecycle()
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
-            .clip(GroupShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .then(
+                if (clayTheme?.clayShadows == true) {
+                    // Claymorphism: the group becomes one of the theme's soft
+                    // matte cards. Painting only; every row keeps its clicks.
+                    Modifier.applyThemeSurface(clayTheme!!, GroupShape, elevation = 6.dp)
+                } else {
+                    Modifier.clip(GroupShape).background(MaterialTheme.colorScheme.surfaceVariant)
+                },
+            ),
     ) {
         content()
     }
