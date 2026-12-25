@@ -1961,4 +1961,5 @@
     <string name="mobile_theme_import">Import a .bitlook file</string>
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
+    <string name="mobile_theme_copy_error">Copy error</string>
 </resources>

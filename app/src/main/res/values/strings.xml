@@ -1887,4 +1887,5 @@
     <string name="listen_together_key_waiting_slow">This can take a few seconds in a busy room.</string>
     <string name="desktop_sidebar_collapse">Collapse sidebar</string>
     <string name="desktop_sidebar_expand">Expand sidebar</string>
+    <string name="mobile_theme_copy_error">Copy error</string>
 </resources>

@@ -235,9 +235,17 @@ fun BitChordTheme(
     mobileTheme: MobileThemeTokens? = null,
     content: @Composable () -> Unit,
 ) {
-    val isPersian = LocalConfiguration.current.locales.get(0)?.language == "fa"
+    // Guarded: a locale list can be empty, and a theme built by hand can be
+    // anything. Neither may end the app; the app's own scheme is the floor.
+    val configuration = LocalConfiguration.current
+    val isPersian = runCatching {
+        configuration.locales.get(0)?.language == "fa"
+    }.getOrDefault(false)
+    val scheme = mobileTheme
+        ?.let { theme -> runCatching { theme.toColorScheme() }.getOrNull() }
+        ?: if (darkTheme) DarkColors else LightColors
     MaterialTheme(
-        colorScheme = mobileTheme?.toColorScheme() ?: if (darkTheme) DarkColors else LightColors,
+        colorScheme = scheme,
         typography = when {
             isPersian -> VazirmatnTypography
             font == AppFont.LEGACY -> LegacyTypography

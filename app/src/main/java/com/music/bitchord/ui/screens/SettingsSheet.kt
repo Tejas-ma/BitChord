@@ -3662,7 +3662,9 @@ fun SettingsChoicePage(
             // Auto first: it is the default, and the two overrides read as
             // departures from it.
             SettingsChoiceKind.MOBILE_THEME -> {
-                MobileThemeChoicePage(contentPadding = contentPadding)
+                // The column above already scrolls and pads; this page must not
+                // scroll again (a second vertical scroll inside one crashes).
+                MobileThemeChoicePage()
             }
             SettingsChoiceKind.DESKTOP_LAYOUT -> {
                 val selected by AppSettings.userShell.collectAsStateWithLifecycle()

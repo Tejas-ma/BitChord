@@ -68,6 +68,16 @@
 # cover the generated serializers, and keeping the classes too costs little.
 -keep @kotlinx.serialization.Serializable class com.music.bitchord.** { *; }
 -keep @kotlinx.serialization.Serializable class com.my.kizzy.** { *; }
+# The .bitlook theme models are read straight out of a JSON tree in :shared
+# (themes/MobileTheme.kt) and are not @Serializable, so nothing here is
+# reflective today — but they are the one contract with an external file that a
+# release build must not shrink away, and the catalog entry is rebuilt from a
+# JSON object on every refresh. Keeping them whole costs a handful of bytes and
+# removes a whole class of "works in debug, gone in release" bugs.
+-keep class com.music.bitchord.themes.MobileThemeTokens { *; }
+-keep class com.music.bitchord.themes.ThemeCatalogEntry { *; }
+-keep class com.music.bitchord.themes.ThemeBaseMode { *; }
+-keep class com.music.bitchord.themes.MobileThemes { *; }
 
 # ---- WebView bridges ------------------------------------------------------------
 # PoToken minting and the Spotify token page call back into these from JavaScript.

@@ -16,9 +16,13 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.themes.MobileThemeTokens
 import com.music.bitchord.themes.MobileThemes
 import com.music.bitchord.themes.ThemeCatalogEntry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.File
@@ -33,8 +37,9 @@ import java.io.File
  * from that cache first, and the network is asked only for a file that is not
  * there yet — and only when the connection is not metered.
  *
- * A theme picked from a file on the device ([importFrom]) is cached the same
- * way, so it survives a restart and works offline from the first moment.
+ * This object never throws at a caller: every disk and network step is caught,
+ * the failure is kept in [lastError] for the screen to show, and the cached or
+ * built-in theme stays in force. Only cancellation passes through.
  */
 object MobileThemeStore {
 
@@ -44,8 +49,17 @@ object MobileThemeStore {
 
     private const val CATALOG_FILE = "catalog.json"
 
+    /**
+     * The one theme that ships inside the app. It needs no file, so it is
+     * always selectable — the fallback when the catalog cannot be read.
+     */
+    const val BUILT_IN_ID: String = "obsidian"
+
     private lateinit var root: File
     private lateinit var context: Context
+
+    /** Disk work, never on the main thread. */
+    private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _catalog = MutableStateFlow<List<ThemeCatalogEntry>>(emptyList())
     val catalog = _catalog.asStateFlow()
@@ -58,6 +72,18 @@ object MobileThemeStore {
     private val _status = MutableStateFlow<ThemeStatus>(ThemeStatus.Idle)
     val status = _status.asStateFlow()
 
+    /**
+     * The last failure, in words a person can read, or null when all is well.
+     * Never contains a message, a key or a token: only an operation name and
+     * an exception message.
+     */
+    private val _lastError = MutableStateFlow<String?>(null)
+    val lastError = _lastError.asStateFlow()
+
+    fun clearError() {
+        _lastError.value = null
+    }
+
     sealed interface ThemeStatus {
         data object Idle : ThemeStatus
         data class Downloaded(val count: Int) : ThemeStatus
@@ -68,19 +94,34 @@ object MobileThemeStore {
         val isOffline: Boolean get() = this is Offline
     }
 
-    /** Reads the cache, then restores whichever theme was last chosen. */
+    /**
+     * Prepares the cache folder, then reads it and restores the chosen theme.
+     *
+     * The disk read and the JSON parse happen off the main thread: opening
+     * Settings must never wait for a file. The built-in theme and an empty
+     * catalog are already valid before the first byte is read.
+     */
     fun init(context: Context) {
         this.context = context.applicationContext
-        root = File(this.context.filesDir, "themes").apply { mkdirs() }
-        _catalog.value = readCachedCatalog()
-        restore()
+        root = File(this.context.filesDir, "themes").apply { runCatching { mkdirs() } }
+        io.launch {
+            try {
+                val cached = readCachedCatalog()
+                if (cached.isNotEmpty()) _catalog.value = cached
+                restore()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                recordError("cache", failure)
+            }
+        }
     }
 
     /** Re-reads the disk after an import replaced the whole preferences file. */
     fun restore() {
         if (!this::root.isInitialized) return
-        val id = AppSettings.mobileThemeId.value
-        _active.value = if (id.isBlank()) null else loadCached(id)
+        val id = runCatching { AppSettings.mobileThemeId.value }.getOrNull() ?: return
+        _active.value = if (id.isBlank()) null else runCatching { loadCached(id) }.getOrNull()
     }
 
     /**
@@ -91,17 +132,26 @@ object MobileThemeStore {
      * that is already on disk stays in force either way.
      */
     suspend fun refresh(allowMetered: Boolean): ThemeStatus = withContext(Dispatchers.IO) {
+        try {
+            val result = performRefresh(allowMetered)
+            _status.value = result
+            result
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            val text = recordError("refresh", failure)
+            ThemeStatus.Failed(text).also { _status.value = it }
+        }
+    }
+
+    private fun performRefresh(allowMetered: Boolean): ThemeStatus {
         val onDisk = File(root, CATALOG_FILE).takeIf { it.isFile }
             ?.let { file -> runCatching { file.readText() }.getOrNull() }
         val text = onDisk ?: fetch("$REPO_ROOT/$CATALOG_FILE", allowMetered)
             ?: run {
                 val cached = readCachedCatalog()
                 _catalog.value = cached
-                return@withContext if (cached.isEmpty()) {
-                    ThemeStatus.Failed(null)
-                } else {
-                    ThemeStatus.Offline(cached.size)
-                }
+                return if (cached.isEmpty()) ThemeStatus.Failed(null) else ThemeStatus.Offline(cached.size)
             }
         val entries = MobileThemes.parseCatalog(text)
         // The catalog that was just read is the one that works offline next
@@ -110,7 +160,7 @@ object MobileThemeStore {
         if (entries.isEmpty()) {
             val cached = readCachedCatalog()
             _catalog.value = cached
-            return@withContext ThemeStatus.Failed(null)
+            return ThemeStatus.Failed(null)
         }
         _catalog.value = entries
         var downloaded = 0
@@ -128,38 +178,47 @@ object MobileThemeStore {
             writeCache(entry.id, tokens.id.ifBlank { entry.id }, body)
             downloaded++
         }
-        _status.value = if (skipped > 0) {
+        if (_active.value != null) runCatching { restore() }
+        return if (skipped > 0) {
             ThemeStatus.Offline(entries.size - skipped)
         } else {
             ThemeStatus.Downloaded(downloaded)
         }
-        // A theme in force may have just arrived (or been replaced).
-        if (_active.value != null) restore()
-        _status.value
     }
 
     /** Selects [id] from the cache, downloading it first if allowed to. */
     suspend fun select(id: String, allowMetered: Boolean): MobileThemeTokens? =
         withContext(Dispatchers.IO) {
-            if (id.isBlank()) {
-                AppSettings.setMobileThemeId("")
-                _active.value = null
-                return@withContext null
+            try {
+                selectInner(id, allowMetered)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                recordError("select", failure)
+                null
             }
-            val cached = loadCached(id)
-            val tokens = cached ?: run {
-                val entry = _catalog.value.firstOrNull { it.id == id }
-                    ?: readCachedCatalog().firstOrNull { it.id == id }
-                    ?: return@withContext null
-                val body = fetch("$REPO_ROOT/${entry.path}", allowMetered) ?: return@withContext null
-                val parsed = MobileThemes.parse(body) ?: return@withContext null
-                writeCache(entry.id, parsed.id.ifBlank { entry.id }, body)
-                parsed
-            }
-            AppSettings.setMobileThemeId(id)
-            _active.value = MobileThemes.enforceReadableText(tokens)
-            _active.value
         }
+
+    private fun selectInner(id: String, allowMetered: Boolean): MobileThemeTokens? {
+        if (id.isBlank()) {
+            AppSettings.setMobileThemeId("")
+            _active.value = null
+            return null
+        }
+        val cached = loadCached(id)
+        val tokens = cached ?: run {
+            val entry = _catalog.value.firstOrNull { it.id == id }
+                ?: readCachedCatalog().firstOrNull { it.id == id }
+                ?: return null
+            val body = fetch("$REPO_ROOT/${entry.path}", allowMetered) ?: return null
+            val parsed = MobileThemes.parse(body) ?: return null
+            writeCache(entry.id, parsed.id.ifBlank { entry.id }, body)
+            parsed
+        }
+        AppSettings.setMobileThemeId(id)
+        _active.value = MobileThemes.enforceReadableText(tokens)
+        return _active.value
+    }
 
     /**
      * Imports a `.bitlook` file the user picked, from any document provider.
@@ -168,28 +227,40 @@ object MobileThemeStore {
      * theme or a broken file is refused rather than half applied.
      */
     suspend fun importFrom(uri: Uri): Result<MobileThemeTokens> = withContext(Dispatchers.IO) {
-        runCatching {
-            val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
-                ?: error("empty file")
-            val parsed = MobileThemes.parse(text) ?: error("not a mobile .bitlook theme")
-            val id = parsed.id.ifBlank { "imported" }
-            writeCache(id, id, text)
-            _catalog.value = readCachedCatalog()
-            val tokens = MobileThemes.enforceReadableText(parsed)
-            AppSettings.setMobileThemeId(id)
-            _active.value = tokens
-            tokens
+        try {
+            Result.success(importInner(uri))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            recordError("import", failure)
+            Result.failure(failure)
         }
     }
 
-    private fun cacheFile(id: String): File = File(root, "$id.bitlook")
+    private fun importInner(uri: Uri): MobileThemeTokens {
+        val text = context.contentResolver.openInputStream(uri)
+            ?.use { it.readBytes().decodeToString() }
+            ?: error("empty file")
+        val parsed = MobileThemes.parse(text) ?: error("not a mobile .bitlook theme")
+        val id = parsed.id.ifBlank { "imported" }
+        writeCache(id, id, text)
+        _catalog.value = readCachedCatalog()
+        val tokens = MobileThemes.enforceReadableText(parsed)
+        AppSettings.setMobileThemeId(id)
+        _active.value = tokens
+        return tokens
+    }
+
+    private fun cacheFile(id: String): File = File(root, id + ".bitlook")
 
     private fun writeCache(key: String, id: String, text: String) {
         runCatching { cacheFile(key).writeText(text) }
         if (id != key) runCatching { cacheFile(id).writeText(text) }
     }
 
+    /** The theme for [id] from the cache, the built-in one, or null. */
     private fun loadCached(id: String): MobileThemeTokens? {
+        if (id == BUILT_IN_ID) return MobileThemes.DEFAULT
         val file = cacheFile(id)
         if (!file.isFile) return null
         val text = runCatching { file.readText() }.getOrNull() ?: return null
@@ -199,12 +270,16 @@ object MobileThemeStore {
     /** One GET, or null when the connection is not allowed to be used. */
     private fun fetch(url: String, allowMetered: Boolean): String? {
         if (!allowMetered && !networkAllowed()) return null
-        return runCatching {
+        return try {
             Http.client.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                response.body?.string()
+                if (response.isSuccessful) response.body.string() else null
             }
-        }.getOrNull()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            recordError("fetch", failure)
+            null
+        }
     }
 
     /**
@@ -212,13 +287,18 @@ object MobileThemeStore {
      * settings the rest of the app gates on: a metered connection and Data
      * Saver. Cached themes never ask.
      */
-    fun networkAllowed(): Boolean =
+    fun networkAllowed(): Boolean = runCatching {
         AppSettings.meteredConnection.value != true && !AppSettings.dataSaverEnabled.value
+    }.getOrDefault(false)
 
     /** True when [id] is already on the device, so it can be used offline. */
-    fun isCached(id: String): Boolean = this::root.isInitialized && cacheFile(id).isFile
+    fun isCached(id: String): Boolean = runCatching {
+        this::root.isInitialized &&
+            (id == BUILT_IN_ID || cacheFile(id).isFile)
+    }.getOrDefault(false)
 
     private fun readCachedCatalog(): List<ThemeCatalogEntry> {
+        if (!this::root.isInitialized) return emptyList()
         val file = File(root, CATALOG_FILE)
         if (!file.isFile) return emptyList()
         val text = runCatching { file.readText() }.getOrNull() ?: return emptyList()
@@ -230,5 +310,15 @@ object MobileThemeStore {
         if (!this::root.isInitialized) return
         runCatching { File(root, CATALOG_FILE).writeText(text) }
         _catalog.value = MobileThemes.parseCatalog(text)
+    }
+
+    /** Keeps one short, readable line about the failure; returns it. */
+    private fun recordError(operation: String, failure: Throwable): String {
+        val detail = (failure.message ?: failure::class.simpleName ?: "unknown error")
+            .replace('\n', ' ')
+            .take(200)
+        val text = "$operation: $detail"
+        _lastError.value = text
+        return text
     }
 }
