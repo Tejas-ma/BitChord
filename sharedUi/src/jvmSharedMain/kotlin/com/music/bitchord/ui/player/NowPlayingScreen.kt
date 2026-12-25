@@ -2358,6 +2358,7 @@ fun NowPlayingScreen(
         if (videoFullscreen) {
             val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
             val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
+            val videoLyricTint = rememberArtworkColors(art.url).colors.firstOrNull() ?: Color(0xFF101010)
             Box(modifier = Modifier.fillMaxSize().then(dockHost)) {
                 FullscreenVideoPlayer(
                     song = song,
@@ -2368,6 +2369,12 @@ fun NowPlayingScreen(
                     onExitFullscreen = exitFullscreen,
                     onOpenQuality = { showVideoQuality = true },
                     onSeekDoubleTap = seekByDoubleTap,
+                    lyrics = lyrics.orEmpty(),
+                    lyricsSubLines = lyricsTranslation.subLines,
+                    lyricsTrackKey = song.videoId,
+                    lyricsPlayhead = lyricsPlayhead,
+                    onSeekToLyric = seekToLyric,
+                    lyricsTint = videoLyricTint,
                     scrubber = {
                         PlayerScrubber(
                             shown = shown,
@@ -2490,6 +2497,11 @@ fun NowPlayingScreen(
                             canvasPair = pair,
                             canvasRendered = canvasRendered,
                             isPlaying = isPlaying,
+                            gramophoneProgress = {
+                                if (durationMs > 0L) (position.positionMs / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+                            },
+                            onGramophoneSeek = onSeekFraction,
+                            gramophoneSongKey = song.videoId,
                             onCanvasRenderedChange = { canvasSurfaceRendered = it },
                             hideCanvas = staticCanvasMix,
                             hiddenCanvasAlpha = { if (canvasRetiring) retiringCanvasAlpha() else 0f },
@@ -3977,6 +3989,11 @@ fun NowPlayingScreen(
                                 art = art,
                                 frames = autoMixFrames.baseUnderCanvas(pair),
                                 playing = isPlaying,
+                                gramophoneProgress = {
+                                    if (durationMs > 0L) (position.positionMs / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+                                },
+                                onGramophoneSeek = onSeekFraction,
+                                songKey = song.videoId,
                                 // TextureView-backed canvas frames can arrive
                                 // before Coil has decoded the sleeve. Alpha alone
                                 // doesn't hide this layer for that window: a

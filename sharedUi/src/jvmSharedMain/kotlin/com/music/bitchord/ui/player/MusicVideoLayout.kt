@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.ui.theme.HideSystemBars
 import kotlinx.coroutines.delay
@@ -89,6 +90,13 @@ internal fun FullscreenVideoPlayer(
     onSeekDoubleTap: (Boolean) -> Unit = {},
     scrubber: @Composable () -> Unit,
     transport: @Composable () -> Unit,
+    /** Timed lyrics, shown automatically whenever the video has them. */
+    lyrics: List<LyricLine> = emptyList(),
+    lyricsSubLines: List<LyricLine>? = null,
+    lyricsTrackKey: String = song.videoId,
+    lyricsPlayhead: LyricPlayhead? = null,
+    onSeekToLyric: (Long) -> Unit = {},
+    lyricsTint: Color = Color(0xFF101010),
     modifier: Modifier = Modifier,
 ) {
     HideSystemBars(true)
@@ -124,6 +132,21 @@ internal fun FullscreenVideoPlayer(
             onRenderedChanged = onRenderedChanged,
             modifier = Modifier.fillMaxSize(),
         )
+
+        // Video lyrics are always on while the track has timed lines: no button,
+        // no panel. They sit over the picture, behind the controls.
+        if (lyricsPlayhead != null && lyrics.isNotEmpty()) {
+            VideoLyricsOverlay(
+                lines = lyrics,
+                trackKey = lyricsTrackKey,
+                playhead = lyricsPlayhead,
+                isPlaying = isPlaying,
+                tint = lyricsTint,
+                onSeekToLine = onSeekToLyric,
+                subLines = lyricsSubLines,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
 
         AnimatedVisibility(
             visible = controlsShown,

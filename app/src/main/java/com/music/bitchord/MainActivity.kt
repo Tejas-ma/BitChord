@@ -134,6 +134,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.pointer.awaitPointerEventScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.music.bitchord.auth.DiscordLoginScreen
@@ -423,7 +425,9 @@ import com.music.bitchord.ui.replay.ReplayStories
 import com.music.bitchord.ui.replay.ReplayStoryPage
 import com.music.bitchord.ui.replay.rememberReplayState
 import com.music.bitchord.ui.theme.BitChordTheme
+import com.music.bitchord.ui.theme.DoomSparklesOverlay
 import com.music.bitchord.ui.theme.rememberArtworkPalette
+import com.music.bitchord.ui.theme.themeBackdrop
 import com.music.bitchord.data.canvas.AppleArtistArtRepository
 import com.music.bitchord.data.canvas.keyColors
 import com.music.bitchord.ui.theme.SystemBarIcons
@@ -752,6 +756,8 @@ private fun BitChordApp(
     // below goes with them, which is the part that costs a draw pass.
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
+    val mobileTheme by com.music.bitchord.data.themes.MobileThemeStore.active.collectAsStateWithLifecycle()
+    var rootSpellBurst by remember { mutableIntStateOf(0) }
     val glassSamplesBackdrop = glassActive && !reduceDynamicBlur
     // What folds [GlassNavBar] between its expanded and inline shapes. Held here
     // rather than inside the bar because the page's scroll is what drives it,
@@ -3366,6 +3372,25 @@ private fun BitChordApp(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            // Every screen sits on the active .bitlook material: oak grain,
+            // forged iron runes, or moulded clay. The backdrop is painted
+            // behind the content and never takes touches.
+            .then(
+                if (mobileTheme != null) Modifier.themeBackdrop(mobileTheme!!) else Modifier,
+            )
+            // Doom's energies flicker behind text and never consume pointer
+            // events; this pass only counts taps to fire a spell burst.
+            .pointerInput(mobileTheme?.doomSparkles) {
+                if (mobileTheme?.doomSparkles != true) return@pointerInput
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Final)
+                        if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press) {
+                            rootSpellBurst++
+                        }
+                    }
+                }
+            }
             // Nothing of the page under a portrait player that is fully up:
             // that player is its own window, opaque from edge to edge, and
             // this one drawing on behind it — the page, the glass bar and the
@@ -3378,6 +3403,14 @@ private fun BitChordApp(
                 if (!coveredByPlayer) drawContent()
             },
     ) {
+        if (mobileTheme?.doomSparkles == true) {
+            DoomSparklesOverlay(
+                tokens = mobileTheme!!,
+                running = !reducePlayerMotion,
+                modifier = Modifier.matchParentSize(),
+                burstKey = rootSpellBurst,
+            )
+        }
         // A pushed page replaces the tab content but leaves the tab bar and
         // mini player in place.
         //

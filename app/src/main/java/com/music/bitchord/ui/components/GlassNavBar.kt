@@ -62,6 +62,8 @@ import com.music.bitchord.ui.components.floatingtabbar.FloatingTabBarDefaults
 import com.music.bitchord.ui.components.floatingtabbar.FloatingTabBarScrollConnection
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
+import com.music.bitchord.ui.theme.LocalMobileTheme
+import com.music.bitchord.ui.theme.themeSurface
 import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.ui.player.PlayerDock
 import com.music.bitchord.ui.player.rememberPlayerSkipMotion
@@ -121,6 +123,8 @@ fun GlassNavBar(
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
     // lambda, which the tab bar sees as a changed argument and recomposes on.
     val pillShape = remember { RoundedCornerShape(percent = 50) }
+    val mobileTheme = LocalMobileTheme.current
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val contentColor = glassContentColor()
     val selectedColor = contentColor
     val unselectedColor = contentColor.copy(alpha = 0.65f)
@@ -141,7 +145,19 @@ fun GlassNavBar(
     // A factory, not a value — see the note in FloatingTabBar's header. Each of
     // the three surfaces gets its own glass modifier and so its own shape cache.
     // The theme's own glass tint, as the liquid top bar has it — no white wash.
-    val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = pillShape) }
+    val glassSurface: @Composable () -> Modifier = {
+        if (mobileTheme != null) {
+            Modifier.themeSurface(
+                mobileTheme,
+                pillShape,
+                elevation = 8.dp,
+                active = isPlaying,
+                reduceAnimation = reduceAnimation,
+            )
+        } else {
+            Modifier.liquidGlass(shape = pillShape)
+        }
+    }
 
     FloatingTabBar(
         selectedTabKey = selectedIndex,

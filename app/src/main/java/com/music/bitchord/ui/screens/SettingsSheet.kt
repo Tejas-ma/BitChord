@@ -195,6 +195,7 @@ import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.ui.player.fullBleedArtworkAvailable
 import com.music.bitchord.ui.theme.applyThemeSurface
 import com.music.bitchord.ui.theme.themeBackdrop
+import com.music.bitchord.ui.theme.themeSurface
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -291,6 +292,17 @@ fun SettingsScreen(
     val animatedLiveCover by AppSettings.animatedLiveCoverEnabled.collectAsStateWithLifecycle()
     val liveCoverLyrics by AppSettings.liveCoverLyricsEnabled.collectAsStateWithLifecycle()
     var liveWallpaperActive by remember { mutableStateOf(false) }
+    var shareArtwork by remember {
+        mutableStateOf(com.music.bitchord.playback.SharedMediaShare.isEnabled(context))
+    }
+    var shareApproved by remember {
+        mutableStateOf(
+            com.music.bitchord.playback.SharedMediaShare.isApproved(
+                context,
+                com.music.bitchord.playback.SharedMediaShare.TARGET_PACKAGE,
+            ),
+        )
+    }
     LaunchedEffect(Unit) {
         while (true) {
             liveWallpaperActive =
@@ -1601,6 +1613,61 @@ fun SettingsScreen(
                         icon = SfIcons.Warning,
                         title = restrictedTitle,
                         subtitle = stringResource(R.string.live_media_cover_restricted_subtitle),
+                    )
+                }
+            }
+            // Shared canvas / animated cover for approved lock-screen apps.
+            // Off by default; enabling it turns on the read-only provider, the
+            // MediaSession extra and the explicit track-change broadcast.
+            val shareArtworkTitle = stringResource(R.string.shared_artwork_title)
+            row(shareArtworkTitle, "canvas", "animated", "cover", "lock screen", "share", "wallpaper") {
+                SettingsRow(
+                    icon = SfIcons.Share,
+                    title = shareArtworkTitle,
+                    subtitle = stringResource(R.string.shared_artwork_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = shareArtwork,
+                            onCheckedChange = { value ->
+                                shareArtwork = value
+                                com.music.bitchord.playback.SharedMediaShare.setEnabled(context, value)
+                            },
+                        )
+                    },
+                    onClick = {
+                        shareArtwork = !shareArtwork
+                        com.music.bitchord.playback.SharedMediaShare.setEnabled(context, shareArtwork)
+                    },
+                )
+            }
+            if (shareArtwork) {
+                val shareApprovedTitle = stringResource(R.string.shared_artwork_approve_target)
+                row(shareApprovedTitle, "wallpaper", "approve", "share", "canvas") {
+                    SettingsRow(
+                        icon = SfIcons.Lock,
+                        title = shareApprovedTitle,
+                        subtitle = stringResource(R.string.shared_artwork_approve_target_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = shareApproved,
+                                onCheckedChange = { value ->
+                                    shareApproved = value
+                                    com.music.bitchord.playback.SharedMediaShare.setApproved(
+                                        context,
+                                        com.music.bitchord.playback.SharedMediaShare.TARGET_PACKAGE,
+                                        value,
+                                    )
+                                },
+                            )
+                        },
+                        onClick = {
+                            shareApproved = !shareApproved
+                            com.music.bitchord.playback.SharedMediaShare.setApproved(
+                                context,
+                                com.music.bitchord.playback.SharedMediaShare.TARGET_PACKAGE,
+                                shareApproved,
+                            )
+                        },
                     )
                 }
             }
@@ -3213,17 +3280,24 @@ internal fun SettingsGroup(
     } else {
         Spacer(Modifier.height(topSpacing))
     }
-    val clayTheme by com.music.bitchord.data.themes.MobileThemeStore.active
+    val activeTheme by com.music.bitchord.data.themes.MobileThemeStore.active
         .collectAsStateWithLifecycle()
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
             .then(
-                if (clayTheme?.clayShadows == true) {
-                    // Claymorphism: the group becomes one of the theme's soft
-                    // matte cards. Painting only; every row keeps its clicks.
-                    Modifier.applyThemeSurface(clayTheme!!, GroupShape, elevation = 6.dp)
+                if (activeTheme != null) {
+                    // The group becomes a real material: polished oak, forged
+                    // iron or moulded clay. Painting only; every row keeps its
+                    // own clicks and switches.
+                    Modifier.themeSurface(
+                        activeTheme,
+                        GroupShape,
+                        elevation = 6.dp,
+                        reduceAnimation = reduceAnimation,
+                    )
                 } else {
                     Modifier.clip(GroupShape).background(MaterialTheme.colorScheme.surfaceVariant)
                 },

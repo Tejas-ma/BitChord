@@ -8,7 +8,9 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import com.music.bitchord.ui.theme.LocalMobileTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
@@ -244,15 +246,17 @@ fun BitChordTheme(
     val scheme = mobileTheme
         ?.let { theme -> runCatching { theme.toColorScheme() }.getOrNull() }
         ?: if (darkTheme) DarkColors else LightColors
-    MaterialTheme(
-        colorScheme = scheme,
-        typography = when {
-            isPersian -> VazirmatnTypography
-            font == AppFont.LEGACY -> LegacyTypography
-            else -> BitChordTypography
-        },
-        content = content,
-    )
+    CompositionLocalProvider(LocalMobileTheme provides mobileTheme) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = when {
+                isPersian -> VazirmatnTypography
+                font == AppFont.LEGACY -> LegacyTypography
+                else -> BitChordTypography
+            },
+            content = content,
+        )
+    }
 }
 
 /**

@@ -2,6 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!--
+      Only apps signed with the same key can use shared artwork broadcasts and
+      read the shared canvas / animated cover provider.
+    -->
+    <permission
+        android:name="com.example.permission.TRACK"
+        android:protectionLevel="signature" />
+
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Blend's in-app scanner only. The camera is optional so a tablet
          without one can still paste a code. -->
@@ -865,6 +873,17 @@
             android:name=".playback.CarArtworkProvider"
             android:authorities="${applicationId}.carart"
             android:exported="true" />
+
+        <!--
+          Read-only shared canvas / animated cover. Off by default; the provider
+          also checks the calling package against the approved list, so only
+          approved apps signed with the same key can read it.
+        -->
+        <provider
+            android:name=".playback.SharedMediaProvider"
+            android:authorities="${applicationId}.sharecanvas"
+            android:exported="true"
+            android:readPermission="com.example.permission.TRACK" />
 
         <!-- Where the Cast framework asks how this app wants to cast. -->
         <meta-data

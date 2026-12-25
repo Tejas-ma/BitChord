@@ -8182,7 +8182,13 @@ class PlaybackService : MediaLibraryService() {
             networkAllowed = { CanvasRepository.networkAllowed() },
             lookup = { CanvasRepository.canvasForResult(it) },
             lateLookup = { YoutubeHighlightCanvas.search(it).artwork },
-            publish = { LiveWallpaperBridge.canvasUrl.value = it },
+            publish = { url ->
+                LiveWallpaperBridge.canvasUrl.value = url
+                // Share the resolved clip with approved lock-screen apps. The
+                // clip is cached locally so its content URI needs no login
+                // headers; no clip sends an empty url and the cover alone.
+                SharedMediaShare.onClipChanged(this@PlaybackService, LiveWallpaperBridge.song.value, url)
+            },
             log = { line -> DebugLog.d(WALLPAPER_LOG_TAG, line) },
             timeoutMs = WALLPAPER_CANVAS_TIMEOUT_MS,
         )
@@ -8201,6 +8207,9 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun publishWallpaperSong(song: Song?) {
         LiveWallpaperBridge.publishSong(this, song)
+        // Explicit track-change broadcast to the approved lock-screen app. It
+        // is sent from the service, so it still goes out in the background.
+        SharedMediaShare.onTrackChanged(this, song)
         val id = song?.videoId
         if (id == wallpaperCanvasSongId) return
         wallpaperCanvasSongId = id
@@ -12122,10 +12131,21 @@ class PlaybackService : MediaLibraryService() {
      * loads its player's and queue's artwork from this URI itself, and a still drawn whole sits
      * letterboxed there; the app's own controllers read the original back through [CarArtwork.original].
      */
-    private fun squareStills(metadata: MediaMetadata): MediaMetadata =
-        metadata.artworkUri?.toString()?.let { CarArtwork.squareStill(it, "$packageName.carart") }
+    private fun squareStills(metadata: MediaMetadata): MediaMetadata {
+        var result = metadata.artworkUri?.toString()?.let { CarArtwork.squareStill(it, "$packageName.carart") }
             ?.let { metadata.buildUpon().setArtworkUri(Uri.parse(it)).build() }
             ?: metadata
+        // While sharing is on, the session also carries the read-only content
+        // URI of the cached canvas / animated cover in metadata extras.
+        val shared = SharedMediaShare.currentContentUri(this)
+        if (shared != null) {
+            val extras = Bundle(result.extras ?: Bundle.EMPTY).apply {
+                putString(SharedMediaShare.EXTRA_SHARED_ARTWORK_URI, shared.toString())
+            }
+            result = result.buildUpon().setExtras(extras).build()
+        }
+        return result
+    }
 
     /**
      * The speed the session shows: in a car, the listener's own, not the tempo match's.

@@ -9,15 +9,24 @@
  */
 package com.music.bitchord.ui.theme
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -29,11 +38,14 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -58,6 +70,9 @@ object ThemeEffects {
     /** Sparkles never draw more than this many particles. */
     const val MAX_SPARKLES = 28
 
+    /** How far a pressed clay control sinks into itself. */
+    const val CLAY_PRESSED_SCALE = 0.94f
+
     /**
      * Where the platter is after [frameDeltaMs] of playback.
      *
@@ -76,8 +91,43 @@ object ThemeEffects {
         return turned % 360f
     }
 
+    /** A platter with angular speed, so a pause can slow to a stop instead of cutting. */
+    data class PlatterState(
+        val angle: Float = 0f,
+        val velocity: Float = 0f,
+    )
+
+    /**
+     * One frame of the gramophone drive: spins up while [isPlaying], and on
+     * pause lets the flywheel slow to a stop rather than freezing mid-turn.
+     * With [reduceAnimation] on, the angle and speed stay put.
+     */
+    fun advancePlatter(
+        state: PlatterState,
+        isPlaying: Boolean,
+        frameDeltaMs: Long,
+        reduceAnimation: Boolean = false,
+    ): PlatterState {
+        if (reduceAnimation || frameDeltaMs <= 0L) return state
+        val dt = (frameDeltaMs / 1000f).coerceAtMost(0.1f)
+        val target = if (isPlaying) PLATTER_DEGREES_PER_SECOND else 0f
+        // Spin-up is quick; spin-down is deliberately slower, like a real platter.
+        val rate = if (isPlaying) 7.5f else 2.4f
+        val blend = (1f - kotlin.math.exp(-rate * dt)).coerceIn(0f, 1f)
+        val velocity = state.velocity + (target - state.velocity) * blend
+        val settled = if (!isPlaying && kotlin.math.abs(velocity) < 0.6f) 0f else velocity
+        val angle = (state.angle + settled * dt) % 360f
+        return PlatterState(
+            angle = if (angle < 0f) angle + 360f else angle,
+            velocity = settled,
+        )
+    }
+
     /** How far the tonearm has swung onto the record: 1 playing, 0 at rest. */
     fun tonearmSwing(isPlaying: Boolean): Float = if (isPlaying) 1f else 0f
+
+    /** Where the arm sits over the record, from 0 at the outer rim to 1 near the label. */
+    fun tonearmTrackProgress(progress: Float): Float = progress.coerceIn(0f, 1f)
 
     /** The arm's travel while it lifts away, or 0 ms when motion is reduced. */
     fun tonearmTravelMs(reduceAnimation: Boolean): Int = if (reduceAnimation) 0 else 320
@@ -128,133 +178,386 @@ object ThemeEffects {
         val wave = sin(timeMs / 1000f * sparkle.speed * 2f + sparkle.phase * 6.2831853f)
         return (0.25f + (wave + 1f) * 0.25f).coerceIn(0.1f, 0.75f)
     }
+
+    /** The scale a clay control draws at: a soft squish when pressed. */
+    fun claySquishScale(pressed: Boolean, reduceAnimation: Boolean = false): Float =
+        if (!pressed || reduceAnimation) 1f else CLAY_PRESSED_SCALE
+
+    /** A flickering emerald strength for an active Doom control, 0.3..1. */
+    fun doomFlicker(timeMs: Float, seed: Float = 0f): Float {
+        val a = sin(timeMs / 1000f * 9f + seed * 6.283f)
+        val b = sin(timeMs / 1000f * 23f + seed * 3.1f)
+        return (0.62f + 0.22f * a + 0.16f * b).coerceIn(0.25f, 1f)
+    }
+
+    /** How big a spell burst is at [elapsedMs] after a tap, 0..1. */
+    fun spellBurstProgress(elapsedMs: Long, durationMs: Int = 700): Float =
+        (elapsedMs.toFloat() / durationMs.coerceAtLeast(1)).coerceIn(0f, 1f)
 }
 
 /**
- * Claymorphism's surface: a soft float, a gentle top-to-bottom gradient and a
- * pale border, drawn behind the content.
+ * Claymorphism's surface: a thick, moulded shape with one light direction from
+ * the top-left, two inner shadows, a soft outer float, matte grain, and a
+ * squish while pressed.
  *
  * The modifier only paints — it has no pointer handlers, so every child keeps
- * its own touch behaviour — and its brushes are remembered, so a scrolling
- * card is not allocating one per frame.
+ * its own touch behaviour. Pass the same [interactionSource] as the clickable
+ * to make the press sink into the clay.
  */
 @Composable
 fun Modifier.applyThemeSurface(
     tokens: MobileThemeTokens,
     shape: RoundedCornerShape = RoundedCornerShape(tokens.cornerRadiusDp.dp),
     elevation: Dp = 8.dp,
+    interactionSource: MutableInteractionSource? = null,
 ): Modifier {
     if (!tokens.clayShadows) return this
     val top = Color(tokens.card)
     val bottom = Color(tokens.surface)
-    val edge = Color(tokens.borderColor).copy(alpha = tokens.borderAlpha * 0.6f)
+    val edge = Color(tokens.borderColor).copy(alpha = tokens.borderAlpha * 0.72f)
     val clay = rememberThemeTexture(ThemeTextureKind.CLAY, tokens)
     val density = LocalDensity.current
     val radiusPx = with(density) { tokens.cornerRadiusDp.dp.toPx() }
-    val corner = { androidx.compose.ui.geometry.CornerRadius(radiusPx, radiusPx) }
+    val corner = { CornerRadius(radiusPx, radiusPx) }
+    val pressed = if (interactionSource != null) interactionSource.collectIsPressedAsState().value else false
+    val squish by animateFloatAsState(
+        targetValue = ThemeEffects.claySquishScale(pressed),
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        label = "claySquish",
+    )
     return this
-        // Soft outer elevation, then the surface itself.
-        .shadow(elevation, shape, clip = false)
+        .graphicsLayer {
+            scaleX = squish
+            scaleY = squish
+        }
+        // Soft outer float, then the puffy body.
+        .shadow(
+            elevation = elevation,
+            shape = shape,
+            clip = false,
+            ambientColor = Color(0x556B4A3A),
+            spotColor = Color(0x556B4A3A),
+        )
         .clip(shape)
         .background(Brush.verticalGradient(listOf(top, bottom)), shape)
-        .then(
-            Modifier.drawWithContent {
-                // The fine clay grain, if the theme brought one; a shader-less
-                // gradient still reads as clay when it did not.
-                drawTexture(clay, ThemeTextureKind.CLAY)
-                // Inner light, off-centre at the top, as clay is lit.
-                drawRoundRect(
-                    brush = Brush.radialGradient(
-                        listOf(Color.White.copy(alpha = 0.34f), Color.Transparent),
-                        center = Offset(size.width * 0.42f, size.height * 0.12f),
-                        radius = size.minDimension * 0.9f,
+        .drawWithContent {
+            // Matte clay grain.
+            drawTexture(clay, ThemeTextureKind.CLAY, alpha = 0.20f, tileDp = 260f)
+            // One light, from the top-left: the soft top-left bloom.
+            drawRoundRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.38f), Color.Transparent),
+                    center = Offset(size.width * 0.28f, size.height * 0.18f),
+                    radius = size.minDimension * 0.95f,
+                ),
+                cornerRadius = corner(),
+            )
+            // Inner shadow 1: the upper-left wall, where the light goes over.
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.45f), Color.Transparent),
+                    start = Offset.Zero,
+                    end = Offset(size.width * 0.42f, size.height * 0.42f),
+                ),
+                cornerRadius = corner(),
+                style = Stroke(width = 3.dp.toPx()),
+            )
+            // Inner shadow 2: the lower-right wall, falling into itself.
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.24f)),
+                    start = Offset(size.width * 0.58f, size.height * 0.58f),
+                    end = Offset(size.width, size.height),
+                ),
+                cornerRadius = corner(),
+                style = Stroke(width = 4.dp.toPx()),
+            )
+            // A soft inset shadow under the top edge, under the content.
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = 0.16f),
+                    0.16f to Color.Transparent,
+                    0.84f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = 0.18f),
+                ),
+                cornerRadius = corner(),
+            )
+            drawContent()
+            // Puffy pale rim on the lit side, dark lip on the other.
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.58f),
+                        Color.White.copy(alpha = 0.05f),
+                        Color.Black.copy(alpha = 0.22f),
                     ),
-                    cornerRadius = corner(),
-                )
-                // Inner shadow along the bottom, under the content, so the
-                // card looks raised rather than painted on.
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        0.55f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.20f),
-                    ),
-                    cornerRadius = corner(),
-                )
-                drawContent()
-                // A pale rim on top of the light, a dark one at the bottom.
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = 0.45f),
-                        0.5f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.16f),
-                    ),
-                    cornerRadius = corner(),
-                    style = Stroke(width = 1.dp.toPx()),
-                )
-                drawRoundRect(color = edge, cornerRadius = corner(), style = Stroke(width = 1.dp.toPx()))
-            },
-        )
+                    start = Offset.Zero,
+                    end = Offset(size.width, size.height),
+                ),
+                cornerRadius = corner(),
+                style = Stroke(width = 2.dp.toPx()),
+            )
+            drawRoundRect(color = edge, cornerRadius = corner(), style = Stroke(width = 1.dp.toPx()))
+        }
 }
 
 /**
- * Wooden vintage's surface: polished oak, with a warm varnish sheen and a
- * brass rim. Like [applyThemeSurface] it only paints — the bar's own gesture
- * and its buttons are untouched.
+ * Wooden vintage's surface: aged, polished oak with visible grain, a varnish
+ * reflection, bevelled edges, a carved inset and brass fittings. Like
+ * [applyThemeSurface] it only paints — the bar's own gesture and its buttons
+ * are untouched.
  */
 @Composable
 fun Modifier.woodenSurface(
     tokens: MobileThemeTokens,
     shape: RoundedCornerShape = RoundedCornerShape(tokens.cornerRadiusDp.dp),
     elevation: Dp = 6.dp,
-): Modifier {
+) : Modifier {
     val wood = rememberThemeTexture(ThemeTextureKind.WOOD, tokens)
     val card = Color(tokens.card)
-    val rim = Color(tokens.primary).copy(alpha = 0.55f)
+    val rim = Color(tokens.primary)
     val density = LocalDensity.current
     val radiusPx = with(density) { tokens.cornerRadiusDp.dp.toPx() }
-    val corner = { androidx.compose.ui.geometry.CornerRadius(radiusPx, radiusPx) }
+    val corner = { CornerRadius(radiusPx, radiusPx) }
     return this
-        .shadow(elevation, shape, clip = false)
+        .shadow(
+            elevation = elevation,
+            shape = shape,
+            clip = false,
+            ambientColor = Color(0x661A0F08),
+            spotColor = Color(0x661A0F08),
+        )
         .clip(shape)
         .then(
             Modifier.drawWithContent {
-                // The oak grain, darkened by the card colour so the theme's
-                // own palette still sets the tone.
+                // The oak: real CC0 grain, at a density-sized tile, toned by the
+                // theme card colour so the palette still sets the warmth.
                 drawRect(color = card)
-                drawTexture(wood, ThemeTextureKind.WOOD)
-                // A varnish highlight across the top and a darker foot.
+                drawTexture(wood, ThemeTextureKind.WOOD, alpha = 0.80f, tileDp = 300f)
+                // Varnish: a diagonal reflection band and a top-left sheen.
                 drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = 0.10f),
-                        0.35f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.28f),
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.20f),
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.08f),
+                            Color.Transparent,
+                        ),
+                        start = Offset.Zero,
+                        end = Offset(size.width * 0.78f, size.height),
                     ),
                 )
-                drawContent()
                 drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        0f to rim,
-                        0.5f to Color(tokens.borderColor).copy(alpha = 0.18f),
-                        1f to Color.Black.copy(alpha = 0.30f),
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.28f), Color.Transparent),
+                        center = Offset(size.width * 0.24f, size.height * 0.12f),
+                        radius = size.minDimension * 0.9f,
                     ),
+                    cornerRadius = corner(),
+                )
+                // Carved inset: a dark groove and a lit lower lip.
+                val inset = 3.dp.toPx()
+                drawRoundRect(
+                    color = Color.Black.copy(alpha = 0.34f),
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                    cornerRadius = corner(),
+                    style = Stroke(width = 1.5.dp.toPx()),
+                )
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.14f),
+                    topLeft = Offset(inset + 1.5.dp.toPx(), inset + 1.5.dp.toPx()),
+                    size = Size(size.width - (inset + 1.5.dp.toPx()) * 2f, size.height - (inset + 1.5.dp.toPx()) * 2f),
                     cornerRadius = corner(),
                     style = Stroke(width = 1.dp.toPx()),
                 )
+                drawContent()
+                // Bevelled edge: lit top-left, shadowed bottom-right.
+                drawRoundRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.42f),
+                            Color.White.copy(alpha = 0.06f),
+                            Color.Black.copy(alpha = 0.40f),
+                        ),
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height),
+                    ),
+                    cornerRadius = corner(),
+                    style = Stroke(width = 2.dp.toPx()),
+                )
+                // Brass rim and four corner studs.
+                drawRoundRect(
+                    color = rim.copy(alpha = 0.68f),
+                    cornerRadius = corner(),
+                    style = Stroke(width = 1.5.dp.toPx()),
+                )
+                val stud = 2.6.dp.toPx()
+                val pad = 7.dp.toPx()
+                if (size.width > pad * 4f && size.height > pad * 4f) {
+                    listOf(
+                        Offset(pad, pad),
+                        Offset(size.width - pad, pad),
+                        Offset(pad, size.height - pad),
+                        Offset(size.width - pad, size.height - pad),
+                    ).forEach { at ->
+                        drawCircle(color = Color(0xFF3A2412), radius = stud * 1.15f, center = at)
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color.White.copy(alpha = 0.75f), rim, Color(0xFF5A3A18)),
+                                center = Offset(at.x - stud * 0.35f, at.y - stud * 0.35f),
+                                radius = stud * 1.5f,
+                            ),
+                            radius = stud,
+                            center = at,
+                        )
+                    }
+                }
             },
         )
 }
 
 /**
- * The wooden vintage platter, drawn over [artwork]'s slot only.
+ * Doctor Doom's forged-iron surface: etched runes, scorch and claw marks,
+ * bevelled iron edges, and — on an active control — a flickering emerald
+ * energy edge. Paints only; [reduceAnimation] freezes the flicker.
+ */
+@Composable
+fun Modifier.forgedIronSurface(
+    tokens: MobileThemeTokens,
+    shape: RoundedCornerShape = RoundedCornerShape(tokens.cornerRadiusDp.dp),
+    elevation: Dp = 6.dp,
+    active: Boolean = false,
+    reduceAnimation: Boolean = false,
+    interactionSource: MutableInteractionSource? = null,
+): Modifier {
+    val iron = rememberThemeTexture(ThemeTextureKind.RUNES, tokens)
+    val card = Color(tokens.card)
+    val emerald = Color(tokens.primary)
+    val density = LocalDensity.current
+    val radiusPx = with(density) { tokens.cornerRadiusDp.dp.toPx() }
+    val corner = { CornerRadius(radiusPx, radiusPx) }
+    val pressed = if (interactionSource != null) interactionSource.collectIsPressedAsState().value else false
+    val squish by animateFloatAsState(
+        targetValue = if (pressed && !reduceAnimation) 0.975f else 1f,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
+        label = "ironPress",
+    )
+    val flickerState: State<Float> = if (active && !reduceAnimation) {
+        val transition = rememberInfiniteTransition(label = "doomEnergy")
+        transition.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 420, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "doomEnergyAlpha",
+        )
+    } else {
+        remember { mutableFloatStateOf(if (active) 0.75f else 0f) }
+    }
+    val flicker = flickerState.value
+    val runes = rememberRunesPattern()
+    return this
+        .graphicsLayer {
+            scaleX = squish
+            scaleY = squish
+        }
+        .shadow(elevation, shape, clip = false, ambientColor = Color(0x66000000), spotColor = Color(0x66000000))
+        .clip(shape)
+        .drawWithContent {
+            drawRect(color = card)
+            // Forged iron grain.
+            drawTexture(iron, ThemeTextureKind.RUNES, alpha = 0.72f, tileDp = 280f)
+            // Scorched corner and three claw marks.
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent),
+                    center = Offset(size.width * 0.12f, size.height * 0.12f),
+                    radius = size.minDimension * 0.55f,
+                ),
+            )
+            val claw = Color.Black.copy(alpha = 0.34f)
+            repeat(3) { index ->
+                val x = size.width * 0.78f + index * size.minDimension * 0.045f
+                drawLine(
+                    color = claw,
+                    start = Offset(x, size.height * 0.14f),
+                    end = Offset(x + size.minDimension * 0.10f, size.height * 0.42f),
+                    strokeWidth = 3.dp.toPx(),
+                )
+            }
+            // Etched rune circle, faint under the content.
+            drawRuneRing(
+                color = emerald.copy(alpha = 0.26f),
+                center = Offset(size.width * 0.5f, size.height * 0.5f),
+                radius = size.minDimension * 0.36f,
+                shimmer = 0f,
+                runes = runes,
+            )
+            drawContent()
+            // Bevelled iron edge.
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.30f),
+                        Color.Transparent,
+                        Color.Black.copy(alpha = 0.48f),
+                    ),
+                    start = Offset.Zero,
+                    end = Offset(size.width, size.height),
+                ),
+                cornerRadius = corner(),
+                style = Stroke(width = 2.dp.toPx()),
+            )
+            if (active) {
+                // Energy that flickers around the active control.
+                drawRoundRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            emerald.copy(alpha = 0.15f * flicker),
+                            emerald.copy(alpha = 0.85f * flicker),
+                            Color(0xFF9CFFB8).copy(alpha = 0.5f * flicker),
+                            emerald.copy(alpha = 0.15f * flicker),
+                        ),
+                    ),
+                    cornerRadius = corner(),
+                    style = Stroke(width = 2.5.dp.toPx()),
+                )
+                drawRoundRect(
+                    color = emerald.copy(alpha = 0.22f * flicker),
+                    cornerRadius = corner(),
+                    style = Stroke(width = 7.dp.toPx()),
+                )
+            }
+        }
+}
+
+/** The surface a panel or control gets for [tokens], or null for the default look. */
+@Composable
+fun Modifier.themeSurface(
+    tokens: MobileThemeTokens?,
+    shape: RoundedCornerShape,
+    elevation: Dp = 6.dp,
+    active: Boolean = false,
+    reduceAnimation: Boolean = false,
+    interactionSource: MutableInteractionSource? = null,
+): Modifier = when {
+    tokens == null -> this
+    tokens.gramophoneCover -> woodenSurface(tokens, shape, elevation)
+    tokens.doomSparkles -> forgedIronSurface(tokens, shape, elevation, active, reduceAnimation, interactionSource)
+    tokens.clayShadows -> applyThemeSurface(tokens, shape, elevation, interactionSource)
+    else -> this
+}
+
+/**
+ * The wooden vintage gramophone, drawn over [artwork]'s slot only.
  *
- * The cover becomes a record: the artwork, clipped to a circle, with grooves,
- * a spindle and the theme's warm rim. Nothing else on the player is touched —
- * the transport controls, the scrubber and every gesture are the caller's.
- *
- * The angle advances with the frame clock while [isPlaying] and holds its last
- * value when it stops, so a pause keeps the record where it was. With
- * [reduceAnimation] on, the angle still follows playback but stops between
- * frames the app is already drawing: there is no clock loop to speak of.
+ * Kept as a thin alias over [GramophoneRecordCover] so existing call sites
+ * keep their arguments. The record slows to a stop on pause, the tonearm lifts
+ * and lowers and tracks inward with [progress], dragging the record calls
+ * [onSeek] with a 0..1 position, and a new [songKey] swaps the label.
  */
 @Composable
 fun SimpleGramophoneCover(
@@ -262,85 +565,31 @@ fun SimpleGramophoneCover(
     isPlaying: Boolean,
     reduceAnimation: Boolean,
     modifier: Modifier = Modifier,
+    progress: Float = 0f,
+    onSeek: ((Float) -> Unit)? = null,
+    songKey: Any? = null,
     artwork: @Composable () -> Unit,
 ) {
-    var angle by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(isPlaying, reduceAnimation) {
-        if (!isPlaying || reduceAnimation) return@LaunchedEffect
-        var last = withFrameNanos { it }
-        while (true) {
-            val now = withFrameNanos { it }
-            angle = ThemeEffects.platterAngleAfter(angle, isPlaying = true, frameDeltaMs = (now - last) / 1_000_000L)
-            last = now
-        }
-    }
-    val swing by animateFloatAsState(
-        targetValue = ThemeEffects.tonearmSwing(isPlaying),
-        animationSpec = tween(ThemeEffects.tonearmTravelMs(reduceAnimation)),
-        label = "tonearm",
+    GramophoneRecordCover(
+        tokens = tokens,
+        isPlaying = isPlaying,
+        reduceAnimation = reduceAnimation,
+        progress = progress,
+        onSeek = onSeek,
+        songKey = songKey,
+        modifier = modifier,
+        artwork = artwork,
     )
-    val wood = Color(tokens.card)
-    val rim = Color(tokens.primary)
-    // The oak under the record. The platter itself stays round; only this
-    // cover slot is affected.
-    val oak = rememberThemeTexture(ThemeTextureKind.WOOD, tokens)
-    Box(modifier) {
-        Canvas(Modifier.fillMaxSize()) {
-            val radius = size.minDimension / 2f
-            val center = Offset(size.width / 2f, size.height / 2f)
-            drawCircle(brush = Brush.radialGradient(listOf(wood, Color.Black.copy(alpha = 0.55f))), radius = radius, center = center)
-            drawTexture(oak, ThemeTextureKind.WOOD)
-            drawCircle(color = rim.copy(alpha = 0.5f), radius = radius, center = center, style = Stroke(width = 1.5.dp.toPx()))
-        }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .clip(androidx.compose.foundation.shape.CircleShape)
-                .rotate(angle),
-        ) {
-            artwork()
-        }
-        // Grooves and the spindle, over the label rather than under it.
-        Canvas(Modifier.fillMaxSize()) {
-            val radius = size.minDimension / 2f
-            val center = Offset(size.width / 2f, size.height / 2f)
-            var ring = radius * 0.98f
-            while (ring > radius * 0.42f) {
-                drawCircle(
-                    color = Color.Black.copy(alpha = 0.10f),
-                    radius = ring,
-                    center = center,
-                    style = Stroke(width = 1.dp.toPx()),
-                )
-                ring -= radius * 0.075f
-            }
-            drawCircle(color = Color(0xFF1A1A1A), radius = radius * 0.06f, center = center)
-        }
-        // The tonearm: at rest it sits off the record, playing it swings in.
-        Canvas(Modifier.fillMaxSize()) {
-            val pivot = Offset(size.width * 0.86f, size.height * 0.14f)
-            val length = size.minDimension * 0.62f
-            rotate(degrees = -38f + 26f * swing, pivot = pivot) {
-                drawLine(
-                    color = rim,
-                    start = pivot,
-                    end = Offset(pivot.x - length * 0.16f, pivot.y + length),
-                    strokeWidth = 3.dp.toPx(),
-                )
-                drawCircle(color = rim, radius = 5.dp.toPx(), center = pivot)
-            }
-        }
-    }
 }
 
 /**
- * Doctor Doom's sparks, drifting over the player.
+ * Doctor Doom's arcane layer: forged-iron grain, glowing arcane circles,
+ * etched runes, scorch and claw marks, sparkles, and a spell burst when
+ * [burstKey] changes.
  *
- * Drawn on a plain Canvas with no pointer handlers at all: a touch that lands
- * on a sparkle reaches the button, slider or gesture underneath it, because
- * this layer never consumes anything.
- *
- * The loop runs only while [running] is true — pass
+ * Drawn on a plain Canvas with no touch handler of any kind: a touch that
+ * lands on a rune or a sparkle reaches the button, slider or gesture
+ * underneath it. The loop runs only while [running] is true — pass
  * [ThemeEffects.sparklesRunning], which is false with reduce-animation on or
  * while the player is not the visible screen.
  */
@@ -349,6 +598,7 @@ fun DoomSparklesOverlay(
     tokens: MobileThemeTokens,
     running: Boolean,
     modifier: Modifier = Modifier,
+    burstKey: Int = 0,
 ) {
     val sparkles = remember(tokens.id) { ThemeEffects.sparklesFor(tokens) }
     var timeMs by remember { mutableFloatStateOf(0f) }
@@ -361,15 +611,62 @@ fun DoomSparklesOverlay(
             last = now
         }
     }
+    val burst = remember { Animatable(0f) }
+    LaunchedEffect(burstKey, running) {
+        if (burstKey <= 0 || !running) return@LaunchedEffect
+        burst.snapTo(0f)
+        burst.animateTo(1f, tween(durationMillis = 700))
+    }
     val spark = Color(tokens.primary)
     val second = Color(tokens.secondary)
-    // Doctor Doom's engraved runes sit under the particles. Both are painted
-    // here, on the same non-interactive Canvas.
     val runes = rememberThemeTexture(ThemeTextureKind.RUNES, tokens)
-    // Clipped to the caller's box and with no pointer handler of any kind:
-    // a touch on a rune or a sparkle reaches the control underneath it.
+    val runePattern = rememberRunesPattern()
     Canvas(modifier.clipToBounds()) {
-        drawTexture(runes, ThemeTextureKind.RUNES)
+        // Forged iron base, then the arcane field.
+        drawTexture(runes, ThemeTextureKind.RUNES, alpha = 0.42f, tileDp = 360f)
+        val radius = size.minDimension * 0.32f
+        val center = Offset(size.width * 0.5f, size.height * 0.48f)
+        val shimmer = (timeMs / 1000f) * 0.28f
+        if (running) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        spark.copy(alpha = 0.16f),
+                        spark.copy(alpha = 0.06f),
+                        Color.Transparent,
+                    ),
+                    center = center,
+                    radius = radius * 1.7f,
+                ),
+                radius = radius * 1.7f,
+                center = center,
+            )
+        }
+        drawRuneRing(
+            color = spark.copy(alpha = 0.44f),
+            center = center,
+            radius = radius,
+            shimmer = shimmer,
+            runes = runePattern,
+        )
+        drawRuneRing(
+            color = second.copy(alpha = 0.20f),
+            center = center,
+            radius = radius * 0.62f,
+            shimmer = -shimmer * 1.3f,
+            runes = runePattern,
+        )
+        // Scorched claw marks in the corner.
+        val claw = Color.Black.copy(alpha = 0.32f)
+        repeat(3) { index ->
+            val x = size.width * 0.10f + index * size.minDimension * 0.04f
+            drawLine(
+                color = claw,
+                start = Offset(x, size.height * 0.10f),
+                end = Offset(x + size.minDimension * 0.08f, size.height * 0.30f),
+                strokeWidth = 3.dp.toPx(),
+            )
+        }
         sparkles.forEachIndexed { index, sparkle ->
             val at = ThemeEffects.sparklePosition(sparkle, timeMs, size.width, size.height)
             drawCircle(
@@ -377,6 +674,36 @@ fun DoomSparklesOverlay(
                 radius = sparkle.size.dp.toPx(),
                 center = at,
             )
+        }
+        // Spell burst on tap: a spreading emerald ring and eight radial rays.
+        val b = burst.value
+        if (b > 0f && b < 1f) {
+            val eased = 1f - (1f - b) * (1f - b)
+            val burstRadius = size.minDimension * (0.10f + 0.52f * eased)
+            val alpha = (1f - b).coerceIn(0f, 1f)
+            drawCircle(
+                color = spark.copy(alpha = alpha * 0.85f),
+                radius = burstRadius,
+                center = center,
+                style = Stroke(width = 3.dp.toPx() * alpha + 1f),
+            )
+            drawCircle(
+                color = Color(0xFFB9FFD0).copy(alpha = alpha * 0.45f),
+                radius = burstRadius * 0.62f,
+                center = center,
+                style = Stroke(width = 1.5.dp.toPx()),
+            )
+            repeat(8) { ray ->
+                val a = ray * 0.7853982f + timeMs / 1900f
+                val inner = burstRadius * 0.78f
+                val outer = burstRadius * 1.18f
+                drawLine(
+                    color = spark.copy(alpha = alpha * 0.75f),
+                    start = Offset(center.x + cos(a) * inner, center.y + sin(a) * inner),
+                    end = Offset(center.x + cos(a) * outer, center.y + sin(a) * outer),
+                    strokeWidth = 2.dp.toPx(),
+                )
+            }
         }
     }
 }

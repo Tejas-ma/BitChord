@@ -285,6 +285,9 @@ internal fun LandscapeArtwork(
     canvasPair: AutoMixCanvasTracks?,
     canvasRendered: Boolean,
     isPlaying: Boolean,
+    gramophoneProgress: () -> Float = { 0f },
+    onGramophoneSeek: ((Float) -> Unit)? = null,
+    gramophoneSongKey: Any? = null,
     onCanvasRenderedChange: (Boolean) -> Unit,
     hideCanvas: Boolean,
     /** A hidden clip's opacity: zero, or an outgoing Spotify Canvas fading out before an AutoMix reveal. */
@@ -345,6 +348,9 @@ internal fun LandscapeArtwork(
                 art = art,
                 frames = autoMixFrames.baseUnderCanvas(canvasPair),
                 playing = isPlaying,
+                gramophoneProgress = gramophoneProgress,
+                onGramophoneSeek = onGramophoneSeek,
+                songKey = gramophoneSongKey,
                 // Not drawn under a clip that got there first — see the
                 // portrait sleeve's note on TextureView stacking order.
                 modifier = Modifier

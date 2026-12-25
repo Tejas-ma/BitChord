@@ -5,3 +5,5 @@ BitChord is licensed under the GNU General Public License v3.0 (see
 license; this file records where it comes from.
 
 - Chat protocol adapted from listen-hub (https://github.com/yubnrl1234-commits/Listen-hub-, commit d13dfba9a5b0fca158bbc61a01e616467620b1d1), GPL-3.0, modified for BitChord
+
+- Theme textures (app/src/main/res/drawable-nodpi/theme_texture_*.jpg): CC0 1.0 Universal, from ambientCG (https://ambientcg.com/): Wood049, Metal055A, Clay005. Downloaded and renamed for the .bitlook material themes.

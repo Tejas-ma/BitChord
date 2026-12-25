@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import com.music.bitchord.ui.theme.LocalMobileTheme
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -391,7 +392,35 @@ internal fun AutoMixPlayerCover(
     frames: AutoMixCoverFrames?,
     modifier: Modifier,
     playing: Boolean = true,
+    gramophoneProgress: () -> Float = { 0f },
+    onGramophoneSeek: ((Float) -> Unit)? = null,
+    songKey: Any? = null,
 ) {
+    val mobileTheme = LocalMobileTheme.current
+    if (mobileTheme?.gramophoneCover == true) {
+        // Wooden vintage theme: the sleeve is a working gramophone. The song
+        // artwork is the centre label; the record, platter, arm and horn are
+        // drawn around it.
+        val reduced = PlayerSettings.reduceAnimation.collectAsState().value
+        GramophoneCover(
+            tokens = mobileTheme,
+            playing = playing,
+            reduceAnimation = reduced,
+            progress = gramophoneProgress,
+            onSeek = onGramophoneSeek,
+            songKey = songKey ?: art.url,
+            modifier = modifier,
+        ) {
+            AsyncImage(
+                model = art.request,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                onState = art::onState,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        return
+    }
     val live = liveCoverMotion(art.url, playing)
     AutoMixCover(frames, modifier, blur = true) { artworkModifier ->
         AsyncImage(

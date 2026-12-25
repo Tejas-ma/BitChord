@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -31,8 +32,12 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
+import com.music.bitchord.ui.theme.LocalMobileTheme
+import com.music.bitchord.ui.theme.themeSurface
 
 /**
  * The iOS 26 switch: a wide green capsule and a white pill of a thumb, which
@@ -68,6 +73,8 @@ fun IosSwitch(
     @Suppress("UNUSED_PARAMETER") colors: SwitchColors? = null,
 ) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val mobileTheme = LocalMobileTheme.current
+    val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val position by animateFloatAsState(
@@ -116,8 +123,23 @@ fun IosSwitch(
                 },
             )
             .size(TrackWidth, TrackHeight)
-            .clip(CircleShape)
-            .background(track),
+            .then(
+                if (mobileTheme != null) {
+                    // The switch becomes part of the theme's material: oak,
+                    // forged iron or moulded clay, with clay squish on press
+                    // and Doom energy flicker while it is on.
+                    Modifier.themeSurface(
+                        mobileTheme,
+                        RoundedCornerShape(percent = 50),
+                        elevation = 2.dp,
+                        active = checked,
+                        reduceAnimation = reduceAnimation,
+                        interactionSource = interaction,
+                    )
+                } else {
+                    Modifier.clip(CircleShape).background(track)
+                },
+            ),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(

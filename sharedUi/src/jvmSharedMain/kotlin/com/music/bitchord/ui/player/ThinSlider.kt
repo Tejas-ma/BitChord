@@ -106,6 +106,9 @@ fun ThinSlider(
     vibrant: Boolean = false,
 ) {
     var dragging by remember { mutableStateOf(false) }
+    val mobileTheme = com.music.bitchord.ui.theme.LocalMobileTheme.current
+    val fillColor = mobileTheme?.let { Color(it.primary) } ?: activeColor
+    val trackColor = mobileTheme?.let { Color(it.card).copy(alpha = 0.62f) } ?: inactiveColor
     val height by animateDpAsState(
         targetValue = if (dragging) activeHeight else idleHeight,
         animationSpec = spring(
@@ -193,7 +196,23 @@ fun ThinSlider(
                 .vibrantChrome(vibrant),
         ) {
             val radius = CornerRadius(size.height / 2f)
-            drawRoundRect(color = inactiveColor, cornerRadius = radius)
+            drawRoundRect(color = trackColor, cornerRadius = radius)
+            if (mobileTheme != null) {
+                // A carved groove: dark inside top edge, lit lip bottom, so the
+                // scrubber looks set into the material rather than painted on it.
+                drawRoundRect(
+                    color = Color.Black.copy(alpha = 0.28f),
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, 0f),
+                    size = Size(size.width, size.height * 0.5f),
+                    cornerRadius = radius,
+                )
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.16f),
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, size.height * 0.78f),
+                    size = Size(size.width, size.height * 0.22f),
+                    cornerRadius = radius,
+                )
+            }
             // Between the two track colours, and drawn *under* the played fill:
             // once the playhead reaches the window the transition is no longer
             // upcoming, and the ordinary progress colour taking it over is what
@@ -250,7 +269,7 @@ fun ThinSlider(
             if (filled > 0f) {
                 val alpha = if (dragging) activeColor.alpha else mixPulse?.alpha(activeColor.alpha) ?: activeColor.alpha
                 drawRoundRect(
-                    color = activeColor.copy(alpha = alpha),
+                    color = fillColor.copy(alpha = alpha),
                     size = Size(
                         filled.coerceAtLeast(size.height * fillFactor).coerceAtMost(size.width),
                         size.height,

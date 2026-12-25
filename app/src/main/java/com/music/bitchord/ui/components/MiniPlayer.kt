@@ -2,9 +2,11 @@ package com.music.bitchord.ui.components
 
 import com.music.bitchord.R
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -32,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -65,6 +68,7 @@ import com.music.bitchord.ui.theme.DoomSparklesOverlay
 import com.music.bitchord.ui.theme.SimpleGramophoneCover
 import com.music.bitchord.ui.theme.ThemeEffects
 import com.music.bitchord.ui.theme.applyThemeSurface
+import com.music.bitchord.ui.theme.themeSurface
 import com.music.bitchord.ui.theme.woodenSurface
 import com.music.bitchord.playback.MusicOnlyPlayback
 import com.music.bitchord.ui.player.PlayerDock
@@ -431,6 +435,8 @@ fun MiniPlayer(
     // directly below it, so the two shapes are the same family. On a desktop
     // window it is the docked bar's own 22dp rectangle instead.
     val shape = if (desktop) RoundedCornerShape(DESKTOP_BAR_CORNER) else RoundedCornerShape(percent = 50)
+    val barInteraction = remember { MutableInteractionSource() }
+    var doomBurst by remember { mutableIntStateOf(0) }
     Box(
         modifier = modifier
             .padding(
@@ -454,12 +460,17 @@ fun MiniPlayer(
             .clip(shape)
             .then(
                 when {
-                    // Wooden vintage: the bar itself is polished oak. Painting
-                    // only — its own gestures are below.
-                    mobileTheme?.gramophoneCover == true -> Modifier.woodenSurface(mobileTheme!!, shape)
-                    // Claymorphism: the bar becomes one of the theme's soft
-                    // surfaces. Painting only — its own gestures are below.
-                    mobileTheme?.clayShadows == true -> Modifier.applyThemeSurface(mobileTheme!!, shape)
+                    // A .bitlook theme gives the bar its real material: polished
+                    // oak, forged iron, or moulded clay. Painting only — its own
+                    // gestures are below.
+                    mobileTheme != null -> Modifier.themeSurface(
+                        mobileTheme,
+                        shape,
+                        elevation = 6.dp,
+                        active = isPlaying,
+                        reduceAnimation = reduceAnimation,
+                        interactionSource = barInteraction,
+                    )
                     reduceDynamicBlur -> Modifier.background(MaterialTheme.colorScheme.surface)
                     else -> Modifier.optimizedHazeEffect(
                         state = hazeState,
@@ -479,8 +490,15 @@ fun MiniPlayer(
             )
             // Deliberately silent: the whole bar is the target, so it catches
             // stray taps meant for the page behind it, and the sheet rising is
-            // its own confirmation. The glyphs on it still buzz.
-            .clickable(onClick = onExpand),
+            // its own confirmation. The glyphs on it still buzz. The shared
+            // interaction source feeds clay's squash and Doom's spell burst.
+            .clickable(
+                interactionSource = barInteraction,
+                indication = LocalIndication.current,
+            ) {
+                if (mobileTheme?.doomSparkles == true) doomBurst++
+                onExpand()
+            },
     ) {
         // Doctor Doom: sparks behind the row, on a layer with no pointer
         // handlers, so every control below keeps its own touches. Stopped
@@ -492,7 +510,11 @@ fun MiniPlayer(
                     visible = animationsActive,
                     reduceAnimation = reduceAnimation,
                 ),
-                modifier = Modifier.fillMaxSize(),
+                // matchParentSize, not fillMaxSize: inside this Box fillMaxSize
+                // measures against the incoming constraints and stretched the
+                // bar over the whole screen. matchParentSize follows the Box.
+                modifier = Modifier.matchParentSize(),
+                burstKey = doomBurst,
             )
         }
         Row(
@@ -533,6 +555,7 @@ fun MiniPlayer(
                         tokens = tokens,
                         isPlaying = isPlaying,
                         reduceAnimation = reduceAnimation,
+                        songKey = song.videoId,
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         MiniPlayerArtwork(song, autoMixArtwork)

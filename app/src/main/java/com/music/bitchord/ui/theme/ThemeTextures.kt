@@ -24,7 +24,13 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import kotlin.math.roundToInt
 import com.music.bitchord.R
 import com.music.bitchord.themes.MobileThemeTokens
 import com.music.bitchord.themes.MobileThemes
@@ -195,17 +201,50 @@ object ThemeTextures {
 
 }
 
-/** Draws a tiled picture, or nothing when there is no picture. */
-fun DrawScope.drawTexture(image: ImageBitmap?, kind: ThemeTextureKind) {
+/**
+ * Draws the picture as uniform, density-sized tiles instead of stretching it
+ * to the bounds or repeating its pixels one-for-one at native resolution. The
+ * source pictures are 1024 px and seamless; a 420 dp tile keeps the grain at a
+ * believable scale on a phone and means a full-screen page shows a handful of
+ * joins rather than dozens. [alpha] defaults to the per-kind backdrop value,
+ * which is capped by [ThemeTextures.MAX_TEXTURE_ALPHA].
+ */
+fun DrawScope.drawTexture(
+    image: ImageBitmap?,
+    kind: ThemeTextureKind,
+    alpha: Float = ThemeTextures.alphaFor(kind).coerceAtMost(ThemeTextures.MAX_TEXTURE_ALPHA),
+    tileDp: Float = 420f,
+) {
     if (image == null) return
-    val shader = ImageShader(image, TileMode.Repeated, TileMode.Repeated)
-    drawRect(
-        brush = ShaderBrush(shader),
-        alpha = ThemeTextures.alphaFor(kind).coerceAtMost(ThemeTextures.MAX_TEXTURE_ALPHA),
-    )
+    val tile = tileDp.dp.toPx().coerceAtLeast(1f)
+    val side = tile.roundToInt().coerceAtLeast(1)
+    val dstSize = IntSize(side, side)
+    val a = alpha.coerceIn(0f, 1f)
+    if (a <= 0f) return
+    // Offset each kind slightly so two pictures never line up in a visible grid.
+    val seed = (kind.ordinal + 1) * 0.173f
+    val startX = -tile * (0.35f + (seed % 0.4f))
+    val startY = -tile * (0.35f + ((seed * 2f) % 0.4f))
+    clipRect(left = 0f, top = 0f, right = size.width, bottom = size.height) {
+        var y = startY
+        while (y < size.height) {
+            var x = startX
+            while (x < size.width) {
+                drawImage(
+                    image = image,
+                    dstOffset = IntOffset(x.roundToInt(), y.roundToInt()),
+                    dstSize = dstSize,
+                    alpha = a,
+                    filterQuality = FilterQuality.Medium,
+                )
+                x += tile
+            }
+            y += tile
+        }
+    }
 }
 
-/** Paints the themed page: flat background, wash, picture, and an edge tint. */
+/** Paints the themed page: base colour, seam wash, picture, and material light. */
 fun DrawScope.drawThemeBackdrop(
     tokens: MobileThemeTokens,
     kind: ThemeTextureKind,
@@ -216,19 +255,157 @@ fun DrawScope.drawThemeBackdrop(
     // surface's contrast with it.
     drawRect(color = ThemeTextures.wash(tokens).copy(alpha = 0.55f))
     drawTexture(image, kind)
-    if (kind == ThemeTextureKind.RUNES) {
-        // Emerald edge accents, under the content and out of the way.
-        val accent = Color(tokens.primary).copy(alpha = 0.12f)
-        drawRect(
-            brush = Brush.verticalGradient(
-                0f to accent,
-                0.18f to Color.Transparent,
-                0.82f to Color.Transparent,
-                1f to accent,
-            ),
-        )
+    when (kind) {
+        ThemeTextureKind.WOOD -> {
+            // Long plank seams, a varnish sweep from the top-left light, and
+            // thin brass inlay lines: oak furniture rather than a flat panel.
+            val plank = 190.dp.toPx()
+            var y = plank * 0.5f
+            while (y < size.height) {
+                drawRect(
+                    color = Color.Black.copy(alpha = 0.22f),
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, y),
+                    size = androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx()),
+                )
+                drawRect(
+                    color = Color.White.copy(alpha = 0.08f),
+                    topLeft = androidx.compose.ui.geometry.Offset(0f, y + 2.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()),
+                )
+                y += plank
+            }
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
+                    center = androidx.compose.ui.geometry.Offset(size.width * 0.18f, size.height * 0.08f),
+                    radius = size.maxDimension * 0.9f,
+                ),
+            )
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.72f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = 0.30f),
+                ),
+            )
+            val brass = Color(tokens.primary).copy(alpha = 0.14f)
+            drawRect(
+                color = brass,
+                topLeft = androidx.compose.ui.geometry.Offset(0f, 18.dp.toPx()),
+                size = androidx.compose.ui.geometry.Size(size.width, 1.5.dp.toPx()),
+            )
+            drawRect(
+                color = brass,
+                topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 20.dp.toPx()),
+                size = androidx.compose.ui.geometry.Size(size.width, 1.5.dp.toPx()),
+            )
+        }
+        ThemeTextureKind.RUNES -> {
+            // Emerald edge light and scorched claw marks, under the content.
+            val accent = Color(tokens.primary).copy(alpha = 0.12f)
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to accent,
+                    0.18f to Color.Transparent,
+                    0.82f to Color.Transparent,
+                    1f to accent,
+                ),
+            )
+            val claw = Color.Black.copy(alpha = 0.26f)
+            val unit = size.minDimension
+            repeat(4) { i ->
+                val x = size.width * (0.72f + i * 0.035f)
+                val y = size.height * 0.22f
+                drawLine(
+                    color = claw,
+                    start = androidx.compose.ui.geometry.Offset(x, y),
+                    end = androidx.compose.ui.geometry.Offset(x + unit * 0.10f, y + unit * 0.24f),
+                    strokeWidth = 5.dp.toPx(),
+                )
+            }
+            val runes = rememberRunesPattern()
+            drawRuneRing(
+                color = Color(tokens.primary).copy(alpha = 0.10f),
+                center = androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.48f),
+                radius = size.minDimension * 0.34f,
+                shimmer = 0f,
+                runes = runes,
+            )
+        }
+        ThemeTextureKind.CLAY, ThemeTextureKind.VINYL -> {
+            // Moulded clay: soft blobs with one light from the top-left, and
+            // the grain already laid above them.
+            val light = androidx.compose.ui.geometry.Offset(size.width * 0.24f, size.height * 0.18f)
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
+                    center = light,
+                    radius = size.maxDimension * 0.85f,
+                ),
+            )
+            repeat(5) { index ->
+                val cx = size.width * ((index * 0.23f + 0.12f) % 1f)
+                val cy = size.height * ((index * 0.37f + 0.16f) % 1f)
+                val r = size.minDimension * (0.13f + (index % 3) * 0.035f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(cx - r * 0.35f, cy - r * 0.35f),
+                        radius = r,
+                    ),
+                    radius = r,
+                    center = androidx.compose.ui.geometry.Offset(cx, cy),
+                )
+                drawCircle(
+                    color = Color.Black.copy(alpha = 0.06f),
+                    radius = r * 0.94f,
+                    center = androidx.compose.ui.geometry.Offset(cx + r * 0.08f, cy + r * 0.10f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
+                )
+            }
+        }
     }
 }
+
+/** Deterministic rune strokes, shared by the backdrop and the Doom overlay. */
+internal fun rememberRunesPattern(): List<List<androidx.compose.ui.geometry.Offset>> = List(8) { index ->
+    val a = index * 0.7853982f
+    listOf(
+        androidx.compose.ui.geometry.Offset(cos(a), sin(a)),
+        androidx.compose.ui.geometry.Offset(-sin(a) * 0.6f, cos(a) * 0.6f),
+        androidx.compose.ui.geometry.Offset(cos(a + 0.4f) * 0.5f, sin(a + 0.4f) * 0.5f),
+    )
+}
+
+/** Draws a rotating arcane ring with rune ticks around it. Pure paint. */
+internal fun DrawScope.drawRuneRing(
+    color: Color,
+    center: androidx.compose.ui.geometry.Offset,
+    radius: Float,
+    shimmer: Float,
+    runes: List<List<androidx.compose.ui.geometry.Offset>>,
+) {
+    val stroke = 1.4.dp.toPx()
+    drawCircle(color = color, radius = radius, center = center, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+    drawCircle(color = color.copy(alpha = color.alpha * 0.6f), radius = radius * 0.82f, center = center, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke * 0.6f))
+    drawCircle(color = color.copy(alpha = color.alpha * 0.35f), radius = radius * 1.14f, center = center, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke * 0.5f))
+    runes.forEachIndexed { index, rune ->
+        val angle = index * 0.7853982f + shimmer
+        val base = androidx.compose.ui.geometry.Offset(center.x + cos(angle) * radius, center.y + sin(angle) * radius)
+        val runeColor = color.copy(alpha = (color.alpha * (0.6f + 0.4f * sin(shimmer * 2f + index))).coerceIn(0f, 1f))
+        rune.forEach { point ->
+            drawLine(
+                color = runeColor,
+                start = base,
+                end = androidx.compose.ui.geometry.Offset(base.x + point.x * radius * 0.09f, base.y + point.y * radius * 0.09f),
+                strokeWidth = stroke,
+            )
+        }
+    }
+}
+
+private fun cos(v: Float): Float = kotlin.math.cos(v.toDouble()).toFloat()
+private fun sin(v: Float): Float = kotlin.math.sin(v.toDouble()).toFloat()
 
 /**
  * The picture for [kind], decoded off the main thread and held while the

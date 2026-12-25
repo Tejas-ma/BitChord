@@ -1888,4 +1888,8 @@
     <string name="desktop_sidebar_collapse">Collapse sidebar</string>
     <string name="desktop_sidebar_expand">Expand sidebar</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="shared_artwork_title" translatable="false">Share canvas and animated covers</string>
+    <string name="shared_artwork_subtitle" translatable="false">Approved lock-screen apps can read the current clip through a read-only provider and track-change broadcast. Off by default.</string>
+    <string name="shared_artwork_approve_target" translatable="false">Allow com.example.wallpaper</string>
+    <string name="shared_artwork_approve_target_subtitle" translatable="false">Approves the com.example.wallpaper app. It must also be signed with the same key and hold com.example.permission.TRACK.</string>
 </resources>
