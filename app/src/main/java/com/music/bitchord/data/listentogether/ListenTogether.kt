@@ -17,6 +17,8 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.listentogether.chat.ChatInbox
 import com.music.bitchord.data.listentogether.chat.SendResult
 import com.music.bitchord.data.listentogether.chat.parseChatFeatures
+import com.music.bitchord.data.listentogether.notify.ChatNotifier
+import com.music.bitchord.data.listentogether.notify.ChatUnreadTracker
 import com.music.bitchord.data.listentogether.invite.InviteLinks
 import com.music.bitchord.data.listentogether.keys.EncryptedRoomKeyStorage
 import com.music.bitchord.data.listentogether.servers.CreateOutcome
@@ -289,7 +291,10 @@ object ListenTogether {
     /** The signed server list state: Off, Ok or Failed. */
     val registryStatus: StateFlow<RegistryStatus> get() = registryClient?.status ?: registryStatusOff
 
+    /** Unread chat counts and the notification state of this party. */
+    val chatNotifications = ChatUnreadTracker(clock = SystemClock::elapsedRealtime, scope = scope)
     val chat = ChatInbox(scope = scope, onDiagnostic = ChatDiagnosticsLog::log)
+        .also { it.attachUnreadTracker(chatNotifications) }
 
     /**
      * A server the user has pointed this install at instead of the built-in one.
@@ -743,6 +748,7 @@ object ListenTogether {
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         chat.attachKeyStorage(EncryptedRoomKeyStorage(context)) { "${JamInviteLink.ORIGIN}/invite" }
         chat.purgeExpiredKeys()
+        ChatNotifier(appContext).observe(chatNotifications, scope)
         val rawSaved = prefs.getString(KEY_SERVER, null)?.trim().orEmpty()
         val normalizedSaved = when (val res = parseAndNormalizeServerUrl(rawSaved)) {
             is ServerUrlValidationResult.Valid -> res.normalizedUrl
@@ -814,6 +820,7 @@ object ListenTogether {
             foregroundObserverRegistered = true
             ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) { onAppForeground() }
+                override fun onStop(owner: LifecycleOwner) { chatNotifications.setAppForeground(false) }
             })
         }
     }
@@ -885,6 +892,7 @@ object ListenTogether {
     }
 
     fun onAppForeground() {
+        chatNotifications.setAppForeground(true)
         resume.onForeground(); serverPool?.onForeground()
         registryClient?.let { c -> if (c.lastRefreshAtMs == 0L || clock.nowMs() - c.lastRefreshAtMs > 43_200_000L) scope.launch { c.refresh(); serverPool?.setRegistryEntries(c.entries.value) } }
     }
@@ -1162,6 +1170,7 @@ object ListenTogether {
             _state.value = State()
             latency.setLive(false); latency.onDisconnected()
             chat.onLeave()
+            chatNotifications.onLeave()
             if (code != null && held != null) {
                 releaseStaleSlotOnServer(currentServer, code, held)
             }

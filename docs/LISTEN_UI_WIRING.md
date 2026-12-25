@@ -216,3 +216,103 @@ If the repository is public, do not commit the registry URL or keys (and do not 
 - **Translations:** `LocaleStringsTest` fails for any new English key missing from any `values-*` catalogue; `translatable="false"` is the only escape.
 - **Secrets:** never display or log room keys, `#k=` invite links, tokens, or server addresses; reuse `redact` and redacted `toString` models.
 - **Open questions:** chat tab or sheet; show key banner for old servers; show disabled servers in the list; ambiguous code routing: server picker or prefer the current reliable server; how `LISTEN_TOGETHER_SERVERS` merges with the legacy single server on upgrade?
+
+## 11. Chat notifications
+
+The engine, the notifier and the tracker are in source. The screen work is not: no composable reads the badge yet, and no setting exposes the switches. This section says what the owner must wire.
+
+### What to observe
+
+- `ListenTogether.chat.unreadCount` (`ChatInbox`, backed by `ChatUnreadTracker`): a `StateFlow<Int>` for the in-app badge. It counts other people's messages only while the chat is not visible, and it counts a muted party too.
+- `ChatInbox.messages` stays the list the chat sheet draws. A message is not marked read by drawing it; only the calls below clear the count.
+
+### What to call
+
+| When | Call |
+| --- | --- |
+| The chat sheet opens | `ListenTogether.chat.setChatVisible(true)` |
+| The chat sheet closes or leaves the composition | `ListenTogether.chat.setChatVisible(false)` |
+| The user reads the list (e.g. the sheet pauses, or a "mark read" action) | `ListenTogether.chat.markAllRead()` |
+| The user mutes this party | `ListenTogether.chatNotifications.muteParty(code, true/false)` |
+| The user changes the switches | `ChatNotificationPrefs(context).enabled = ...` / `.showText = ...` |
+
+`setChatVisible(true)` also marks everything read. Leaving the party clears the tracker (`ListenTogether.leaveParty`), and so does going to the foreground or opening the chat.
+
+### Settings the owner should expose
+
+1. **Chat notifications** on or off (`chat_notifications_enabled`, default on) — the master switch.
+2. **Show message text** on or off (`chat_notification_show_text`, default off). With it off every line reads "Alex sent a message".
+3. **Mute this party** — in memory only, per party code; a muted party still shows the in-app badge and never posts a notification.
+
+`ChatNotificationPrefs` reads and writes both switches in `bitchord_listen_together.xml`, which `app/src/main/res/xml/backup_rules.xml:32` and `app/src/main/res/xml/data_extraction_rules.xml:25,56` already exclude from cloud backup and device transfer. Never add message content to that file; the notifier never does.
+
+### Permission on Android 13 and newer
+
+`POST_NOTIFICATIONS` is already declared (`app/src/main/AndroidManifest.xml:22`), so no manifest change is needed. The system still asks the user, and on Android 13+ the app must request it at runtime before anything shows:
+
+```kotlin
+// Ask once, from the Listen Together settings, with the usual rememberLauncherForActivityResult.
+val allowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !allowed) {
+    requestPermission(Manifest.permission.POST_NOTIFICATIONS)
+}
+```
+
+`ChatNotifier.notificationsAllowed()` is the same check, for code that already holds a notifier. The notifier itself never asks: it simply posts nothing while the answer is no. Suggested strings: `listen_chat_permission_title` "Party chat notifications", `listen_chat_permission_body` "Get a notification when someone writes in your party.", `listen_chat_permission_action` "Allow".
+
+### The tap: `open_chat_party`
+
+The notification opens the launcher activity with `Intent` extra `open_chat_party=<party code>` (`ChatNotifier.EXTRA_OPEN_CHAT_PARTY`). The app does not read that extra today.
+
+Owner-only changes found (read, not edited):
+
+- `app/src/main/java/com/music/bitchord/MainActivity.kt:482` `onCreate` already consumes deep links at lines 488-491 (`PlayerDeepLink`, `JamInviteLink`, `MusicLink`). Read `open_chat_party` there and open the party screen with that code.
+- `app/src/main/java/com/music/bitchord/MainActivity.kt:646` `onNewIntent` does the same at lines 651-653; because the activity is `singleTask`, the extra arrives here and not in `onCreate` when the app is already running.
+- The deep-link filters are `bitchord://party` (`app/src/main/AndroidManifest.xml:302-310`) and the verified `https://bitchord.kushagrasingh.in` link (292-300). A notification tap needs no filter: it targets the class directly.
+
+Suggested shape, beside the other three:
+
+```kotlin
+ChatOpenRequest.consume(intent) // reads getStringExtra("open_chat_party"), keeps it in a StateFlow
+```
+
+Then open Listen Together with that party once the screen can do a named-server join (section 5). Do not put the code in a log line.
+
+### The text constants
+
+`ChatNotificationTexts` holds every English string, so the new package needs no resources. Move each to `res/values/strings.xml` and every `values-*` catalogue (see section 7):
+
+| Constant | English | Suggested string name |
+| --- | --- | --- |
+| `CHANNEL_NAME` | Party chat | `listen_chat_channel_name` |
+| `CHANNEL_DESCRIPTION` | Messages from people in your Listen Together party | `listen_chat_channel_description` |
+| `TITLE` | Party chat | `listen_chat_title` |
+| `LOCK_SCREEN_TEXT` | New message | `listen_chat_lock_screen` |
+| `LINE_WITHOUT_TEXT` | %1$s sent a message | `listen_chat_line_hidden` |
+| `LINE_WITH_TEXT` | %1$s: %2$s | `listen_chat_line_text` |
+| `SENDER_UNKNOWN` | Someone | `listen_chat_sender_unknown` |
+| `COUNT_ONE` | 1 new message | `listen_chat_count_one` |
+| `COUNT_MANY` | %1$d new messages | `listen_chat_count_many` |
+
+The channel is `listen_chat`, importance `DEFAULT`, small icon `R.drawable.ic_notification_logo` — the icon every other notification in the app uses (`data/webdav/WebDavUploadNotifications.kt:48,64`). The notification is `MessagingStyle`, category `message`, `setOnlyAlertOnce(true)`, `setAutoCancel(true)`, visibility `PRIVATE`, with a public version that shows only "New message".
+
+### When a notification arrives and when it does not
+
+A notification appears only when all of these hold: notifications are on, the party is not muted, the app is **not** in the foreground, and at least one message is unread. The first message after a quiet period posts at once; later ones are batched into one update per 2 s.
+
+Never: a message from yourself, a key-sharing frame, a rejected frame, a message while the chat sheet is on screen, a message while the app is in the foreground, a message in a muted party. An unreadable message (no key yet) notifies once as "Alex sent a message" and is not shown again when it becomes readable.
+
+How long the socket lives (this decides what can arrive at all): the party socket is owned by the process, not a screen (`ListenTogether.init` runs from `BitChordApplication.kt:202`, the loop is `ListenTogether.kt` `runSocketLoop`). Two things keep it up in the background:
+
+1. **Playback.** `PlaybackService` (`playback/PlaybackService.kt:357`) is a media3 `MediaLibraryService` and runs as a foreground service while music plays. It starts `PartySync` (`PlaybackService.kt:2330`), whose 700 ms ticker calls `ListenTogether.ensureConnected()` (`playback/PartySync.kt:231`) — so a dropped socket is put back with no screen and no user action.
+2. **The party itself.** `ListenTogether` reconnects with jittered backoff up to 30 s while the process lives (`runSocketLoop`).
+
+So: while music plays the connection is expected to survive — playback holds the foreground service and the process. With **no music playing** there is no foreground service, and Android may stop the process at any time (Doze, App Standby, memory pressure, or the user swiping the task away with "stop on task removed" on — `PlaybackService.onTaskRemoved`, `PlaybackService.kt:9550-9562`, calls `stopSelf()`). Expect no chat notification in those conditions: nothing in this feature is stored, so nothing is replayed on the next start either. A future step, if the owner wants background chat with no playback, is a small foreground service — not part of this change.
+
+### Files
+
+- `data/listentogether/notify/ChatUnreadTracker.kt` (pure Kotlin): counts, mutes, coalescing, in-memory list.
+- `data/listentogether/notify/ChatNotificationPresenter.kt` (pure Kotlin): text model and `ChatNotificationTexts`.
+- `data/listentogether/notify/ChatNotifier.kt` (Android): the channel, the post and the cancel.
+- `data/listentogether/notify/ChatNotificationPrefs.kt` (Android): the two switches.
+- Hooks: `chat/ChatInbox.kt` (`unreadCount`, `setChatVisible`, `markAllRead`, calls the tracker after an append) and `ListenTogether.kt` (creates the tracker and the notifier, feeds foreground state, clears on leave).

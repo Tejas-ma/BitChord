@@ -21,6 +21,7 @@ import com.music.bitchord.data.listentogether.invite.InviteKeyResult
 import com.music.bitchord.data.listentogether.invite.InviteLinks
 import com.music.bitchord.data.listentogether.keys.RoomKeyManager
 import com.music.bitchord.data.listentogether.keys.RoomKeyStorage
+import com.music.bitchord.data.listentogether.notify.ChatUnreadTracker
 import com.music.bitchord.data.listentogether.keyshare.ChatFrameRequest
 import com.music.bitchord.data.listentogether.keyshare.DEFAULT_TIMING
 import com.music.bitchord.data.listentogether.keyshare.DistributionPolicy
@@ -160,6 +161,28 @@ class ChatInbox(
 
     private val _mode = MutableStateFlow(ChatMode.Encrypted)
     val mode: StateFlow<ChatMode> = _mode.asStateFlow()
+
+    private var unreadTracker: ChatUnreadTracker? = null
+    private val zeroUnread = MutableStateFlow(0)
+
+    /** Other people's messages since the chat was last read, for the in-app badge. */
+    val unreadCount: StateFlow<Int>
+        get() = unreadTracker?.unreadCount ?: zeroUnread
+
+    /** Wires the unread tracker of this party; null detaches it. */
+    fun attachUnreadTracker(tracker: ChatUnreadTracker?) {
+        synchronized(lock) { unreadTracker = tracker }
+    }
+
+    /** The chat sheet started ([visible] true) or stopped being on screen. */
+    fun setChatVisible(visible: Boolean) {
+        unreadTracker?.setChatVisible(visible)
+    }
+
+    /** Marks every message read and drops the badge. */
+    fun markAllRead() {
+        unreadTracker?.markAllRead()
+    }
 
     private val _keyStatus = MutableStateFlow<KeyStatus>(KeyStatus.Idle)
 
@@ -554,6 +577,7 @@ class ChatInbox(
             _mode.value = ChatMode.Encrypted
             _availability.value = ChatAvailability.Unavailable
             _diagnostics.value = ChatWelcomeDiagnostics()
+            unreadTracker?.onLeave()
             if (oldAvailability != ChatAvailability.Unavailable) {
                 logChatDiagnostics(emptyList(), oldSummary, oldAvailability, ChatAvailability.Unavailable, "leave")
             }
@@ -828,12 +852,25 @@ class ChatInbox(
         val updated = _messages.value + message
         if (updated.size <= MAX_MESSAGES) {
             _messages.value = updated
+            notifyUnreadLocked(message)
             return
         }
         val kept = updated.takeLast(MAX_MESSAGES)
         _messages.value = kept
         val keptIds = kept.mapTo(HashSet()) { it.localId }
         pending.keys.retainAll(keptIds)
+        notifyUnreadLocked(message)
+    }
+
+    /**
+     * Hands one appended message to the unread tracker.
+     *
+     * Only a freshly appended frame gets here, so a message that turns readable
+     * later (see [decryptRetainedLocked]) is never counted or notified twice.
+     */
+    private fun notifyUnreadLocked(message: ChatMessage) {
+        val code = partyCode ?: return
+        unreadTracker?.onMessage(message, code)
     }
 
     private fun recomputeAvailabilityLocked(): ChatAvailability {
