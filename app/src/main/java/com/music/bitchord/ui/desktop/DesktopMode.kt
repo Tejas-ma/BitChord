@@ -124,3 +124,17 @@ fun nightModeChanged(uiModeBefore: Int, uiModeAfter: Int): Boolean {
     val after = uiModeAfter and Configuration.UI_MODE_NIGHT_MASK
     return before != after
 }
+
+/**
+ * True only for a pure day/night switch, which is the one change the activity
+ * still rebuilds for.
+ *
+ * A DeX or dock switch changes the UI *type* as well, and the shell follows
+ * that live. Calling `recreate()` there restarted the whole app on every DeX
+ * toggle — the entrance clip played again, and it looked like the app closing.
+ * A night change with the type unchanged keeps the old rebuild.
+ */
+fun shouldRecreateForNightMode(uiModeBefore: Int, uiModeAfter: Int): Boolean =
+    nightModeChanged(uiModeBefore, uiModeAfter) &&
+        (uiModeBefore and Configuration.UI_MODE_TYPE_MASK) ==
+        (uiModeAfter and Configuration.UI_MODE_TYPE_MASK)

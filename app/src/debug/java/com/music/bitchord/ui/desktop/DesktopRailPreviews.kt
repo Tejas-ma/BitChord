@@ -109,6 +109,31 @@ private fun RailCollapsedDarkPreview() {
     RailPreview(expanded = false, dark = true, withPage = false)
 }
 
+@Preview(name = "Rail expanded, selected row with a low-contrast accent, dark", widthDp = 240, heightDp = 480, showBackground = true)
+@Composable
+private fun RailExpandedLowContrastAccentPreview() {
+    // The selected row's glyph must stay visible even when the theme's accent
+    // is see-through or close to the row's wash: the tint falls back to the
+    // theme's text colour instead of vanishing.
+    val hostile = com.music.bitchord.themes.MobileThemes.DEFAULT.copy(primary = 0x00FFFFFFL)
+    BitChordTheme(darkTheme = true, mobileTheme = hostile) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            Row(Modifier.fillMaxSize()) {
+                DesktopRail(
+                    items = PreviewItems,
+                    selectedIndex = 0,
+                    onSelected = {},
+                    onActiveItemTap = {},
+                    expanded = true,
+                    onToggleExpanded = {},
+                    onOpenSettings = {},
+                    animateTransitions = false,
+                )
+            }
+        }
+    }
+}
+
 @Preview(name = "DeX shell, light", widthDp = 1000, heightDp = 640, showBackground = true)
 @Composable
 private fun DexShellLightPreview() {

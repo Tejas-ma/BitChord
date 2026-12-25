@@ -136,6 +136,59 @@ class DesktopModeTest {
     }
 
     @Test
+    fun aDeskToggleGoesBothWaysAndNeverSticks() {
+        // DeX on: the monitor window, desk UI type, wide.
+        val dexWidth = 1000
+        var shell = shellMode(
+            previous = false,
+            desktopLike = isDesktopLike(desk, dexWidth),
+            widthDp = dexWidth,
+        )
+        assertTrue(shell)
+        // DeX off: the app is back on the phone, narrow, no desk bit. The
+        // shell must come back even though it was told "previous = desktop".
+        val phoneWidth = 412
+        shell = shellMode(
+            previous = shell,
+            desktopLike = isDesktopLike(normal, phoneWidth),
+            widthDp = phoneWidth,
+        )
+        assertFalse(shell)
+        // Rapid toggles in one session: on, off, on, off — no latch either way.
+        repeat(3) {
+            shell = shellMode(previous = shell, desktopLike = isDesktopLike(desk, dexWidth), widthDp = dexWidth)
+            assertTrue("DeX on must draw the rail, run $it", shell)
+            shell = shellMode(previous = shell, desktopLike = isDesktopLike(normal, phoneWidth), widthDp = phoneWidth)
+            assertFalse("DeX off must drop the rail, run $it", shell)
+        }
+    }
+
+    @Test
+    fun aNarrowDeskWindowKeepsThePhoneShell() {
+        // A small free-form DeX window is still a window, not a monitor: the
+        // width rule decides, exactly as it does for any other window.
+        assertTrue(isDesktopLike(desk, 412))
+        assertFalse(shellMode(previous = false, desktopLike = true, widthDp = 412))
+        assertTrue(shellMode(previous = false, desktopLike = true, widthDp = 1000))
+    }
+
+    @Test
+    fun aDeskToggleNeverRecreatesTheActivity() {
+        val deskDark = desk or Configuration.UI_MODE_NIGHT_YES
+        val normalDark = normal or Configuration.UI_MODE_NIGHT_YES
+        val normalLight = normal or Configuration.UI_MODE_NIGHT_NO
+        // The type changed with the night bit (or without it): the shell
+        // follows live, and recreating here is what looked like a close.
+        assertFalse(shouldRecreateForNightMode(normalDark, deskDark))
+        assertFalse(shouldRecreateForNightMode(deskDark, normalDark))
+        assertFalse(shouldRecreateForNightMode(normalLight, deskDark))
+        // A pure day/night switch still rebuilds, exactly as before.
+        assertTrue(shouldRecreateForNightMode(normalLight, normalDark))
+        assertTrue(shouldRecreateForNightMode(normalDark, normalLight))
+        assertFalse(shouldRecreateForNightMode(normalDark, normalDark))
+    }
+
+    @Test
     fun dialogsAreCappedOnlyOnDesktop() {
         assertEquals(640f, dialogMaxWidth(desktopShell = true).value, 0f)
         assertEquals(Dp.Unspecified, dialogMaxWidth(desktopShell = false))

@@ -9,6 +9,9 @@
  */
 package com.music.bitchord.ui.desktop
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,11 +37,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
@@ -47,6 +54,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import com.music.bitchord.R
 
 /**
@@ -117,6 +125,17 @@ private object RailTokens {
 
     /** Android's minimum touch target; the desktop row is 32dp tall. */
     val MinTouchTarget = 48.dp
+
+    /**
+     * How long the rail takes to open or fold. A desktop panel slides over a
+     * quarter of a second or so; anything shorter reads as a snap, anything
+     * longer as a wait. The width, the row padding and the label's opacity all
+     * run off this one number so they cannot drift apart.
+     */
+    const val EXPAND_MS = 280
+
+    /** The least contrast the chosen glyph needs against its row. */
+    const val MIN_ICON_CONTRAST = 3f
 }
 
 /**
@@ -147,9 +166,14 @@ private fun railDivider(): Color = MaterialTheme.colorScheme.outline
  * Wide windows show the label, narrower ones only the icon. The window decides
  * until the user presses the fold control; from then on the user's choice wins.
  *
+ * Folding is a transition, not a swap: one animated fraction drives the width,
+ * the row padding and the label's opacity together, so the labels fade into the
+ * room the rail is taking for them. [animateTransitions] false is the reduce
+ * animation setting, and makes the same trip in no time at all.
+ *
  * A pointer is not assumed: the desktop reveals its rows under a hover, but a
  * finger has no hover, so nothing here waits for one. The selected row is the
- * only row that is filled.
+ * only row that is filled, and its glyph is always drawn.
  */
 @Composable
 fun DesktopRail(
@@ -162,16 +186,31 @@ fun DesktopRail(
     onToggleExpanded: () -> Unit = {},
     settingsSelected: Boolean = false,
     onOpenSettings: (() -> Unit)? = null,
+    animateTransitions: Boolean = true,
 ) {
     val background = railBackground()
     val divider = railDivider()
-    val width = railWidth(expanded)
-    val horizontal = if (expanded) RailTokens.PaddingExpanded else RailTokens.PaddingCollapsed
+    val fraction by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = if (animateTransitions) RailTokens.EXPAND_MS else 0,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "railExpandedFraction",
+    )
+    val width = lerp(DesktopShell.RAIL_COMPACT_WIDTH, DesktopShell.RAIL_WIDTH, fraction)
+    val horizontal = lerp(RailTokens.PaddingCollapsed, RailTokens.PaddingExpanded, fraction)
+    val topPadding = lerp(10.dp, 16.dp, fraction)
+    val bottomPadding = lerp(8.dp, 12.dp, fraction)
+    // While the labels are fading the rail still needs their width, so they are
+    // drawn until the fade has finished rather than dropped on the first frame.
+    val showLabels = fraction > 0.01f
 
     Box(
         modifier = modifier
             .width(width)
             .fillMaxHeight()
+            .clipToBounds()
             .background(background),
     ) {
         Column(
@@ -180,14 +219,18 @@ fun DesktopRail(
                 .padding(
                     start = horizontal,
                     end = horizontal,
-                    top = if (expanded) 16.dp else 10.dp,
-                    bottom = if (expanded) 12.dp else 8.dp,
+                    top = topPadding,
+                    bottom = bottomPadding,
                 ),
         ) {
             // The mark and the fold control, as one row: the desktop puts the
             // chevron here rather than in a row of its own at the foot, so the
             // rail's last row is a destination like any other.
-            RailBrandRow(expanded = expanded, onToggle = onToggleExpanded)
+            RailBrandRow(
+                fraction = fraction,
+                showLabels = showLabels,
+                onToggle = onToggleExpanded,
+            )
             Spacer(Modifier.height(RailTokens.SectionGap))
 
             items.forEachIndexed { index, item ->
@@ -195,7 +238,9 @@ fun DesktopRail(
                     icon = item.icon,
                     label = item.label,
                     selected = index == selectedIndex && !settingsSelected,
-                    expanded = expanded,
+                    fraction = fraction,
+                    showLabels = showLabels,
+                    backdrop = background,
                     role = Role.Tab,
                     onClick = {
                         if (index == selectedIndex && !settingsSelected) {
@@ -215,7 +260,9 @@ fun DesktopRail(
                     icon = Icons.Rounded.Settings,
                     label = stringResource(R.string.settings),
                     selected = settingsSelected,
-                    expanded = expanded,
+                    fraction = fraction,
+                    showLabels = showLabels,
+                    backdrop = background,
                     role = Role.Button,
                     onClick = { if (!settingsSelected) onOpenSettings() },
                 )
@@ -241,8 +288,13 @@ fun DesktopRail(
  * is something for it to fold.
  */
 @Composable
-private fun RailBrandRow(expanded: Boolean, onToggle: () -> Unit) {
+private fun RailBrandRow(
+    fraction: Float,
+    showLabels: Boolean,
+    onToggle: () -> Unit,
+) {
     val ink = MaterialTheme.colorScheme.onSurface
+    val expanded = showLabels
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -255,32 +307,33 @@ private fun RailBrandRow(expanded: Boolean, onToggle: () -> Unit) {
                 role = Role.Button,
                 onClick = onToggle,
             )
-            .padding(horizontal = if (expanded) 6.dp else 0.dp),
+            .padding(horizontal = lerp(0.dp, 6.dp, fraction)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (expanded) Arrangement.Start else Arrangement.Center,
     ) {
-                    Image(
-                painter = painterResource(R.drawable.ic_logo),
-                contentDescription = stringResource(R.string.app_name),
-                colorFilter = ColorFilter.tint(ink.copy(alpha = 0.9f)),
-                modifier = Modifier.size(RailTokens.BrandMarkWidth, RailTokens.BrandMarkHeight),
-            )
-            if (expanded) {
-                Spacer(Modifier.width(RailTokens.BrandLabelGap))
-                Text(
-                    text = stringResource(R.string.app_name),
+        Image(
+            painter = painterResource(R.drawable.ic_logo),
+            contentDescription = stringResource(R.string.app_name),
+            colorFilter = ColorFilter.tint(ink.copy(alpha = 0.9f)),
+            modifier = Modifier.size(RailTokens.BrandMarkWidth, RailTokens.BrandMarkHeight),
+        )
+        if (showLabels) {
+            Spacer(Modifier.width(lerp(0.dp, RailTokens.BrandLabelGap, fraction)))
+            Text(
+                text = stringResource(R.string.app_name),
                 color = ink.copy(alpha = 0.9f),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.graphicsLayer { alpha = fraction },
             )
             Spacer(Modifier.weight(1f))
             Icon(
                 imageVector = Icons.Rounded.ChevronLeft,
                 contentDescription = stringResource(R.string.desktop_sidebar_collapse),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(RailTokens.BrandChevron),
+                modifier = Modifier.graphicsLayer { alpha = fraction }.size(RailTokens.BrandChevron),
             )
         }
     }
@@ -290,46 +343,80 @@ private fun RailBrandRow(expanded: Boolean, onToggle: () -> Unit) {
  * One destination: glyph over label when there is room, glyph alone when there
  * is not. The accent marks the one that is open; everything else is the muted
  * ink, which is how the desktop separates the two without a second colour.
+ *
+ * The glyph is drawn for every row, selected or not, expanded or folded —
+ * selection changes the wash behind it and the tint, never whether it is there.
+ * The tint is kept opaque and checked against the row it sits on: a theme whose
+ * accent matches the selected wash, or carries its own alpha, falls back to the
+ * theme's text colour instead of vanishing into the row.
  */
 @Composable
 private fun RailRow(
     icon: ImageVector,
     label: String,
     selected: Boolean,
-    expanded: Boolean,
+    fraction: Float,
+    showLabels: Boolean,
+    backdrop: Color,
     role: Role,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val wash = scheme.onSurface.copy(alpha = RailTokens.SELECTED_WASH)
+    val selectedBackdrop = lerp(backdrop, scheme.onSurface, RailTokens.SELECTED_WASH)
+    val iconTint = if (selected) {
+        readableTint(scheme.primary, scheme.onSurface, selectedBackdrop)
+    } else {
+        scheme.onSurfaceVariant.copy(alpha = 1f)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = RailTokens.MinTouchTarget)
             .clip(RailTokens.RowShapeExpanded)
-            .background(if (selected) scheme.onSurface.copy(alpha = RailTokens.SELECTED_WASH) else Color.Transparent)
+            .background(if (selected) wash else Color.Transparent)
             .clickable(role = role, onClick = onClick)
             .padding(
-                horizontal = if (expanded) RailTokens.RowPaddingHorizontal else 0.dp,
+                horizontal = lerp(0.dp, RailTokens.RowPaddingHorizontal, fraction),
                 vertical = RailTokens.RowPaddingVertical,
             ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (expanded) Arrangement.Start else Arrangement.Center,
+        horizontalArrangement = if (showLabels) Arrangement.Start else Arrangement.Center,
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = if (expanded) null else label,
-            tint = if (selected) scheme.primary else scheme.onSurfaceVariant,
+            contentDescription = if (showLabels) null else label,
+            tint = iconTint,
             modifier = Modifier.size(RailTokens.IconSize),
         )
-        if (expanded) {
-            Spacer(Modifier.width(RailTokens.IconLabelGap))
+        if (showLabels) {
+            Spacer(Modifier.width(lerp(0.dp, RailTokens.IconLabelGap, fraction)))
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.graphicsLayer { alpha = fraction },
             )
         }
     }
+}
+
+/**
+ * [preferred] kept fully opaque, or [fallback] when it would not stand out
+ * from [backdrop]. Never transparent: an accent with a zero alpha in it must
+ * not erase the glyph it tints.
+ */
+private fun readableTint(preferred: Color, fallback: Color, backdrop: Color): Color {
+    val accent = preferred.copy(alpha = 1f)
+    val contrast = contrastRatio(accent, backdrop)
+    return if (contrast >= RailTokens.MIN_ICON_CONTRAST) accent else fallback.copy(alpha = 1f)
+}
+
+/** The WCAG contrast ratio of two colours, 1.0 to 21.0. */
+private fun contrastRatio(a: Color, b: Color): Float {
+    val la = a.luminance()
+    val lb = b.luminance()
+    return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f)
 }

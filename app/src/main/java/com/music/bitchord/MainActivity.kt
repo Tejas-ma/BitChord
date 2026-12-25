@@ -25,6 +25,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -479,9 +481,38 @@ internal fun <T> loadedWhole(songs: List<T>, continuation: String?): List<T> =
 
 
 class MainActivity : AppCompatActivity() {
+
+    /**
+     * The UI mode this activity last saw, in a snapshot state so the shell
+     * recomposes when it changes.
+     *
+     * The desktop shell reads this rather than Compose's `LocalConfiguration`.
+     * That local is a copy taken when the composition's view last heard about
+     * a configuration change, and a DeX switch can reach the activity without
+     * reaching that view — which left the desktop chrome stuck on after DeX
+     * had been turned off. The activity is told directly (see
+     * [onConfigurationChanged]) and re-reads the live configuration on resume.
+     */
+    private val liveUiMode = androidx.compose.runtime.mutableIntStateOf(0)
+
+    /** The last whole configuration seen, for the DeX delta log only. */
+    private var lastConfig = Configuration()
+
+    /**
+     * Takes the activity's current configuration as the truth.
+     *
+     * Called from [onCreate], [onResume] and [onConfigurationChanged], so a
+     * change that never reaches the view still reaches the shell.
+     */
+    private fun rememberConfiguration(config: Configuration) {
+        liveUiMode.intValue = config.uiMode
+        lastConfig = Configuration(config)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         com.music.bitchord.data.Startup.mark("startup: activity onCreate")
         super.onCreate(savedInstanceState)
+        rememberConfiguration(resources.configuration)
         enableEdgeToEdge()
         // Before the composition, so a cold launch from a widget's artwork has
         // the request already standing by the time BitChordApp first reads it.
@@ -579,6 +610,7 @@ class MainActivity : AppCompatActivity() {
                             windowWidth = maxWidth,
                             windowHeight = maxHeight,
                             appBackdrop = appBackdrop,
+                            uiMode = liveUiMode.intValue,
                         )
                     }
                 }
@@ -609,11 +641,39 @@ class MainActivity : AppCompatActivity() {
      * still needs a rebuild is day/night, because the theme is read from the
      * resources once at start. Everything else is recomposed.
      */
+    override fun onResume() {
+        super.onResume()
+        // DeX can settle the window without a configuration callback reaching
+        // this activity. Resume is the one moment the window is known to be up
+        // to date, so the detection is refreshed here as well.
+        rememberConfiguration(resources.configuration)
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
-        // Read the old mode before super updates the resources.
-        val before = resources.configuration.uiMode
+        // The old mode is the one this activity stored last, not whatever
+        // `resources.configuration` says now: the resources can already be the
+        // new configuration by the time this runs, and comparing those two
+        // would never see a night change at all.
+        val beforeUiMode = liveUiMode.intValue
+        val before = lastConfig
+        rememberConfiguration(newConfig)
         super.onConfigurationChanged(newConfig)
-        if (com.music.bitchord.ui.desktop.nightModeChanged(before, newConfig.uiMode)) {
+        // One line for the owner to read in logcat while toggling DeX: the
+        // fields a dock actually changes, old -> new. Debug builds only.
+        com.music.bitchord.data.DebugLog.d(
+            "DesktopMode",
+            "config: uiMode $beforeUiMode->${newConfig.uiMode} " +
+                "density ${before.densityDpi}->${newConfig.densityDpi} " +
+                "size ${before.screenWidthDp}x${before.screenHeightDp}->" +
+                "${newConfig.screenWidthDp}x${newConfig.screenHeightDp} " +
+                "keyboard ${before.keyboard}->${newConfig.keyboard} " +
+                "navigation ${before.navigation}->${newConfig.navigation} " +
+                "touchscreen ${before.touchscreen}->${newConfig.touchscreen}",
+        )
+        // A day/night switch needs the resources rebuilt; a DeX switch does
+        // not, and recreating there is what made toggling DeX look like the
+        // app closing and starting again. See shouldRecreateForNightMode.
+        if (com.music.bitchord.ui.desktop.shouldRecreateForNightMode(beforeUiMode, newConfig.uiMode)) {
             recreate()
         }
     }
@@ -670,6 +730,12 @@ private fun BitChordApp(
      */
     windowHeight: Dp,
     appBackdrop: LayerBackdrop,
+    /**
+     * The activity's own UI mode, from the activity rather than from Compose's
+     * `LocalConfiguration`: it is what decides the desktop shell, and it must
+     * follow DeX both ways. See `MainActivity.liveUiMode`.
+     */
+    uiMode: Int,
     viewModel: MainViewModel = viewModel(),
 ) {
     val context = LocalContext.current
@@ -1619,10 +1685,11 @@ private fun BitChordApp(
     // boundary does not flip the layout back and forth. Never from the phone's
     // own bar: one tree, two chromes.
     val userShell by AppSettings.userShell.collectAsStateWithLifecycle()
-    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val windowDp = windowWidth.value.toInt()
-    val desktopLike = remember(configuration.uiMode, windowDp) {
-        com.music.bitchord.ui.desktop.isDesktopLike(configuration.uiMode, windowDp)
+    // [uiMode] is the activity's own, refreshed on every configuration change
+    // and on resume — never a value cached once at startup.
+    val desktopLike = remember(uiMode, windowDp) {
+        com.music.bitchord.ui.desktop.isDesktopLike(uiMode, windowDp)
     }
     var desktopShell by remember {
         mutableStateOf(
@@ -3433,6 +3500,9 @@ private fun BitChordApp(
                 onToggleExpanded = { railPinned = if (railIsExpanded) 2 else 1 },
                 settingsSelected = route == AppRoute.Settings,
                 onOpenSettings = { navigator.push(AppRoute.Settings) },
+                // Folding is a transition unless the user asked for less
+                // motion, in which case it keeps the same shapes but no time.
+                animateTransitions = !reducePlayerMotion,
             )
         }
 
@@ -3448,7 +3518,17 @@ private fun BitChordApp(
             CompositionLocalProvider(
                 com.music.bitchord.ui.components.LocalDesktopContentHeader provides desktopShell,
             ) {
-            if (desktopShell) desktopRail()
+            // The shell switch itself: the rail slides in from the edge and
+            // fades in, rather than the page jumping sideways by its width.
+            // Reduced motion keeps the slide but gives it no duration.
+            val shellMotionMs = if (reducePlayerMotion) 0 else 280
+            AnimatedVisibility(
+                visible = desktopShell,
+                enter = fadeIn(tween(shellMotionMs, easing = FastOutSlowInEasing)) +
+                    slideInHorizontally(tween(shellMotionMs, easing = FastOutSlowInEasing)) { -it },
+                exit = fadeOut(tween(shellMotionMs, easing = FastOutSlowInEasing)) +
+                    slideOutHorizontally(tween(shellMotionMs, easing = FastOutSlowInEasing)) { -it },
+            ) { desktopRail() }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 AnimatedContent(
                     // Whatever is on top of the back stack — see [AppNavigator].

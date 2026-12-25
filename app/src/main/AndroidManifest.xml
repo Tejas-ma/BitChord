@@ -184,7 +184,7 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:resizeableActivity="true"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|touchscreen|density|uiMode"
             android:theme="@style/Theme.BitChord">
             <!-- DeX opens the app in a free window this size, rather than at
                  the phone's shape stretched over the monitor. -->
