@@ -134,7 +134,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.input.pointer.awaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -1093,7 +1092,6 @@ private fun BitChordApp(
 
     // The bars follow the content being painted. With a .bitlook theme that is
     // the theme's own systemBars flags, not the OS dark-mode toggle.
-    val mobileTheme by com.music.bitchord.data.themes.MobileThemeStore.active.collectAsStateWithLifecycle()
     val barContentHidden = !showNowPlaying && route != AppRoute.Replay && replayStory == null && !onboardingVisible
     val lightBars = mobileTheme?.lightStatusBarIcons ?: !darkTheme
     val lightNavBar = mobileTheme?.lightNavBarIcons ?: !darkTheme
