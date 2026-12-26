@@ -1799,4 +1799,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">애니메이션 아트워크 서버</string>
+    <string name="m8tec_canvas_server_subtitle">추가 커버에 사용되는 Apple Music 애니메이션 아트워크 서비스. 자체 호스트를 위해 자신의 서버를 가리킵니다.</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">서버에 연결할 수 없습니다.</string>
+    <string name="m8tec_canvas_reset">공개 서버로 재설정</string>
+    <string name="offline_covers">오프라인 애니메이션 커버</string>
+    <string name="offline_covers_storage">%1$s 사용됨</string>
+    <string name="fetch_offline_covers">표지 가져오기</string>
+    <string name="fetching_offline_covers">가져오는 중…</string>
+    <string name="offline_covers_blocked">이제 캔버스 다운로드에 네트워크가 허용되지 않습니다.</string>
+    <string name="offline_covers_done">표지 %1$d개를 저장했습니다. %2$d개는 이미 존재하며, %3$d개는 실패했습니다.</string>
 </resources>

@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">ანიმაციური ნამუშევრების სერვერი</string>
+    <string name="m8tec_canvas_server_subtitle">Apple Music-ის ანიმაციური ნამუშევრების სერვისი გამოიყენება დამატებითი ქავერებისთვის. მიუთითეთ ის თქვენს საკუთარ სერვერზე, რომ თვითჰოსტი იყოს</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">სერვერთან დაკავშირება ვერ მოხერხდა</string>
+    <string name="m8tec_canvas_reset">გადატვირთეთ საჯარო სერვერზე</string>
+    <string name="offline_covers">ოფლაინ ანიმაციური ქავერები</string>
+    <string name="offline_covers_storage">გამოყენებულია %1$s</string>
+    <string name="fetch_offline_covers">მოიტანეთ გადასაფარებლები</string>
+    <string name="fetching_offline_covers">მიმდინარეობს მიღება…</string>
+    <string name="offline_covers_blocked">ქსელი ახლა დაუშვებელია ტილოების ჩამოტვირთვებისთვის</string>
+    <string name="offline_covers_done">შენახულია %1$d ყდა, %2$d უკვე იმყოფება, %3$d ვერ მოხერხდა</string>
 </resources>

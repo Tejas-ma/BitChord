@@ -1698,4 +1698,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">متحرڪ آرٽ ورڪ سرور</string>
+    <string name="m8tec_canvas_server_subtitle">ايپل ميوزڪ اينيميٽڊ آرٽ ورڪ سروس استعمال ڪئي وئي اضافي ڪپڙا لاءِ. ان کي پوائنٽ ڪريو پنھنجي سرور تي خود ميزبان ڏانھن</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">سرور تائين پهچي نه سگهيو</string>
+    <string name="m8tec_canvas_reset">عوامي سرور ڏانهن ري سيٽ ڪريو</string>
+    <string name="offline_covers">آف لائن متحرڪ ڪپڙا</string>
+    <string name="offline_covers_storage">%1$s استعمال ٿيل</string>
+    <string name="fetch_offline_covers">ڪپڙا آڻيو</string>
+    <string name="fetching_offline_covers">حاصل ڪري رهيو آهي…</string>
+    <string name="offline_covers_blocked">نيٽ ورڪ جي اجازت ناهي هاڻي ڪينواس ڊائون لوڊ ڪرڻ لاءِ</string>
+    <string name="offline_covers_done">محفوظ ٿيل %1$d ڪپڙا، %2$d اڳ ۾ ئي موجود، %3$d ناڪام ٿيا</string>
 </resources>

@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Сървър за анимирани произведения на изкуството</string>
+    <string name="m8tec_canvas_server_subtitle">Услуга за анимирани произведения на Apple Music, използвана за допълнителни корици. Насочете го към собствения си сървър за самостоятелно хостване</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Не можа да се достигне до сървъра</string>
+    <string name="m8tec_canvas_reset">Нулирайте към публичен сървър</string>
+    <string name="offline_covers">Офлайн анимирани корици</string>
+    <string name="offline_covers_storage">Използвано е %1$s</string>
+    <string name="fetch_offline_covers">Извличане на корици</string>
+    <string name="fetching_offline_covers">Извлича се...</string>
+    <string name="offline_covers_blocked">Мрежата не е разрешена за изтегляне на платна в момента</string>
+    <string name="offline_covers_done">Запазени %1$d корици, %2$d вече присъстват, %3$d неуспешни</string>
 </resources>

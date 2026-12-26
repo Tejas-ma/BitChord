@@ -1863,4 +1863,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Máy chủ tác phẩm nghệ thuật hoạt hình</string>
+    <string name="m8tec_canvas_server_subtitle">Dịch vụ tác phẩm nghệ thuật hoạt hình của Apple Music được sử dụng cho các bản cover bổ sung. Trỏ nó vào máy chủ của riêng bạn để tự lưu trữ</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Không thể truy cập máy chủ</string>
+    <string name="m8tec_canvas_reset">Đặt lại về máy chủ công cộng</string>
+    <string name="offline_covers">Bìa hoạt hình ngoại tuyến</string>
+    <string name="offline_covers_storage">%1$s đã được sử dụng</string>
+    <string name="fetch_offline_covers">Tìm bìa</string>
+    <string name="fetching_offline_covers">Đang tìm nạp…</string>
+    <string name="offline_covers_blocked">Mạng hiện không được phép tải xuống canvas</string>
+    <string name="offline_covers_done">Đã lưu %1$d bìa, %2$d đã có mặt, %3$d không thành công</string>
 </resources>

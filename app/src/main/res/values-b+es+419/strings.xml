@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Servidor de ilustraciones animadas</string>
+    <string name="m8tec_canvas_server_subtitle">Servicio de ilustraciones animadas de Apple Music utilizado para portadas adicionales. Apunte a su propio servidor para autohospedarse</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">No se pudo llegar al servidor</string>
+    <string name="m8tec_canvas_reset">Restablecer al servidor público</string>
+    <string name="offline_covers">Portadas animadas sin conexión</string>
+    <string name="offline_covers_storage">%1$s usados</string>
+    <string name="fetch_offline_covers">buscar portadas</string>
+    <string name="fetching_offline_covers">Atractivo…</string>
+    <string name="offline_covers_blocked">La red no está permitida para descargas de lienzos ahora</string>
+    <string name="offline_covers_done">%1$d portadas guardadas, %2$d ya están presentes, %3$d falló</string>
 </resources>

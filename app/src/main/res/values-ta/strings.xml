@@ -1698,4 +1698,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">அனிமேஷன் கலைப்படைப்பு சேவையகம்</string>
+    <string name="m8tec_canvas_server_subtitle">ஆப்பிள் மியூசிக் அனிமேஷன் கலைப்படைப்பு சேவை கூடுதல் அட்டைகளுக்குப் பயன்படுத்தப்படுகிறது. சுய-ஹோஸ்ட் செய்ய உங்கள் சொந்த சர்வரில் அதை சுட்டிக்காட்டவும்</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">சேவையகத்தை அடைய முடியவில்லை</string>
+    <string name="m8tec_canvas_reset">பொது சேவையகத்திற்கு மீட்டமைக்கவும்</string>
+    <string name="offline_covers">ஆஃப்லைன் அனிமேஷன் கவர்கள்</string>
+    <string name="offline_covers_storage">%1$s பயன்படுத்தப்பட்டது</string>
+    <string name="fetch_offline_covers">கவர்களை எடுக்கவும்</string>
+    <string name="fetching_offline_covers">எடுக்கிறது…</string>
+    <string name="offline_covers_blocked">கேன்வாஸ் பதிவிறக்கங்களுக்கு இப்போது நெட்வொர்க் அனுமதிக்கப்படவில்லை</string>
+    <string name="offline_covers_done">%1$d கவர்கள் சேமிக்கப்பட்டது, %2$d ஏற்கனவே உள்ளது, %3$d தோல்வியடைந்தது</string>
 </resources>

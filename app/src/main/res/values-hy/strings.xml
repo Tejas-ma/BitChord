@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Անիմացիոն արվեստի գործերի սերվեր</string>
+    <string name="m8tec_canvas_server_subtitle">Apple Music-ի անիմացիոն արվեստների ծառայություն, որն օգտագործվում է լրացուցիչ շապիկների համար: Ուղղեք այն ձեր սեփական սերվերի վրա, որպեսզի ինքնահոսթարկվի</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Չհաջողվեց հասնել սերվերին</string>
+    <string name="m8tec_canvas_reset">Վերականգնել հանրային սերվերին</string>
+    <string name="offline_covers">Անցանց անիմացիոն շապիկներ</string>
+    <string name="offline_covers_storage">Օգտագործված է %1$s</string>
+    <string name="fetch_offline_covers">Վերցրեք ծածկոցները</string>
+    <string name="fetching_offline_covers">Բերվում է…</string>
+    <string name="offline_covers_blocked">Ցանցն այժմ թույլատրված չէ կտավների ներբեռնման համար</string>
+    <string name="offline_covers_done">Պահված է %1$d շապիկ, %2$d արդեն առկա է, %3$d ձախողվեց</string>
 </resources>

@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Serveri i veprave të animuara të artit</string>
+    <string name="m8tec_canvas_server_subtitle">Shërbimi i veprave të animuara të Apple Music përdoret për kopertina shtesë. Drejtojeni atë në serverin tuaj për të vetë-strehuar</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Nuk arrita dot te serveri</string>
+    <string name="m8tec_canvas_reset">Rivendos te serveri publik</string>
+    <string name="offline_covers">Kopertina të animuara jashtë linje</string>
+    <string name="offline_covers_storage">%1$s është përdorur</string>
+    <string name="fetch_offline_covers">Merr kopertina</string>
+    <string name="fetching_offline_covers">Po merr…</string>
+    <string name="offline_covers_blocked">Rrjeti nuk lejohet për shkarkime të kanavacës tani</string>
+    <string name="offline_covers_done">%1$d kopertina të ruajtura, %2$d tashmë të pranishme, %3$d dështoi</string>
 </resources>

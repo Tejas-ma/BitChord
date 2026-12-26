@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Animuotų meno kūrinių serveris</string>
+    <string name="m8tec_canvas_server_subtitle">„Apple Music“ animuotų meno kūrinių paslauga, naudojama papildomiems viršeliams. Nukreipkite jį į savo serverį, kad galėtumėte savarankiškai priglobti</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Nepavyko pasiekti serverio</string>
+    <string name="m8tec_canvas_reset">Iš naujo nustatyti viešąjį serverį</string>
+    <string name="offline_covers">Animuoti viršeliai neprisijungus</string>
+    <string name="offline_covers_storage">Panaudota %1$s</string>
+    <string name="fetch_offline_covers">Atneškite dangčius</string>
+    <string name="fetching_offline_covers">Gaunama…</string>
+    <string name="offline_covers_blocked">Dabar tinklas neleidžiamas drobės atsisiuntimui</string>
+    <string name="offline_covers_done">Išsaugoti %1$d viršeliai, %2$d jau yra, %3$d nepavyko</string>
 </resources>

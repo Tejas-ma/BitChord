@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">አኒሜሽን የጥበብ ስራ አገልጋይ</string>
+    <string name="m8tec_canvas_server_subtitle">አፕል ሙዚቃ አኒሜሽን የስነጥበብ አገልግሎት ለተጨማሪ ሽፋኖች ያገለግላል። እራስን ለማስተናገድ በራስዎ አገልጋይ ላይ ይጠቁሙት።</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">አገልጋዩን ማግኘት አልተቻለም</string>
+    <string name="m8tec_canvas_reset">ወደ ይፋዊ አገልጋይ ዳግም አስጀምር</string>
+    <string name="offline_covers">ከመስመር ውጭ የታነሙ ሽፋኖች</string>
+    <string name="offline_covers_storage">%1$s ጥቅም ላይ ውሏል</string>
+    <string name="fetch_offline_covers">ሽፋኖችን አምጡ</string>
+    <string name="fetching_offline_covers">በማምጣት ላይ…</string>
+    <string name="offline_covers_blocked">አውታረ መረብ አሁን ለሸራ ማውረድ አይፈቀድም።</string>
+    <string name="offline_covers_done">የተቀመጡ %1$d ሽፋኖች፣ %2$d አስቀድሞ አለ፣ %3$d አልተሳካም።</string>
 </resources>

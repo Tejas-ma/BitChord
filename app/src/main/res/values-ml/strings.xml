@@ -1698,4 +1698,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">ആനിമേറ്റഡ് ആർട്ട് വർക്ക് സെർവർ</string>
+    <string name="m8tec_canvas_server_subtitle">അധിക കവറുകൾക്കായി ആപ്പിൾ മ്യൂസിക് ആനിമേറ്റഡ് ആർട്ട് വർക്ക് സേവനം ഉപയോഗിക്കുന്നു. സ്വയം-ഹോസ്റ്റിലേക്ക് നിങ്ങളുടെ സ്വന്തം സെർവറിലേക്ക് അത് പോയിൻ്റ് ചെയ്യുക</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">സെർവറിൽ എത്താൻ കഴിഞ്ഞില്ല</string>
+    <string name="m8tec_canvas_reset">പൊതു സെർവറിലേക്ക് പുനഃസജ്ജമാക്കുക</string>
+    <string name="offline_covers">ഓഫ്‌ലൈൻ ആനിമേറ്റഡ് കവറുകൾ</string>
+    <string name="offline_covers_storage">%1$s ഉപയോഗിച്ചു</string>
+    <string name="fetch_offline_covers">കവറുകൾ കൊണ്ടുവരിക</string>
+    <string name="fetching_offline_covers">ലഭ്യമാക്കുന്നു...</string>
+    <string name="offline_covers_blocked">ക്യാൻവാസ് ഡൗൺലോഡുകൾക്ക് ഇപ്പോൾ നെറ്റ്‌വർക്ക് അനുവദനീയമല്ല</string>
+    <string name="offline_covers_done">%1$d കവറുകൾ സംരക്ഷിച്ചു, %2$d ഇതിനകം നിലവിലുണ്ട്, %3$d പരാജയപ്പെട്ടു</string>
 </resources>

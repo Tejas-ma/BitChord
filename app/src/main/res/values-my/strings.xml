@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">ကာတွန်းလက်ရာ ဆာဗာ</string>
+    <string name="m8tec_canvas_server_subtitle">အပိုကာဗာများအတွက် Apple Music ကာတွန်းအနုပညာလက်ရာဝန်ဆောင်မှု။ ၎င်းကို သင့်ကိုယ်ပိုင်ဆာဗာတွင် ကိုယ်တိုင်လုပ်ဆောင်ရန် ညွှန်ပြပါ။</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">ဆာဗာသို့ မရောက်နိုင်ခဲ့ပါ။</string>
+    <string name="m8tec_canvas_reset">အများသူငှာ ဆာဗာသို့ ပြန်လည်သတ်မှတ်ပါ။</string>
+    <string name="offline_covers">အော့ဖ်လိုင်းကာတွန်းကာဗာများ</string>
+    <string name="offline_covers_storage">%1$s ကို အသုံးပြုခဲ့သည်။</string>
+    <string name="fetch_offline_covers">အကျိူးအဖုံးများ</string>
+    <string name="fetching_offline_covers">ရယူနေသည်...</string>
+    <string name="offline_covers_blocked">ယခု ကင်းဗတ်စ်ဒေါင်းလုဒ်များအတွက် ကွန်ရက်ကို ခွင့်မပြုပါ။</string>
+    <string name="offline_covers_done">%1$d ကာဗာများကို သိမ်းဆည်းထားပြီး၊ %2$d ရှိပြီးသား၊ %3$d မအောင်မြင်ပါ။</string>
 </resources>

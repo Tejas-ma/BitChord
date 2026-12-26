@@ -1698,4 +1698,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">एनिमेटेड कलाकृति सर्वर</string>
+    <string name="m8tec_canvas_server_subtitle">अतिरिक्तकवरस्य कृते उपयुज्यते Apple Music एनिमेटेड कलाकृतिसेवा। स्वयमेव होस्ट् कर्तुं स्वस्य सर्वरे सूचयन्तु</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">सर्वरं प्राप्तुं न शक्तवान्</string>
+    <string name="m8tec_canvas_reset">सार्वजनिकसर्वरं प्रति पुनः सेट् कुर्वन्तु</string>
+    <string name="offline_covers">अफलाइन एनिमेटेड कवर</string>
+    <string name="offline_covers_storage">%1$s प्रयुक्तम्</string>
+    <string name="fetch_offline_covers">आवरणं आनयन्तु</string>
+    <string name="fetching_offline_covers">आनयन्...</string>
+    <string name="offline_covers_blocked">इदानीं कैनवास-अवलोकनार्थं संजालस्य अनुमतिः नास्ति</string>
+    <string name="offline_covers_done">रक्षितः %1$d आच्छादयति, %2$d पूर्वमेव उपस्थितः, %3$d विफलः</string>
 </resources>

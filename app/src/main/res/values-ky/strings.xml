@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Анимацияланган искусство сервери</string>
+    <string name="m8tec_canvas_server_subtitle">Apple Music анимациялык искусство кызматы кошумча мукабалар үчүн колдонулат. Аны өз сервериңизге өзүңүздүн хостуңузга багыттаңыз</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Серверге жете алган жок</string>
+    <string name="m8tec_canvas_reset">Коомдук серверге кайра коюу</string>
+    <string name="offline_covers">Оффлайн анимацияланган каверлер</string>
+    <string name="offline_covers_storage">%1$s колдонулду</string>
+    <string name="fetch_offline_covers">Капкаларды алып кел</string>
+    <string name="fetching_offline_covers">Алынууда…</string>
+    <string name="offline_covers_blocked">Тармакка азыр кенеп жүктөө үчүн уруксат жок</string>
+    <string name="offline_covers_done">Сакталган %1$d мукаба, %2$d мурунтан бар, %3$d ишке ашкан жок</string>
 </resources>

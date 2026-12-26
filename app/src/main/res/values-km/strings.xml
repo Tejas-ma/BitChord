@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">ម៉ាស៊ីនមេសិល្បៈដែលមានចលនា</string>
+    <string name="m8tec_canvas_server_subtitle">សេវាកម្មគំនូរជីវចលរបស់ Apple Music ប្រើសម្រាប់គម្របបន្ថែម។ ចង្អុលវាទៅម៉ាស៊ីនមេរបស់អ្នកទៅម៉ាស៊ីនមេដោយខ្លួនឯង។</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">មិនអាចទៅដល់ម៉ាស៊ីនមេបានទេ។</string>
+    <string name="m8tec_canvas_reset">កំណត់ឡើងវិញទៅម៉ាស៊ីនមេសាធារណៈ</string>
+    <string name="offline_covers">គម្របមានចលនាក្រៅបណ្តាញ</string>
+    <string name="offline_covers_storage">%1$s បានប្រើ</string>
+    <string name="fetch_offline_covers">យកគម្រប</string>
+    <string name="fetching_offline_covers">កំពុងទៅយក...</string>
+    <string name="offline_covers_blocked">បណ្តាញមិនត្រូវបានអនុញ្ញាតសម្រាប់ការទាញយកផ្ទាំងក្រណាត់ឥឡូវនេះទេ។</string>
+    <string name="offline_covers_done">បានរក្សាទុកគម្រប %1$d, %2$d មានវត្តមានរួចហើយ %3$d បានបរាជ័យ</string>
 </resources>

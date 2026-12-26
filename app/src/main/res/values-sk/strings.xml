@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Server animovaných umeleckých diel</string>
+    <string name="m8tec_canvas_server_subtitle">Služba animovaných umeleckých diel Apple Music použitá na ďalšie obaly. Nasmerujte ho na svoj vlastný server, aby ste ho sami hostili</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Nepodarilo sa spojiť so serverom</string>
+    <string name="m8tec_canvas_reset">Resetovať na verejný server</string>
+    <string name="offline_covers">Offline animované obaly</string>
+    <string name="offline_covers_storage">Používa sa: %1$s</string>
+    <string name="fetch_offline_covers">Prineste kryty</string>
+    <string name="fetching_offline_covers">Načítava sa…</string>
+    <string name="offline_covers_blocked">Sieť teraz nie je povolená na sťahovanie plátna</string>
+    <string name="offline_covers_done">Počet uložených obalov: %1$d, %2$d už existuje, %3$d zlyhalo</string>
 </resources>

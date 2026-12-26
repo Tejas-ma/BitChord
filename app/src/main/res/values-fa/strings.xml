@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">سرور آثار هنری متحرک</string>
+    <string name="m8tec_canvas_server_subtitle">سرویس آثار هنری متحرک Apple Music که برای کاورهای اضافی استفاده می شود. آن را به سرور خود هدایت کنید تا میزبان خود باشد</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">دسترسی به سرور امکان پذیر نیست</string>
+    <string name="m8tec_canvas_reset">بازنشانی به سرور عمومی</string>
+    <string name="offline_covers">کاورهای متحرک آفلاین</string>
+    <string name="offline_covers_storage">%1$s استفاده شده است</string>
+    <string name="fetch_offline_covers">واکشی کاورها</string>
+    <string name="fetching_offline_covers">در حال واکشی…</string>
+    <string name="offline_covers_blocked">در حال حاضر شبکه برای بارگیری بوم مجاز نیست</string>
+    <string name="offline_covers_done">%1$d جلد ذخیره شد، %2$d از قبل موجود است، %3$d ناموفق بود</string>
 </resources>

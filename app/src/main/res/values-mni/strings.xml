@@ -1698,4 +1698,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">ꯑꯦꯅꯤꯃꯦꯇꯦꯗ ꯑꯥꯔꯇꯋꯥꯔꯛ ꯁꯔꯚꯥꯔ꯫</string>
+    <string name="m8tec_canvas_server_subtitle">ꯑꯍꯦꯅꯕꯥ ꯀꯚꯥꯔꯁꯤꯡꯒꯤꯗꯃꯛꯇꯥ ꯁꯤꯖꯤꯟꯅꯕꯥ ꯑꯦꯄꯜ ꯃꯤꯎꯖꯤꯛ ꯑꯦꯅꯤꯃꯦꯇꯦꯗ ꯑꯥꯔꯇꯋꯥꯔꯛ ꯁꯔꯚꯤꯁ꯫ ꯁꯦꯂꯐ-ꯍꯣꯁ꯭ꯠ ꯇꯧꯅꯕꯥ ꯅꯍꯥꯛꯀꯤ ꯏꯁꯥꯒꯤ ꯁꯔꯚꯔꯗꯥ ꯄꯣꯏꯟꯇ ꯇꯧ꯫</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">ꯁꯔꯚꯔꯗꯥ ꯌꯧꯕꯥ ꯉꯃꯈꯤꯗꯦ꯫</string>
+    <string name="m8tec_canvas_reset">ꯄꯕ꯭ꯂꯤꯛ ꯁꯔꯚꯔꯗꯥ ꯔꯤꯁꯦꯠ ꯇꯧ꯫</string>
+    <string name="offline_covers">ꯑꯣꯐꯂꯥꯏꯟ ꯑꯦꯅꯤꯃꯦꯇꯦꯗ ꯀꯚꯥꯔꯁꯤꯡ꯫</string>
+    <string name="offline_covers_storage">%1$s ꯁꯤꯖꯤꯟꯅꯈ꯭ꯔꯦ꯫</string>
+    <string name="fetch_offline_covers">ꯀꯚꯔꯁꯤꯡ ꯂꯧꯕꯥ꯫</string>
+    <string name="fetching_offline_covers">ꯐꯦꯆꯤꯡ ꯇꯧꯕꯥ...</string>
+    <string name="offline_covers_blocked">ꯍꯧꯖꯤꯛ ꯅꯦꯇꯋꯥꯔꯛ ꯑꯁꯤ ꯀꯦꯅꯚꯥꯁ ꯗꯥꯎꯅꯂꯣꯗ ꯇꯧꯕꯥ ꯌꯥꯍꯜꯂꯣꯏ꯫</string>
+    <string name="offline_covers_done">ꯁꯦꯚ ꯇꯧꯔꯕꯥ %1$d ꯀꯚꯔ ꯇꯧꯏ, %2$d ꯍꯥꯟꯅꯅꯥ ꯂꯩꯔꯦ, %3$d ꯁꯣꯌꯗꯅꯥ ꯂꯩꯔꯦ</string>
 </resources>

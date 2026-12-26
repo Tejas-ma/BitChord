@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Сервер анімованих робіт</string>
+    <string name="m8tec_canvas_server_subtitle">Служба анімованих ілюстрацій Apple Music використовується для додаткових обкладинок. Направте його на свій власний сервер для самостійного розміщення</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Не вдалося підключитися до сервера</string>
+    <string name="m8tec_canvas_reset">Скинути на загальнодоступний сервер</string>
+    <string name="offline_covers">Офлайн анімовані обкладинки</string>
+    <string name="offline_covers_storage">%1$s використано</string>
+    <string name="fetch_offline_covers">Принесіть обкладинки</string>
+    <string name="fetching_offline_covers">Отримання…</string>
+    <string name="offline_covers_blocked">Зараз у мережі заборонено завантажувати полотно</string>
+    <string name="offline_covers_done">Збережено %1$d обкладинок, %2$d вже є, %3$d не вдалося</string>
 </resources>

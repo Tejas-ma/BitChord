@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Сервер анимираних уметничких дела</string>
+    <string name="m8tec_canvas_server_subtitle">Услуга Аппле Мусиц анимираних уметничких дела која се користи за додатне омоте. Усмерите га на сопствени сервер да га сами хостујете</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Није могуће приступити серверу</string>
+    <string name="m8tec_canvas_reset">Ресетујте на јавни сервер</string>
+    <string name="offline_covers">Офлајн анимиране насловнице</string>
+    <string name="offline_covers_storage">%1$s used</string>
+    <string name="fetch_offline_covers">Дохвати корице</string>
+    <string name="fetching_offline_covers">Преузимање…</string>
+    <string name="offline_covers_blocked">Мрежа сада није дозвољена за преузимање платна</string>
+    <string name="offline_covers_done">Saved %1$d covers, %2$d already present, %3$d failed</string>
 </resources>

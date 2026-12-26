@@ -1996,4 +1996,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Сервер анимированных иллюстраций</string>
+    <string name="m8tec_canvas_server_subtitle">Сервис анимированных иллюстраций Apple Music, используемый для дополнительных каверов. Направьте его на свой сервер для самостоятельного размещения.</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Не удалось связаться с сервером</string>
+    <string name="m8tec_canvas_reset">Сброс на публичный сервер</string>
+    <string name="offline_covers">Оффлайн анимированные обложки</string>
+    <string name="offline_covers_storage">%1$s использовано</string>
+    <string name="fetch_offline_covers">Получить обложки</string>
+    <string name="fetching_offline_covers">Получение…</string>
+    <string name="offline_covers_blocked">Сеть теперь недоступна для загрузки холста.</string>
+    <string name="offline_covers_done">Сохранено %1$d обложек, %2$d уже присутствует, %3$d не удалось</string>
 </resources>

@@ -1909,4 +1909,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Animasyonlu sanat sunucusu</string>
+    <string name="m8tec_canvas_server_subtitle">Ekstra coverlar için kullanılan Apple Music animasyonlu sanat eseri hizmeti. Kendi kendine barındırmak için onu kendi sunucunuza yönlendirin</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Sunucuya ulaşılamadı</string>
+    <string name="m8tec_canvas_reset">Genel sunucuya sıfırla</string>
+    <string name="offline_covers">Çevrimdışı animasyonlu kapaklar</string>
+    <string name="offline_covers_storage">%1$s kullanıldı</string>
+    <string name="fetch_offline_covers">Kapakları getir</string>
+    <string name="fetching_offline_covers">Getiriliyor…</string>
+    <string name="offline_covers_blocked">Artık tuval indirmeleri için ağa izin verilmiyor</string>
+    <string name="offline_covers_done">%1$d kapak kaydedildi, %2$d zaten mevcut, %3$d başarısız oldu</string>
 </resources>

@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Geanimeerde kunswerkbediener</string>
+    <string name="m8tec_canvas_server_subtitle">Apple Music-geanimeerde kunswerkdiens wat gebruik word vir ekstra omslae. Wys dit op jou eie bediener om self-gasheer</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Kon nie die bediener bereik nie</string>
+    <string name="m8tec_canvas_reset">Stel terug na publieke bediener</string>
+    <string name="offline_covers">Vanlyn geanimeerde voorblaaie</string>
+    <string name="offline_covers_storage">%1$s gebruik</string>
+    <string name="fetch_offline_covers">Haal deksels</string>
+    <string name="fetching_offline_covers">Haal tans …</string>
+    <string name="offline_covers_blocked">Netwerk word nie nou toegelaat vir skilderdoekaflaaie nie</string>
+    <string name="offline_covers_done">%1$d omslae gestoor, %2$d reeds teenwoordig, %3$d het misluk</string>
 </resources>

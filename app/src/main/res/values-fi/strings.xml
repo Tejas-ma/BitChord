@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Animoitu taideteospalvelin</string>
+    <string name="m8tec_canvas_server_subtitle">Apple Musicin animoituja kuvituspalveluita, joita käytetään ylimääräisiin kansiin. Osoita se omalle palvelimellesi isännöimään itse</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Palvelimeen ei saada yhteyttä</string>
+    <string name="m8tec_canvas_reset">Palauta julkiselle palvelimelle</string>
+    <string name="offline_covers">Offline-animoidut kannet</string>
+    <string name="offline_covers_storage">%1$s käytetty</string>
+    <string name="fetch_offline_covers">Hae kannet</string>
+    <string name="fetching_offline_covers">Haetaan…</string>
+    <string name="offline_covers_blocked">Verkko ei ole sallittu kanvaslatauksille nyt</string>
+    <string name="offline_covers_done">%1$d kantta tallennettu, %2$d jo olemassa, %3$d epäonnistui</string>
 </resources>

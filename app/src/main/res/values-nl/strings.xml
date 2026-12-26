@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Geanimeerde artworkserver</string>
+    <string name="m8tec_canvas_server_subtitle">Apple Music-service voor geanimeerde illustraties gebruikt voor extra covers. Wijs het naar uw eigen server om het zelf te hosten</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Kon de server niet bereiken</string>
+    <string name="m8tec_canvas_reset">Resetten naar openbare server</string>
+    <string name="offline_covers">Offline geanimeerde covers</string>
+    <string name="offline_covers_storage">%1$s gebruikt</string>
+    <string name="fetch_offline_covers">Hoezen halen</string>
+    <string name="fetching_offline_covers">Ophalen…</string>
+    <string name="offline_covers_blocked">Netwerk is nu niet toegestaan ​​voor canvasdownloads</string>
+    <string name="offline_covers_done">%1$d covers opgeslagen, %2$d al aanwezig, %3$d mislukt</string>
 </resources>

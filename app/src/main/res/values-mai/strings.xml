@@ -1698,4 +1698,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">एनिमेटेड कलाकृति सर्वर</string>
+    <string name="m8tec_canvas_server_subtitle">अतिरिक्त कवर के लेल प्रयोग कएल गेल एप्पल म्यूजिक एनिमेटेड आर्टवर्क सेवा। एकरा सेल्फ-होस्ट करय लेल अपन सर्वर पर इशारा करू</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">सर्वर धरि नहि पहुँचि सकल</string>
+    <string name="m8tec_canvas_reset">सार्वजनिक सर्वर पर रीसेट करू</string>
+    <string name="offline_covers">ऑफलाइन एनिमेटेड कवर</string>
+    <string name="offline_covers_storage">%1$s प्रयोग कएल गेल</string>
+    <string name="fetch_offline_covers">कवर आनब</string>
+    <string name="fetching_offline_covers">लाबय के...</string>
+    <string name="offline_covers_blocked">आब कैनवास डाउनलोड के लेल नेटवर्क के अनुमति नहिं अछि</string>
+    <string name="offline_covers_done">सहेजल गेल %1$d कवर, %2$d पहिने सँ मौजूद, %3$d विफल</string>
 </resources>

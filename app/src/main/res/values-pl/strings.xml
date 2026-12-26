@@ -2004,4 +2004,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Serwer z animowaną grafiką</string>
+    <string name="m8tec_canvas_server_subtitle">Usługa animowanych grafik Apple Music używana do dodatkowych okładek. Skieruj go na swój własny serwer, aby hostować samodzielnie</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Nie udało się połączyć z serwerem</string>
+    <string name="m8tec_canvas_reset">Zresetuj do serwera publicznego</string>
+    <string name="offline_covers">Animowane okładki offline</string>
+    <string name="offline_covers_storage">Wykorzystano %1$s</string>
+    <string name="fetch_offline_covers">Przynieś okładki</string>
+    <string name="fetching_offline_covers">Ujmujący…</string>
+    <string name="offline_covers_blocked">Sieć nie jest obecnie dozwolona w przypadku pobierania kanwy</string>
+    <string name="offline_covers_done">Zapisano okładki %1$d, %2$d już istnieje, %3$d nie powiodło się</string>
 </resources>

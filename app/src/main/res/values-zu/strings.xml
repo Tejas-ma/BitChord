@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Iseva yomsebenzi wobuciko opopayi</string>
+    <string name="m8tec_canvas_server_subtitle">Isevisi ye-Apple Music yopopayi esetshenziselwa amakhava engeziwe. Ikhombe kuseva yakho ukuze uzibambele wena</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Ayikwazanga ukufinyelela iseva</string>
+    <string name="m8tec_canvas_reset">Setha kabusha kuseva yomphakathi</string>
+    <string name="offline_covers">Amakhava agqwayizayo angaxhunyiwe ku-inthanethi</string>
+    <string name="offline_covers_storage">%1$s esetshenzisiwe</string>
+    <string name="fetch_offline_covers">Landa amakhava</string>
+    <string name="fetching_offline_covers">Ilanda...</string>
+    <string name="offline_covers_blocked">Inethiwekhi ayivunyelwe ukulandwa kwekhanvasi manje</string>
+    <string name="offline_covers_done">Kulondoloziwe amakhava angu-%1$d, %2$d asevele akhona, %3$d ahlulekile</string>
 </resources>

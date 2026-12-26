@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">ເຊີບເວີ artwork ເຄື່ອນໄຫວ</string>
+    <string name="m8tec_canvas_server_subtitle">ການບໍລິການສິນລະປະພາບເຄື່ອນໄຫວຂອງ Apple Music ໃຊ້ສໍາລັບການປົກຫຸ້ມພິເສດ. ຊີ້ມັນຢູ່ທີ່ເຊີບເວີຂອງທ່ານເອງເພື່ອໂຮດຕົວເອງ</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">ບໍ່ສາມາດເຂົ້າຫາເຊີບເວີໄດ້</string>
+    <string name="m8tec_canvas_reset">ຣີເຊັດເປັນເຊີບເວີສາທາລະນະ</string>
+    <string name="offline_covers">ໜ້າປົກອະນິເມຊັນອອບໄລນ໌</string>
+    <string name="offline_covers_storage">%1$s ໃຊ້ແລ້ວ</string>
+    <string name="fetch_offline_covers">ເອົາຜ້າຄຸມ</string>
+    <string name="fetching_offline_covers">ກຳລັງດຶງຂໍ້ມູນ...</string>
+    <string name="offline_covers_blocked">ເຄືອຂ່າຍບໍ່ໄດ້ຮັບອະນຸຍາດໃຫ້ດາວໂຫຼດ canvas ດຽວນີ້</string>
+    <string name="offline_covers_done">ບັນທຶກ %1$d ໜ້າປົກ, ມີ %2$d ແລ້ວ, %3$d ລົ້ມເຫລວ</string>
 </resources>

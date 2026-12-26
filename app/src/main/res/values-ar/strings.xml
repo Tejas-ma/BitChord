@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">خادم العمل الفني المتحرك</string>
+    <string name="m8tec_canvas_server_subtitle">خدمة الأعمال الفنية المتحركة من Apple Music تُستخدم للأغلفة الإضافية. قم بتوجيهه إلى الخادم الخاص بك للاستضافة الذاتية</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">لا يمكن الوصول إلى الخادم</string>
+    <string name="m8tec_canvas_reset">إعادة التعيين إلى الخادم العام</string>
+    <string name="offline_covers">أغلفة الرسوم المتحركة دون اتصال</string>
+    <string name="offline_covers_storage">تم استخدام %1$s</string>
+    <string name="fetch_offline_covers">جلب الأغطية</string>
+    <string name="fetching_offline_covers">جارٍ الجلب…</string>
+    <string name="offline_covers_blocked">الشبكة غير مسموح بها لتنزيلات اللوحة القماشية الآن</string>
+    <string name="offline_covers_done">تم حفظ %1$d من الأغلفة، و%2$d موجود بالفعل، و%3$d فشل</string>
 </resources>

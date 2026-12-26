@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Animaziozko artelanen zerbitzaria</string>
+    <string name="m8tec_canvas_server_subtitle">Apple Music animaziozko artelanen zerbitzua azal gehigarrietarako erabiltzen da. Seinalatu zure zerbitzarira auto-ostalari izateko</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Ezin izan da zerbitzarira iritsi</string>
+    <string name="m8tec_canvas_reset">Berrezarri zerbitzari publikora</string>
+    <string name="offline_covers">Lineaz kanpoko animaziozko azalak</string>
+    <string name="offline_covers_storage">%1$s erabilita</string>
+    <string name="fetch_offline_covers">Eskuratu estalkiak</string>
+    <string name="fetching_offline_covers">Eskuratzen…</string>
+    <string name="offline_covers_blocked">Sarea ez da onartzen mihisea deskargatzeko</string>
+    <string name="offline_covers_done">%1$d estalki gorde dira, %2$d dagoeneko presente, %3$d huts egin du</string>
 </resources>

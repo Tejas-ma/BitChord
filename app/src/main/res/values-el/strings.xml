@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Διακομιστής κινούμενων έργων τέχνης</string>
+    <string name="m8tec_canvas_server_subtitle">Υπηρεσία κινούμενων έργων τέχνης Apple Music που χρησιμοποιείται για επιπλέον εξώφυλλα. Τοποθετήστε το στον δικό σας διακομιστή για να αυτο-φιλοξενηθεί</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Δεν ήταν δυνατή η πρόσβαση στον διακομιστή</string>
+    <string name="m8tec_canvas_reset">Επαναφορά σε δημόσιο διακομιστή</string>
+    <string name="offline_covers">Κινούμενα εξώφυλλα εκτός σύνδεσης</string>
+    <string name="offline_covers_storage">Χρησιμοποιείται %1$s</string>
+    <string name="fetch_offline_covers">Φέρτε εξώφυλλα</string>
+    <string name="fetching_offline_covers">Γοητευτικός…</string>
+    <string name="offline_covers_blocked">Το δίκτυο δεν επιτρέπεται για λήψεις καμβά τώρα</string>
+    <string name="offline_covers_done">Αποθηκεύτηκαν %1$d εξώφυλλα, %2$d ήδη υπάρχουν, %3$d απέτυχε</string>
 </resources>

@@ -1923,4 +1923,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">动画艺术品服务器</string>
+    <string name="m8tec_canvas_server_subtitle">Apple Music 动画艺术作品服务用于额外封面。将其指向您自己的服务器以进行自我托管</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">无法到达服务器</string>
+    <string name="m8tec_canvas_reset">重置为公共服务器</string>
+    <string name="offline_covers">离线动画封面</string>
+    <string name="offline_covers_storage">已使用 %1$s</string>
+    <string name="fetch_offline_covers">获取封面</string>
+    <string name="fetching_offline_covers">正在获取…</string>
+    <string name="offline_covers_blocked">现在不允许网络下载画布</string>
+    <string name="offline_covers_done">已保存 %1$d 个封面，%2$d 已存在，%3$d 失败</string>
 </resources>

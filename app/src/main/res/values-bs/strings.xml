@@ -1882,4 +1882,15 @@
     <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
     <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
     <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="m8tec_canvas_server">Server za animirane umjetničke radove</string>
+    <string name="m8tec_canvas_server_subtitle">Usluga Apple Music animiranih umjetničkih djela koja se koristi za dodatne omote. Usmjerite ga na vlastiti server za samo-host</string>
+    <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
+    <string name="m8tec_canvas_test_failed">Nije moguće pristupiti serveru</string>
+    <string name="m8tec_canvas_reset">Vratite na javni server</string>
+    <string name="offline_covers">Offline animirane naslovnice</string>
+    <string name="offline_covers_storage">Koristi se %1$s</string>
+    <string name="fetch_offline_covers">Dohvati korice</string>
+    <string name="fetching_offline_covers">Preuzimanje…</string>
+    <string name="offline_covers_blocked">Mreža sada nije dozvoljena za preuzimanje platna</string>
+    <string name="offline_covers_done">Sačuvano %1$d naslovnica, %2$d već postoji, %3$d nije uspjelo</string>
 </resources>
