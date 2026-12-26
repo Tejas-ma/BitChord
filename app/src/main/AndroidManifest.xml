@@ -9,6 +9,7 @@
     <permission
         android:name="com.example.permission.TRACK"
         android:protectionLevel="signature" />
+    <uses-permission android:name="com.example.permission.TRACK" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Blend's in-app scanner only. The camera is optional so a tablet

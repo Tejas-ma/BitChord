@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -199,7 +200,21 @@ fun GramophoneRecordCover(
                 size = Size(baseW, baseH),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(baseRadius, baseRadius),
             )
-            // Carved wood grain lines.
+            // The real oak CC0 picture, clipped to the wooden base.
+            if (wood != null) {
+                val baseClip = Path().apply {
+                    addRoundRect(
+                        androidx.compose.ui.geometry.RoundRect(
+                            androidx.compose.ui.geometry.Rect(baseLeft, baseTop, baseLeft + baseW, baseTop + baseH),
+                            androidx.compose.ui.geometry.CornerRadius(baseRadius, baseRadius),
+                        ),
+                    )
+                }
+                clipPath(baseClip) {
+                    drawTexture(wood, ThemeTextureKind.WOOD, alpha = 0.82f, tileDp = 180f)
+                }
+            }
+            // Carved wood grain lines over the picture.
             val grain = Color.Black.copy(alpha = 0.20f)
             repeat(7) { line ->
                 val y = baseTop + baseH * (0.16f + line * 0.11f)
@@ -359,11 +374,6 @@ fun GramophoneRecordCover(
                     radius = unit * 0.032f,
                     center = basePivot,
                 )
-            }
-            // Keep the wood texture reference meaningful even if the theme swaps
-            // its texture at runtime: the base above is already tinted by it.
-            if (wood != null) {
-                drawRect(color = Color.Transparent)
             }
         }
 

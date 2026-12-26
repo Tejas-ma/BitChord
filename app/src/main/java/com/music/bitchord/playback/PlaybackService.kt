@@ -8207,12 +8207,15 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun publishWallpaperSong(song: Song?) {
         LiveWallpaperBridge.publishSong(this, song)
+        val id = song?.videoId
+        // [reportProgress] calls this on every tick. Only a real track change
+        // may broadcast or drop the clip lookup, otherwise the in-flight clip
+        // download was cancelled and the broadcast repeated every tick.
+        if (id == wallpaperCanvasSongId) return
+        wallpaperCanvasSongId = id
         // Explicit track-change broadcast to the approved lock-screen app. It
         // is sent from the service, so it still goes out in the background.
         SharedMediaShare.onTrackChanged(this, song)
-        val id = song?.videoId
-        if (id == wallpaperCanvasSongId) return
-        wallpaperCanvasSongId = id
         wallpaperCanvas.onSongChanged(id)
     }
 

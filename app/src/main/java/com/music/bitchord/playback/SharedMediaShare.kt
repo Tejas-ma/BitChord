@@ -54,6 +54,10 @@ object SharedMediaShare {
     @Volatile
     private var generation = 0
 
+    /** The track the latest broadcast belongs to; late results for another are dropped. */
+    @Volatile
+    private var currentTrackId: String? = null
+
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -103,10 +107,10 @@ object SharedMediaShare {
 
     /** A new track: tell the approved app at once, with an empty url until a clip is ready. */
     fun onTrackChanged(context: Context, song: Song?) {
-        if (!isEnabled(context)) return
         val app = context.applicationContext
         generation++
-        broadcast(app, url = "", cover = song?.thumbnailUrl.orEmpty())
+        currentTrackId = song?.videoId
+        broadcast(app, url = "", cover = publicCover(song))
     }
 
     /**
@@ -115,10 +119,10 @@ object SharedMediaShare {
      * URI. With no clip, send an empty url and the cover URL alone.
      */
     fun onClipChanged(context: Context, song: Song?, sourceUrl: String?) {
-        if (!isEnabled(context)) return
         val app = context.applicationContext
         val token = ++generation
-        val cover = song?.thumbnailUrl.orEmpty()
+        val trackId = song?.videoId
+        val cover = publicCover(song)
         if (sourceUrl.isNullOrBlank()) {
             videoFile(app).delete()
             broadcast(app, url = "", cover = cover)
@@ -129,7 +133,7 @@ object SharedMediaShare {
             val ok = runCatching {
                 downloadWithoutLogin(sourceUrl, temp)
             }.getOrDefault(false)
-            if (token != generation) {
+            if (token != generation || trackId != currentTrackId) {
                 temp.delete()
                 return@launch
             }
@@ -147,6 +151,12 @@ object SharedMediaShare {
                 broadcast(app, url = "", cover = cover)
             }
         }
+    }
+
+    /** A cover URL that loads without app headers; local or blank covers are sent as empty. */
+    private fun publicCover(song: Song?): String {
+        val url = song?.thumbnailUrl?.trim().orEmpty()
+        return if (url.startsWith("https://") || url.startsWith("http://")) url else ""
     }
 
     private fun broadcast(context: Context, url: String, cover: String) {

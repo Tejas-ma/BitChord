@@ -144,6 +144,7 @@ internal fun FullscreenVideoPlayer(
                 tint = lyricsTint,
                 onSeekToLine = onSeekToLyric,
                 subLines = lyricsSubLines,
+                controlsShown = controlsShown,
                 modifier = Modifier.fillMaxSize(),
             )
         }

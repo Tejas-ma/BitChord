@@ -107,6 +107,9 @@ object MusicVideoEngine {
 
     /** The video loaded (or loading) into [player]. */
     private var loadedId: String? = null
+
+    /** True once this video has drawn a frame; kept across surface swaps. */
+    private var frameRendered = false
     private var loadJob: Job? = null
     private var syncJob: Job? = null
     private var releaseJob: Job? = null
@@ -208,6 +211,7 @@ object MusicVideoEngine {
 
     private val playerListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
+            frameRendered = true
             _frameOn.value = top()
             _shownVideoId.value = loadedId
         }
@@ -282,11 +286,7 @@ object MusicVideoEngine {
             }
         }
         val exo = ensurePlayer(app)
-        if (top() === view) {
-            _frameOn.value = null
-            exo.setVideoTextureView(view)
-            repaint()
-        }
+        if (top() === view) bindTop(exo, view)
         refresh()
         return release@{
             val wasTop = top() === view
@@ -295,8 +295,7 @@ object MusicVideoEngine {
             if (_frameOn.value === view) _frameOn.value = null
             val next = top()
             if (next != null) {
-                exo.setVideoTextureView(next)
-                repaint()
+                bindTop(exo, next)
             } else {
                 exo.clearVideoTextureView(view)
                 releaseJob = scope.launch {
@@ -317,6 +316,25 @@ object MusicVideoEngine {
             addListener(playerListener)
         }
         .also { player = it }
+
+    /**
+     * Hands the player's picture to [view] and, when this video already has a
+     * decoded frame, reports the frame as shown at once.
+     *
+     * ExoPlayer only calls onRenderedFirstFrame for the first frame after a
+     * prepare/seek, not again for every new TextureView. Without this a
+     * fullscreen swap left the new surface black and the loading spinner
+     * running forever.
+     */
+    private fun bindTop(exo: ExoPlayer, view: TextureView) {
+        _frameOn.value = null
+        exo.setVideoTextureView(view)
+        if (frameRendered && loadedId != null) {
+            _frameOn.value = view
+            _shownVideoId.value = loadedId
+        }
+        repaint()
+    }
 
     /** A paused decoder handed a new surface draws nothing until asked to. */
     private fun repaint() {
@@ -454,6 +472,7 @@ object MusicVideoEngine {
             if (stream.aspect > 0f) _aspect.value = stream.aspect
             _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
             loadedProfile = stream.profileId
+            frameRendered = false
             val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
             exo.setMediaSource(source, start + seekLeadMs)
             exo.playWhenReady = controller?.isPlaying == true
@@ -480,6 +499,7 @@ object MusicVideoEngine {
         syncJob = null
         loadedId = null
         loadedProfile = null
+        frameRendered = false
         _shownVideoId.value = null
         _frameOn.value = null
         _quality.value = _quality.value.copy(heights = emptyList(), activeHeight = null)

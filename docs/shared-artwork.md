@@ -27,7 +27,10 @@ BitChord (the permission uses `protectionLevel="signature"`).
 
 BitChord prefers the canvas, then the animated cover. It downloads the clip
 once with a plain request (no cookies and no app login headers) and serves that
-cached copy through the provider, so the receiver needs no login headers.
+cached copy through the provider, so the receiver needs no login headers. The
+explicit `com.example.TRACK` broadcast goes out on every track change, even in
+the background, and a late clip result is sent only for the track that is still
+current. The cover extra is limited to public http(s) image URLs.
 
 ## Manifest for the reader app
 

@@ -145,24 +145,46 @@ object MobileThemeStore {
     }
 
     private fun performRefresh(allowMetered: Boolean): ThemeStatus {
-        val onDisk = File(root, CATALOG_FILE).takeIf { it.isFile }
-            ?.let { file -> runCatching { file.readText() }.getOrNull() }
-        val text = onDisk ?: fetch("$REPO_ROOT/$CATALOG_FILE", allowMetered)
-            ?: run {
-                val cached = readCachedCatalog()
-                _catalog.value = cached
-                return if (cached.isEmpty()) ThemeStatus.Failed(null) else ThemeStatus.Offline(cached.size)
-            }
-        val entries = MobileThemes.parseCatalog(text)
-        // The catalog that was just read is the one that works offline next
-        // time, whichever way it arrived.
-        if (text != onDisk) cacheCatalog(text)
-        if (entries.isEmpty()) {
-            val cached = readCachedCatalog()
-            _catalog.value = cached
-            return ThemeStatus.Failed(null)
+        val cached = readCachedCatalog()
+        // Ask the server first, every time. The copy on disk is the fallback
+        // for a failed or invalid answer, not a reason to skip the request.
+        val fetched = fetch("$REPO_ROOT/$CATALOG_FILE", allowMetered)
+        val entries = fetched?.let { MobileThemes.parseCatalog(it) }.orEmpty()
+        if (entries.isNotEmpty()) {
+            _lastError.value = null
+            // Only a valid, non-empty catalog is written to disk.
+            cacheCatalog(fetched!!)
+            _catalog.value = entries
+            return downloadThemes(entries, allowMetered)
         }
-        _catalog.value = entries
+        if (fetched != null) {
+            // The server answered, but not with a usable catalog. Keep the
+            // cached list if there is one and show the real reason.
+            val message = recordError(
+                "catalog",
+                IllegalStateException("server returned an empty or invalid catalog"),
+            )
+            _catalog.value = cached
+            return ThemeStatus.Failed(message)
+        }
+        // No usable server answer: fall back to the cached list.
+        _catalog.value = cached
+        if (cached.isEmpty()) {
+            val message = _lastError.value ?: recordError(
+                "catalog",
+                IllegalStateException("no network and no cached catalog"),
+            )
+            return ThemeStatus.Failed(message)
+        }
+        // The fetch failure is already in lastError; keep it so the banner
+        // says why the cached list is being shown.
+        return ThemeStatus.Offline(cached.size)
+    }
+
+    private fun downloadThemes(
+        entries: List<ThemeCatalogEntry>,
+        allowMetered: Boolean,
+    ): ThemeStatus {
         var downloaded = 0
         var skipped = 0
         for (entry in entries) {
@@ -272,7 +294,12 @@ object MobileThemeStore {
         if (!allowMetered && !networkAllowed()) return null
         return try {
             Http.client.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                if (response.isSuccessful) response.body.string() else null
+                if (response.isSuccessful) {
+                    response.body.string()
+                } else {
+                    recordError("fetch", java.io.IOException("HTTP ${response.code} from $url"))
+                    null
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -305,11 +332,17 @@ object MobileThemeStore {
         return MobileThemes.parseCatalog(text)
     }
 
-    /** Caches the catalog text beside the themes, so the list works offline. */
+    /**
+     * Caches the catalog text beside the themes, so the list works offline.
+     * Empty or invalid catalogs are never written and never replace the list.
+     */
     fun cacheCatalog(text: String) {
-        if (!this::root.isInitialized) return
-        runCatching { File(root, CATALOG_FILE).writeText(text) }
-        _catalog.value = MobileThemes.parseCatalog(text)
+        val entries = MobileThemes.parseCatalog(text)
+        if (entries.isEmpty()) return
+        if (this::root.isInitialized) {
+            runCatching { File(root, CATALOG_FILE).writeText(text) }
+        }
+        _catalog.value = entries
     }
 
     /** Keeps one short, readable line about the failure; returns it. */

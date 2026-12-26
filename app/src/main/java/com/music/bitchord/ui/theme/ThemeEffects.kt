@@ -209,6 +209,7 @@ fun Modifier.applyThemeSurface(
     tokens: MobileThemeTokens,
     shape: RoundedCornerShape = RoundedCornerShape(tokens.cornerRadiusDp.dp),
     elevation: Dp = 8.dp,
+    reduceAnimation: Boolean = false,
     interactionSource: MutableInteractionSource? = null,
 ): Modifier {
     if (!tokens.clayShadows) return this
@@ -221,7 +222,7 @@ fun Modifier.applyThemeSurface(
     val corner = { CornerRadius(radiusPx, radiusPx) }
     val pressed = if (interactionSource != null) interactionSource.collectIsPressedAsState().value else false
     val squish by animateFloatAsState(
-        targetValue = ThemeEffects.claySquishScale(pressed),
+        targetValue = ThemeEffects.claySquishScale(pressed, reduceAnimation),
         animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
         label = "claySquish",
     )
@@ -547,7 +548,7 @@ fun Modifier.themeSurface(
     tokens == null -> this
     tokens.gramophoneCover -> woodenSurface(tokens, shape, elevation)
     tokens.doomSparkles -> forgedIronSurface(tokens, shape, elevation, active, reduceAnimation, interactionSource)
-    tokens.clayShadows -> applyThemeSurface(tokens, shape, elevation, interactionSource)
+    tokens.clayShadows -> applyThemeSurface(tokens, shape, elevation, reduceAnimation, interactionSource)
     else -> this
 }
 
