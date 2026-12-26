@@ -42,7 +42,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,7 +58,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.text.format.Formatter
 import coil3.compose.AsyncImage
+import com.music.bitchord.data.canvas.OfflineCanvasStore
+import kotlinx.coroutines.launch
 import com.music.bitchord.R
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.artworkAt
@@ -206,6 +212,11 @@ fun DownloadManagerPage(
     val session by DownloadSession.state.collectAsStateWithLifecycle()
     // Newest ask last, the order the queue will actually reach them in.
     val items = remember(session.items) { session.items.sortedBy { it.sequence } }
+    val canvasVersion by OfflineCanvasStore.version.collectAsStateWithLifecycle()
+    val canvasBytes = remember(canvasVersion) { OfflineCanvasStore.totalBytes() }
+    var canvasBusy by remember { mutableStateOf(false) }
+    var canvasSummary by remember { mutableStateOf<OfflineCanvasStore.FetchSummary?>(null) }
+    val scope = rememberCoroutineScope()
 
     DisposableEffect(Unit) {
         onDispose { DownloadSession.markSeen() }
@@ -279,6 +290,64 @@ fun DownloadManagerPage(
                     Spacer(Modifier.height(8.dp))
                 }
 
+                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.offline_covers),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.offline_covers_storage,
+                                Formatter.formatFileSize(context, canvasBytes),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(
+                        enabled = !canvasBusy,
+                        onClick = {
+                            canvasBusy = true
+                            canvasSummary = null
+                            scope.launch {
+                                canvasSummary = OfflineCanvasStore.fetchMissingForDownloaded(context)
+                                canvasBusy = false
+                            }
+                        },
+                    ) {
+                        Text(
+                            stringResource(
+                                if (canvasBusy) R.string.fetching_offline_covers else R.string.fetch_offline_covers,
+                            ),
+                        )
+                    }
+                }
+                canvasSummary?.let { summary ->
+                    Text(
+                        text = if (summary.blocked) {
+                            stringResource(R.string.offline_covers_blocked)
+                        } else {
+                            stringResource(
+                                R.string.offline_covers_done,
+                                summary.saved,
+                                summary.skipped,
+                                summary.failed,
+                            )
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    )
+                }
                 HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
             }
         }

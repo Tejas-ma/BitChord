@@ -121,6 +121,14 @@ object CanvasRepository {
         val animated = AppSettings.animatedCanvas.value
         val bitChord = AppSettings.canvasEnabled.value
         if (!animated && !bitChord) return CanvasResult(null)
+        // A locally saved cover for a downloaded song comes before every
+        // network provider and keeps working offline. It still obeys the
+        // switches it was saved under (Spotify Canvas, animated artwork,
+        // BitChord's highlight).
+        val local = OfflineCanvasStore.artworkFor(song)
+            ?.takeUnless { spotifyDisabled && it.source == CanvasSource.SPOTIFY }
+            ?.takeIf { if (it.source == CanvasSource.BITCHORD) bitChord else animated }
+        if (local != null) return CanvasResult(local)
         // One cellular gate for every provider — Spotify, Apple, Tidal, the
         // community index and BitChord's own highlight. A cached clip is
         // answered before this: turning the cellular allowance off stops new
@@ -148,21 +156,23 @@ object CanvasRepository {
                 !animated -> firstHit(bitChordSource) { it.matches(title, artist, album) }
                 spotifyFirst -> firstHit(
                     { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.search(title, artist, album) },
-                    bitChordSource,
                     { AppleMusicCanvas.search(title, artist, album) },
+                    { M8tecCanvas.search(title, artist, album) },
                     { TidalCanvas.search(title, artist, album) },
                     { CommunityCanvas.search(title, artist, album) },
+                    bitChordSource,
                 ) { it.matches(title, artist, album) }
                 else -> {
-                    // The live-cover priority: Apple's motion artwork first, then the
-                    // original Spotify Canvas, then the other indexes as fallbacks.
-                    // A listener who deliberately chose "Spotify first" keeps that
-                    // override; this is only the default order.
+                    // The default order: Apple's own motion artwork, m8tec for
+                    // what Apple's direct search misses, Tidal, the community
+                    // index, Spotify's original Canvas, then BitChord's own
+                    // highlight last when it is enabled.
                     firstHit(
                         { AppleMusicCanvas.search(title, artist, album) },
-                        { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.search(title, artist, album) },
+                        { M8tecCanvas.search(title, artist, album) },
                         { TidalCanvas.search(title, artist, album) },
                         { CommunityCanvas.search(title, artist, album) },
+                        { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.search(title, artist, album) },
                         bitChordSource,
                     ) { it.matches(title, artist, album) }
                 }
@@ -195,6 +205,7 @@ object CanvasRepository {
         val apple = async(Dispatchers.IO) {
             if (playing?.source == CanvasSource.APPLE) playing
             else runCatching { AppleMusicCanvas.search(title, artist, album) }.getOrNull().ok()
+                ?: runCatching { M8tecCanvas.search(title, artist, album) }.getOrNull().ok()
         }
         val spotify = async(Dispatchers.IO) {
             when {
@@ -225,6 +236,16 @@ object CanvasRepository {
      * mobile data" reads the same whichever provider would have answered.
      * Data Saver refuses a fetch even when the cellular allowance is on.
      */
+    /**
+     * Stricter gate for optional canvas catch-up downloads: also honours the
+     * Wi-Fi-only downloads setting, because that is the network rule the user
+     * set for exactly this kind of bulk download.
+     */
+    fun networkAllowedForDownload(): Boolean {
+        if (AppSettings.wifiOnlyDownloads.value && AppSettings.meteredConnection.value == true) return false
+        return networkAllowed()
+    }
+
     fun networkAllowed(): Boolean = CanvasPolicy.allowsNetwork(
         CanvasPolicyInput(
             canvasEnabled = AppSettings.animatedCanvas.value || AppSettings.canvasEnabled.value,
@@ -236,6 +257,10 @@ object CanvasRepository {
     )
 
     fun cached(song: Song): CanvasArtwork? {
+        OfflineCanvasStore.artworkFor(song)
+            ?.takeUnless { AppSettings.disableSpotifyCanvas.value && it.source == CanvasSource.SPOTIFY }
+            ?.takeIf { if (it.source == CanvasSource.BITCHORD) AppSettings.canvasEnabled.value else AppSettings.animatedCanvas.value }
+            ?.let { return it }
         val key = cacheKey(
             base = "song|${song.videoId}",
             spotifyFirst = AppSettings.effectivePrioritizeSpotifyCanvas.value,
@@ -261,6 +286,9 @@ object CanvasRepository {
         if (name.isBlank() || credit.isBlank()) return null
 
         if (!AppSettings.animatedCanvas.value) return null
+        OfflineCanvasStore.artworkForAlbum(name, credit)
+            ?.takeUnless { AppSettings.disableSpotifyCanvas.value && it.source == CanvasSource.SPOTIFY }
+            ?.let { return it }
         val spotifyFirst = AppSettings.effectivePrioritizeSpotifyCanvas.value
         val spotifyDisabled = AppSettings.disableSpotifyCanvas.value
         return resolve(
@@ -278,15 +306,17 @@ object CanvasRepository {
                 firstHit(
                     { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.searchAlbum(name, credit) },
                     { AppleMusicCanvas.searchAlbum(name, credit) },
+                    { M8tecCanvas.searchAlbum(name, credit) },
                     { TidalCanvas.searchAlbum(name, credit) },
                     { CommunityCanvas.searchAlbum(name, credit) },
                 ) { it.matches(name, credit, name) }
             } else {
                 firstHit(
                     { AppleMusicCanvas.searchAlbum(name, credit) },
-                    { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.searchAlbum(name, credit) },
+                    { M8tecCanvas.searchAlbum(name, credit) },
                     { TidalCanvas.searchAlbum(name, credit) },
                     { CommunityCanvas.searchAlbum(name, credit) },
+                    { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.searchAlbum(name, credit) },
                 ) { it.matches(name, credit, name) }
             }
             CanvasResult(found)
@@ -301,7 +331,7 @@ object CanvasRepository {
         animated: Boolean,
         bitChord: Boolean,
     ): String = "$base|spotifyFirst=$spotifyFirst|spotifyDisabled=$spotifyDisabled" +
-        "|animated=$animated|bitChord=$bitChord"
+        "|animated=$animated|bitChord=$bitChord|m8tec=${AppSettings.m8tecCanvasUrl.value}"
 
     private suspend fun resolve(
         key: String,

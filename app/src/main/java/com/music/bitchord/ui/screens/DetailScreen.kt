@@ -769,6 +769,7 @@ fun DetailScreen(
                         onSongClick = onSongClick,
                         onSongLongPress = onSongLongPress,
                         onSongSwipe = onSongSwipe,
+                        showCanvasFetch = page.browseId == "local:downloads",
                     )
                 } else if (isArtist) {
                     // An artist's full song list would bury the album shelves, so

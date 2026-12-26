@@ -15,6 +15,8 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.music.bitchord.data.canvas.CanvasRepository
+import com.music.bitchord.data.canvas.OfflineCanvasStore
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
@@ -557,7 +559,36 @@ object Downloads {
     }
 
     private fun forget(videoId: String) {
+        // A downloaded music video and its catalogue track share one file and
+        // are recorded under two ids; both of their canvas references go when
+        // either id is forgotten.
+        val uri = _saved.value[videoId]
+        val aliases = if (uri != null) {
+            _saved.value.filterValues { it == uri }.keys + videoId
+        } else {
+            setOf(videoId)
+        }
+        OfflineCanvasStore.release(aliases)
         record(saved = { it - videoId }, meta = { it - videoId })
+    }
+
+    /** Every id that points at the same downloaded file as [videoId]. */
+    internal fun savedAliasesFor(videoId: String): Set<String> {
+        val uri = _saved.value[videoId] ?: return setOf(videoId)
+        return _saved.value.filterValues { it == uri }.keys + videoId
+    }
+
+    /** Save the track's animated cover beside its download; failures never touch the song download. */
+    private suspend fun saveCanvasForDownload(context: Context, asked: Song, track: Song) {
+        try {
+            val artwork = CanvasRepository.canvasFor(track) ?: return
+            val aliases = setOf(asked.videoId, track.videoId).filter { it.isNotBlank() }.toSet()
+            OfflineCanvasStore.saveForSong(context, track, artwork, aliases)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Log.d(TAG, "canvas for ${track.videoId} not saved: ${failure.message}")
+        }
     }
 
     /**
@@ -1394,6 +1425,7 @@ object Downloads {
                     remember(song, track, savedUri, route.downloadFormat)
                     DownloadSession.done(id)
                     clear(id)
+                    saveCanvasForDownload(context, song, track)
                     Log.d(TAG, "saved offline ${if (manifest.dash) "DASH" else "HLS"} package for $name")
                     return@coroutineScope
                 }
@@ -1431,6 +1463,7 @@ object Downloads {
                 remember(song, track, savedUri, route.downloadFormat, artworkUri)
                 DownloadSession.done(id)
                 clear(id)
+                saveCanvasForDownload(context, song, track)
                 Log.d(TAG, "saved $name")
             }
         } catch (e: Throwable) {

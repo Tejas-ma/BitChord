@@ -787,6 +787,12 @@ object AppSettings {
 
     /** Tries Spotify before Apple Music and the other animated-art providers. */
     val prioritizeSpotifyCanvas = MutableStateFlow(false)
+
+    /**
+     * The self-hostable Apple Music animated artwork API (m8tec) base URL.
+     * Empty keeps the public instance; a self-hosted copy is pointed at here.
+     */
+    val m8tecCanvasUrl = MutableStateFlow(DEFAULT_M8TEC_CANVAS_URL)
     val effectiveSpotifyCanvasAutoHide = MutableStateFlow(true)
     val effectivePrioritizeSpotifyCanvas = MutableStateFlow(false)
 
@@ -1476,6 +1482,7 @@ object AppSettings {
         disableSpotifyCanvas.value = prefs.getBoolean(KEY_DISABLE_SPOTIFY_CANVAS, false)
         spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, true)
         prioritizeSpotifyCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, false)
+        m8tecCanvasUrl.value = normalizeM8tecCanvasUrl(prefs.getString(KEY_M8TEC_CANVAS_URL, DEFAULT_M8TEC_CANVAS_URL).orEmpty())
         updateEffectiveSpotifyCanvasSettings()
         signatureApiEnabled.value = prefs.getBoolean(KEY_SIGNATURE_API_ENABLED, false)
         signatureApiUrl.value = normalizeSignatureApiUrl(prefs.getString(KEY_SIGNATURE_API_URL, "").orEmpty())
@@ -2310,6 +2317,13 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, value).apply()
     }
 
+    /** Normalizes (trim + strip trailing slash); blank restores the public server. */
+    fun setM8tecCanvasUrl(value: String) {
+        val normalized = normalizeM8tecCanvasUrl(value)
+        m8tecCanvasUrl.value = normalized
+        prefs.edit().putString(KEY_M8TEC_CANVAS_URL, normalized).apply()
+    }
+
     fun setSignatureApiEnabled(value: Boolean) {
         signatureApiEnabled.value = value
         prefs.edit().putBoolean(KEY_SIGNATURE_API_ENABLED, value).apply()
@@ -2990,6 +3004,9 @@ object AppSettings {
     fun normalizeSignatureApiUrl(raw: String): String =
         raw.trim().trimEnd('/').take(500)
 
+    fun normalizeM8tecCanvasUrl(raw: String): String =
+        raw.trim().trimEnd('/').take(500).ifBlank { DEFAULT_M8TEC_CANVAS_URL }
+
     private const val KEY_QUALITY_LEGACY = "audio_quality"
     private const val KEY_QUALITY_WIFI = "audio_quality_wifi"
     private const val KEY_QUALITY_CELLULAR = "audio_quality_cellular"
@@ -3090,6 +3107,8 @@ object AppSettings {
     private const val KEY_DISABLE_SPOTIFY_CANVAS = "disable_spotify_canvas"
     private const val KEY_SPOTIFY_CANVAS_AUTO_HIDE = "spotify_canvas_auto_hide"
     private const val KEY_PRIORITIZE_SPOTIFY_CANVAS = "prioritize_spotify_canvas"
+    private const val KEY_M8TEC_CANVAS_URL = "m8tec_canvas_url"
+    const val DEFAULT_M8TEC_CANVAS_URL = "https://artwork.m8tec.top"
     private const val KEY_SIGNATURE_API_ENABLED = "signature_api_enabled"
     private const val KEY_SIGNATURE_API_URL = "signature_api_url"
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"

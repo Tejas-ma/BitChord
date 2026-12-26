@@ -140,6 +140,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             // all — it is the fix for canvas clips re-fetching the same few
             // seconds of video from the network on every loop.
             CanvasCache.init(this)
+            // Saved animated covers for downloaded songs, so they keep playing offline.
+            com.music.bitchord.data.canvas.OfflineCanvasStore.init(this)
             // The YouTube highlight provider's own clip cache, separate from
             // Media3's response cache: these are standalone MP4s.
             YoutubeHighlightCanvas.init(this)

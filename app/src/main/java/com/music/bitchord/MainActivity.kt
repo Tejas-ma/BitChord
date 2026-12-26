@@ -134,7 +134,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.input.pointer.awaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -215,6 +214,7 @@ import com.music.bitchord.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.music.bitchord.ui.screens.ListenTogetherScreen
 import com.music.bitchord.ui.screens.PartyServerEditor
 import com.music.bitchord.ui.screens.SignatureApiEditor
+import com.music.bitchord.ui.screens.M8tecServerEditor
 import com.music.bitchord.ui.components.GlobalProxyEditorAlert
 import com.music.bitchord.ui.components.SourceProxyEditorAlert
 import com.music.bitchord.ui.screens.SettingsScreen
@@ -883,6 +883,7 @@ private fun BitChordApp(
     }
     var editingPartyServer by remember { mutableStateOf(false) }
     var editingSignatureApi by remember { mutableStateOf(false) }
+    var editingM8tecCanvas by remember { mutableStateOf(false) }
     var librarySortMenuOpen by remember { mutableStateOf(false) }
     var showLyricsSources by remember { mutableStateOf(false) }
     var showHomeLayoutEditor by remember { mutableStateOf(false) }
@@ -1093,7 +1094,6 @@ private fun BitChordApp(
 
     // The bars follow the content being painted. With a .bitlook theme that is
     // the theme's own systemBars flags, not the OS dark-mode toggle.
-    val mobileTheme by com.music.bitchord.data.themes.MobileThemeStore.active.collectAsStateWithLifecycle()
     val barContentHidden = !showNowPlaying && route != AppRoute.Replay && replayStory == null && !onboardingVisible
     val lightBars = mobileTheme?.lightStatusBarIcons ?: !darkTheme
     val lightNavBar = mobileTheme?.lightNavBarIcons ?: !darkTheme
@@ -3437,6 +3437,7 @@ private fun BitChordApp(
         BackHandler(enabled = choosingSourceQuality != null) { choosingSourceQuality = null }
         BackHandler(enabled = editingPartyServer) { editingPartyServer = false }
         BackHandler(enabled = editingSignatureApi) { editingSignatureApi = false }
+        BackHandler(enabled = editingM8tecCanvas) { editingM8tecCanvas = false }
 
         // On a tablet the page and the player stand side by side rather than
         // one over the other: everything a phone stacks in a single column —
@@ -3925,6 +3926,7 @@ private fun BitChordApp(
                                 onSpotifyCanvasAuth = { showSpotifyCanvasAuth = true },
                                 onAppLanguage = { showAppLanguage = true },
                                 onEditSignatureApi = { editingSignatureApi = true },
+                                onEditM8tecCanvas = { editingM8tecCanvas = true },
                                 onEditProxy = { showProxyEditor = true },
                                 onConfirmBitPerfect = { confirmBitPerfect = it },
                                 onConfirmFixedVolume = { confirmFixedVolume = true },
@@ -7026,6 +7028,13 @@ private fun BitChordApp(
             SignatureApiEditor(
                 hazeState = hazeState,
                 onDismiss = { editingSignatureApi = false },
+            )
+        }
+
+        if (editingM8tecCanvas) {
+            M8tecServerEditor(
+                hazeState = hazeState,
+                onDismiss = { editingM8tecCanvas = false },
             )
         }
 

@@ -49,7 +49,9 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,7 +65,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.text.format.Formatter
 import coil3.compose.AsyncImage
+import com.music.bitchord.data.canvas.OfflineCanvasStore
+import kotlinx.coroutines.launch
 import com.music.bitchord.R
 import com.music.bitchord.data.LocalGroup
 import com.music.bitchord.data.LocalGroups
@@ -268,8 +273,16 @@ internal fun LazyListScope.localFolderItems(
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
     onSongSwipe: (Song) -> Unit,
+    /** Downloads: the optional catch-up row for animated covers of downloaded songs. */
+    showCanvasFetch: Boolean = false,
 ) {
     val tabs = folder.tabs
+    if (showCanvasFetch) {
+        item(key = "folder-canvas-fetch") {
+            CanvasCatchUpRow(palette)
+            FolderDivider(palette)
+        }
+    }
     item(key = "folder-tabs") {
         SegmentedControl(
             options = tabs.map { it.label() },
@@ -413,6 +426,64 @@ private fun LocalFolderTab.label(): String = stringResource(
         LocalFolderTab.FOLDERS -> R.string.folders
     },
 )
+
+@Composable
+private fun CanvasCatchUpRow(palette: ArtworkPalette) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val version by OfflineCanvasStore.version.collectAsStateWithLifecycle()
+    val bytes = remember(version) { OfflineCanvasStore.totalBytes() }
+    var busy by remember { mutableStateOf(false) }
+    var summary by remember { mutableStateOf<OfflineCanvasStore.FetchSummary?>(null) }
+    Column(Modifier.fillMaxWidth().padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 2.dp, bottom = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.offline_covers),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = palette.onBackground,
+                )
+                Text(
+                    text = stringResource(
+                        R.string.offline_covers_storage,
+                        Formatter.formatFileSize(context, bytes),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.onBackground.copy(alpha = 0.7f),
+                )
+            }
+            TextButton(
+                enabled = !busy,
+                onClick = {
+                    busy = true
+                    summary = null
+                    scope.launch {
+                        summary = OfflineCanvasStore.fetchMissingForDownloaded(context)
+                        busy = false
+                    }
+                },
+            ) {
+                Text(stringResource(if (busy) R.string.fetching_offline_covers else R.string.fetch_offline_covers))
+            }
+        }
+        summary?.let { result ->
+            Text(
+                text = if (result.blocked) {
+                    stringResource(R.string.offline_covers_blocked)
+                } else {
+                    stringResource(
+                        R.string.offline_covers_done,
+                        result.saved,
+                        result.skipped,
+                        result.failed,
+                    )
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.onBackground.copy(alpha = 0.7f),
+            )
+        }
+    }
+}
 
 @Composable
 private fun NewPlaylistRow(palette: ArtworkPalette, onClick: () -> Unit) {

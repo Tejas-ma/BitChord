@@ -234,6 +234,8 @@ fun SettingsScreen(
     onSpotifyCanvasAuth: () -> Unit,
     onAppLanguage: () -> Unit,
     onEditSignatureApi: () -> Unit,
+    /** Opens the animated-artwork server editor (m8tec, self-hostable). */
+    onEditM8tecCanvas: () -> Unit = {},
     /** Opens the app-wide proxy editor, under Network. */
     onEditProxy: () -> Unit = {},
     /**
@@ -323,6 +325,7 @@ fun SettingsScreen(
     val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
     val signatureApiEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
     val signatureApiUrl by AppSettings.signatureApiUrl.collectAsStateWithLifecycle()
+    val m8tecCanvasUrl by AppSettings.m8tecCanvasUrl.collectAsStateWithLifecycle()
     val proxyEnabled by AppSettings.proxyEnabled.collectAsStateWithLifecycle()
     val proxyProtocol by AppSettings.proxyProtocol.collectAsStateWithLifecycle()
     val proxyHost by AppSettings.proxyHost.collectAsStateWithLifecycle()
@@ -1784,6 +1787,34 @@ fun SettingsScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        Chevron()
+                    }
+                }
+                val m8tecTitle = stringResource(R.string.m8tec_canvas_server)
+                row(m8tecTitle, "animated", "artwork", "m8tec", "apple", "canvas", "server") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onEditM8tecCanvas)
+                            .padding(start = ROW_INSET, end = ROW_INSET, top = 4.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = m8tecTitle,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = m8tecCanvasUrl,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         Chevron()
                     }
                 }
