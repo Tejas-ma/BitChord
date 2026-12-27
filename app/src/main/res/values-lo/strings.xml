@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">ເຄືອຂ່າຍບໍ່ໄດ້ຮັບອະນຸຍາດໃຫ້ດາວໂຫຼດ canvas ດຽວນີ້</string>
     <string name="offline_covers_done">ບັນທຶກ %1$d ໜ້າປົກ, %2$d ແລ້ວ, %3$d ລົ້ມເຫລວ</string>
     <string name="spotify_sign_in_again">ເຂົ້າສູ່ລະບົບອີກຄັ້ງ</string>
+    <string name="automix_same_album">ປະສົມເພງອັລບັມ</string>
+    <string name="automix_same_album_subtitle">ຜະສົມເພງຕິດຕໍ່ກັນຈາກອະລະບ້ຳອັນດຽວກັນ, ແທນທີ່ຈະຫຼິ້ນພວກມັນແບບບໍ່ມີຊ່ອງຫວ່າງ</string>
+    <string name="smart_track_buffering">buffering ຕິດຕາມອັດສະລິຍະ</string>
+    <string name="smart_track_buffering_subtitle">ເກັບຮັກສາເພງເຕັມໄວ້ຊົ່ວຄາວເພື່ອປ້ອງກັນການຂັດຂວາງການຫຼິ້ນ. ໃຊ້ພື້ນທີ່ຈັດເກັບຂໍ້ມູນເພີ່ມເຕີມ ແລະຂໍ້ມູນ</string>
+    <string name="christmas_playlist">ຄຣິສມາສຮິດ</string>
+    <string name="karaoke_setting_vocals_only">ໄມໃນເນື້ອເພງຈະປ່ຽນສຽງຮ້ອງຂຶ້ນ ຫຼື ລົງ. Drums, bass ແລະເຄື່ອງມືຕ້ອງການໂທລະສັບໄວຂຶ້ນ</string>
+    <string name="karaoke_reason_low_ram">Android ໝາຍໂທລະສັບນີ້ວ່າມີໜ່ວຍຄວາມຈຳໜ້ອຍ</string>
+    <string name="karaoke_reason_memory">ໜ່ວຍຄວາມຈຳ: %1$s GB (ຕ້ອງການ %2$d GB)</string>
+    <string name="karaoke_reason_cores">ແກນ CPU: %1$d (ຕ້ອງການ %2$d)</string>
+    <string name="karaoke_reason_32bit">32-bit ເທົ່ານັ້ນ (ຕ້ອງການ 64-bit)</string>
+    <string name="karaoke_reason_too_slow">ຄວາມໄວ: %1$s× ການຫຼິ້ນໃນ %2$d ຫົວຂໍ້ (ຕ້ອງການ %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">ຊ້າເກີນໄປທີ່ຈະຕິດຕາມການຫຼິ້ນຄືນ</string>
+    <string name="connect_download_pc">ດາວໂຫລດ BitChord ສໍາລັບ PC</string>
+    <string name="connect_download_pc_subtitle">ແອັບເດັສທັອບ, ຟຣີໃນ GitHub</string>
 </resources>

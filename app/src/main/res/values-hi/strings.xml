@@ -1975,4 +1975,8 @@
     <string name="offline_covers_blocked">अब कैनवास डाउनलोड के लिए नेटवर्क की अनुमति नहीं है</string>
     <string name="offline_covers_done">%1$d कवर सहेजे गए, %2$d पहले से मौजूद है, %3$d विफल</string>
     <string name="spotify_sign_in_again">पुनः साइन इन करें</string>
+
+    <string name="christmas_playlist">क्रिसमस हिट्स</string>
+    <string name="connect_download_pc">पीसी के लिए बिटकॉर्ड डाउनलोड करें</string>
+    <string name="connect_download_pc_subtitle">डेस्कटॉप ऐप, GitHub पर निःशुल्क</string>
 </resources>

@@ -1710,4 +1710,18 @@
     <string name="offline_covers_blocked">ꯍꯧꯖꯤꯛ ꯅꯦꯇꯋꯥꯔꯛ ꯑꯁꯤ ꯀꯦꯅꯚꯥꯁ ꯗꯥꯎꯅꯂꯣꯗ ꯇꯧꯕꯥ ꯌꯥꯍꯜꯂꯣꯏ꯫</string>
     <string name="offline_covers_done">ꯁꯦꯚ ꯇꯧꯔꯕꯥ %1$d ꯀꯚꯔ ꯇꯧꯏ, %2$d ꯍꯥꯟꯅꯅꯥ ꯂꯩꯔꯦ, %3$d ꯁꯣꯌꯗꯅꯥ ꯂꯩꯔꯦ</string>
     <string name="spotify_sign_in_again">আবার সাইন ইন করুন</string>
+    <string name="automix_same_album">Mix album tracks</string>
+    <string name="automix_same_album_subtitle">Blend songs in a row from the same album too, instead of playing them gapless</string>
+    <string name="smart_track_buffering">Smart track buffering</string>
+    <string name="smart_track_buffering_subtitle">Stores the full track temporarily to prevent playback interruptions. Uses extra storage and data</string>
+    <string name="christmas_playlist">Christmas Hits</string>
+    <string name="karaoke_setting_vocals_only">A mic in the lyrics turns the vocals up or down. Drums, bass and instruments need a faster phone</string>
+    <string name="karaoke_reason_low_ram">Android marks this phone as low on memory</string>
+    <string name="karaoke_reason_memory">Memory: %1$s GB (needs %2$d GB)</string>
+    <string name="karaoke_reason_cores">CPU cores: %1$d (needs %2$d)</string>
+    <string name="karaoke_reason_32bit">32-bit only (needs 64-bit)</string>
+    <string name="karaoke_reason_too_slow">Speed: %1$s× playback on %2$d threads (needs %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Too slow to keep up with playback</string>
+    <string name="connect_download_pc">Download BitChord for PC</string>
+    <string name="connect_download_pc_subtitle">The desktop app, free on GitHub</string>
 </resources>

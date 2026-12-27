@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">A hálózat jelenleg nem engedélyezett a vászonletöltésekhez</string>
     <string name="offline_covers_done">%1$d borító mentve, %2$d már jelen van, %3$d sikertelen</string>
     <string name="spotify_sign_in_again">Jelentkezzen be újra</string>
+    <string name="automix_same_album">Keverj albumszámokat</string>
+    <string name="automix_same_album_subtitle">Keverje össze sorban ugyanarról az albumról a dalokat, ahelyett, hogy hézagmentesen játssza le őket</string>
+    <string name="smart_track_buffering">Intelligens pályapufferelés</string>
+    <string name="smart_track_buffering_subtitle">Ideiglenesen eltárolja a teljes számot a lejátszás megszakításának elkerülése érdekében. Extra tárhelyet és adatokat használ</string>
+    <string name="christmas_playlist">Karácsonyi slágerek</string>
+    <string name="karaoke_setting_vocals_only">A dalszövegben található mikrofon felfelé vagy lefelé forgatja az énekhangot. A dobokhoz, a basszusgitárokhoz és a hangszerekhez gyorsabb telefonra van szükség</string>
+    <string name="karaoke_reason_low_ram">Az Android kevés memóriával jelzi ezt a telefont</string>
+    <string name="karaoke_reason_memory">Memória: %1$s GB (%2$d GB kell)</string>
+    <string name="karaoke_reason_cores">CPU magok: %1$d (%2$d kell)</string>
+    <string name="karaoke_reason_32bit">Csak 32 bites (64 bites kell)</string>
+    <string name="karaoke_reason_too_slow">Sebesség: %1$s× lejátszás %2$d szálon (%3$s× kell)</string>
+    <string name="karaoke_reason_too_slow_untimed">Túl lassú ahhoz, hogy lépést tudjon tartani a lejátszással</string>
+    <string name="connect_download_pc">Töltse le a BitChordot PC-re</string>
+    <string name="connect_download_pc_subtitle">Az asztali alkalmazás ingyenes a GitHubon</string>
 </resources>

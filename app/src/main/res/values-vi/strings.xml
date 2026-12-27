@@ -1886,4 +1886,8 @@
     <string name="offline_covers_blocked">Mạng hiện không được phép tải xuống canvas</string>
     <string name="offline_covers_done">Đã lưu %1$d bìa, %2$d đã có mặt, %3$d không thành công</string>
     <string name="spotify_sign_in_again">Đăng nhập lại</string>
+
+    <string name="christmas_playlist">Hit Giáng sinh</string>
+    <string name="connect_download_pc">Tải xuống BitChord cho PC</string>
+    <string name="connect_download_pc_subtitle">Ứng dụng dành cho máy tính để bàn, miễn phí trên GitHub</string>
 </resources>

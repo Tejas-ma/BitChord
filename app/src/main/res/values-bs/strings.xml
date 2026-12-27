@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Mreža sada nije dozvoljena za preuzimanje platna</string>
     <string name="offline_covers_done">Sačuvano %1$d naslovnica, %2$d već postoji, %3$d nije uspjelo</string>
     <string name="spotify_sign_in_again">Prijavite se ponovo</string>
+    <string name="automix_same_album">Miks albuma</string>
+    <string name="automix_same_album_subtitle">Kombinirajte pjesme zaredom sa istog albuma, umjesto da ih puštate bez prekida</string>
+    <string name="smart_track_buffering">Pametno baferovanje staza</string>
+    <string name="smart_track_buffering_subtitle">Privremeno pohranjuje cijelu numeru kako bi se spriječili prekidi u reprodukciji. Koristi dodatnu pohranu i podatke</string>
+    <string name="christmas_playlist">Božićni hitovi</string>
+    <string name="karaoke_setting_vocals_only">Mikrofon u stihovima pojačava ili stiša vokal. Bubnjevi, bas i instrumenti trebaju brži telefon</string>
+    <string name="karaoke_reason_low_ram">Android označava ovaj telefon kao malo memorije</string>
+    <string name="karaoke_reason_memory">Memorija: %1$s GB (potrebno je %2$d GB)</string>
+    <string name="karaoke_reason_cores">CPU jezgra: %1$d (potrebno je %2$d)</string>
+    <string name="karaoke_reason_32bit">Samo 32-bitna (potrebna je 64-bitna)</string>
+    <string name="karaoke_reason_too_slow">Brzina: %1$s× reprodukcija na %2$d niti (potrebno je %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Prespor za praćenje reprodukcije</string>
+    <string name="connect_download_pc">Preuzmite BitChord za PC</string>
+    <string name="connect_download_pc_subtitle">Aplikacija za desktop, besplatna na GitHubu</string>
 </resources>

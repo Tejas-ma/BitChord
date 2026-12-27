@@ -1710,4 +1710,18 @@
     <string name="offline_covers_blocked">نيٽ ورڪ جي اجازت ناهي هاڻي ڪينواس ڊائون لوڊ ڪرڻ لاءِ</string>
     <string name="offline_covers_done">محفوظ ٿيل %1$d ڪپڙا، %2$d اڳ ۾ ئي موجود، %3$d ناڪام ٿيا</string>
     <string name="spotify_sign_in_again">ٻيهر سائن ان ڪريو</string>
+    <string name="automix_same_album">ملائي البم ٽريڪ</string>
+    <string name="automix_same_album_subtitle">ساڳي آلبم مان به هڪ قطار ۾ گانا ملايو، بجاءِ انهن کي بنا ڪنهن فرق جي</string>
+    <string name="smart_track_buffering">سمارٽ ٽريڪ بفرنگ</string>
+    <string name="smart_track_buffering_subtitle">پلے بیک جي رڪاوٽن کي روڪڻ لاءِ عارضي طور تي مڪمل ٽريڪ اسٽور ڪري ٿو. اضافي اسٽوريج ۽ ڊيٽا استعمال ڪري ٿو</string>
+    <string name="christmas_playlist">ڪرسمس هٽس</string>
+    <string name="karaoke_setting_vocals_only">غزلن ۾ هڪ مائڪ آوازن کي مٿي يا هيٺ ڪري ٿو. ڊرم، باس ۽ آلات کي تيز فون جي ضرورت آهي</string>
+    <string name="karaoke_reason_low_ram">Android هن فون کي گهٽ ميموري طور نشان لڳايو</string>
+    <string name="karaoke_reason_memory">ياداشت: %1$s GB (ضرورت %2$d GB)</string>
+    <string name="karaoke_reason_cores">سي پي يو ڪور: %1$d (ضرورت %2$d)</string>
+    <string name="karaoke_reason_32bit">صرف 32-bit (جي ضرورت 64-bit)</string>
+    <string name="karaoke_reason_too_slow">رفتار: %1$s× پلے بیک %2$d موضوعن تي (ضرورت آهي %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">پلے بیک سان گڏ رکڻ لاءِ تمام سست</string>
+    <string name="connect_download_pc">ڊائون لوڊ ڪريو BitChord PC لاءِ</string>
+    <string name="connect_download_pc_subtitle">ڊيسڪ ٽاپ ايپ، مفت GitHub تي</string>
 </resources>

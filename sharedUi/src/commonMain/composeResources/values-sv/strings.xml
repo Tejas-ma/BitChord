@@ -320,4 +320,15 @@
     <string name="connect_output_subtitle">BitChord för skrivbordet · Samma nätverk</string>
     <string name="connect_output_playing_there">Spelar %1$s där</string>
     <string name="video_unavailable">Videon är inte tillgänglig</string>
+    <string name="santa_cap_play">Spela julmusik</string>
+    <string name="library_search_in">Sök i %1$s</string>
+    <string name="library_search_no_matches">Inga resultat för \"%1$s\"</string>
+    <string name="library_search_no_matches_hint">Försök att söka igen med en annan stavning eller ett annat sökord.</string>
+    <string name="library_view_list">Listvy</string>
+    <string name="library_view_grid">Rutnätsvy</string>
+    <string name="library_sort_recents">Senaste</string>
+    <string name="library_sort_alphabetical">Alfabetisk</string>
+    <string name="library_sort_alphabetical_desc">Alfabetisk (Z–A)</string>
+    <string name="library_kind_playlist">Spellista</string>
+    <string name="library_kind_album">Album</string>
 </resources>

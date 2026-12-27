@@ -1710,4 +1710,18 @@
     <string name="offline_covers_blocked">ਹੁਣ ਕੈਨਵਸ ਡਾਊਨਲੋਡਾਂ ਲਈ ਨੈੱਟਵਰਕ ਦੀ ਇਜਾਜ਼ਤ ਨਹੀਂ ਹੈ</string>
     <string name="offline_covers_done">ਸੁਰੱਖਿਅਤ ਕੀਤੇ %1$d ਕਵਰ, %2$d ਪਹਿਲਾਂ ਹੀ ਮੌਜੂਦ, %3$d ਅਸਫਲ</string>
     <string name="spotify_sign_in_again">ਦੁਬਾਰਾ ਸਾਈਨ ਇਨ ਕਰੋ</string>
+    <string name="automix_same_album">ਐਲਬਮ ਟਰੈਕਾਂ ਨੂੰ ਮਿਲਾਓ</string>
+    <string name="automix_same_album_subtitle">ਇੱਕੋ ਐਲਬਮ ਦੇ ਗੀਤਾਂ ਨੂੰ ਇੱਕ ਕਤਾਰ ਵਿੱਚ ਮਿਲਾ ਕੇ, ਉਹਨਾਂ ਨੂੰ ਬਿਨਾਂ ਕਿਸੇ ਰੁਕਾਵਟ ਦੇ ਚਲਾਉਣ ਦੀ ਬਜਾਏ</string>
+    <string name="smart_track_buffering">ਸਮਾਰਟ ਟਰੈਕ ਬਫਰਿੰਗ</string>
+    <string name="smart_track_buffering_subtitle">ਪਲੇਬੈਕ ਰੁਕਾਵਟਾਂ ਨੂੰ ਰੋਕਣ ਲਈ ਪੂਰੇ ਟਰੈਕ ਨੂੰ ਅਸਥਾਈ ਤੌਰ \'ਤੇ ਸਟੋਰ ਕਰਦਾ ਹੈ। ਵਾਧੂ ਸਟੋਰੇਜ ਅਤੇ ਡੇਟਾ ਦੀ ਵਰਤੋਂ ਕਰਦਾ ਹੈ</string>
+    <string name="christmas_playlist">ਕ੍ਰਿਸਮਸ ਹਿੱਟ</string>
+    <string name="karaoke_setting_vocals_only">ਬੋਲਾਂ ਵਿੱਚ ਇੱਕ ਮਾਈਕ ਵੋਕਲ ਨੂੰ ਉੱਪਰ ਜਾਂ ਹੇਠਾਂ ਮੋੜਦਾ ਹੈ। ਡਰੱਮ, ਬਾਸ ਅਤੇ ਯੰਤਰਾਂ ਲਈ ਇੱਕ ਤੇਜ਼ ਫ਼ੋਨ ਦੀ ਲੋੜ ਹੁੰਦੀ ਹੈ</string>
+    <string name="karaoke_reason_low_ram">ਐਂਡਰਾਇਡ ਇਸ ਫੋਨ ਨੂੰ ਘੱਟ ਮੈਮੋਰੀ ਦੇ ਤੌਰ \'ਤੇ ਚਿੰਨ੍ਹਿਤ ਕਰਦਾ ਹੈ</string>
+    <string name="karaoke_reason_memory">ਮੈਮੋਰੀ: %1$s GB (%2$d GB ਦੀ ਲੋੜ ਹੈ)</string>
+    <string name="karaoke_reason_cores">CPU ਕੋਰ: %1$d (%2$d ਦੀ ਲੋੜ ਹੈ)</string>
+    <string name="karaoke_reason_32bit">ਸਿਰਫ਼ 32-ਬਿੱਟ (64-ਬਿੱਟ ਦੀ ਲੋੜ ਹੈ)</string>
+    <string name="karaoke_reason_too_slow">ਗਤੀ: %2$d ਥ੍ਰੈੱਡਾਂ \'ਤੇ %1$s× ਪਲੇਬੈਕ (%3$s× ਦੀ ਲੋੜ ਹੈ)</string>
+    <string name="karaoke_reason_too_slow_untimed">ਪਲੇਬੈਕ ਨੂੰ ਜਾਰੀ ਰੱਖਣ ਲਈ ਬਹੁਤ ਹੌਲੀ</string>
+    <string name="connect_download_pc">PC ਲਈ BitChord ਡਾਊਨਲੋਡ ਕਰੋ</string>
+    <string name="connect_download_pc_subtitle">ਡੈਸਕਟਾਪ ਐਪ, GitHub \'ਤੇ ਮੁਫ਼ਤ</string>
 </resources>

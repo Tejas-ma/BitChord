@@ -1946,4 +1946,8 @@
     <string name="offline_covers_blocked">现在不允许网络下载画布</string>
     <string name="offline_covers_done">已保存 %1$d 个封面，%2$d 已存在，%3$d 失败</string>
     <string name="spotify_sign_in_again">重新登录</string>
+
+    <string name="christmas_playlist">圣诞金曲</string>
+    <string name="connect_download_pc">下载 PC 版 BitChord</string>
+    <string name="connect_download_pc_subtitle">桌面应用程序，在 GitHub 上免费</string>
 </resources>

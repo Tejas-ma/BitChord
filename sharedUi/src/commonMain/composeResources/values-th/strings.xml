@@ -320,4 +320,15 @@
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">ไม่มีการเปลี่ยน Automix เกิดขึ้น</string>
     <string name="video_unavailable">วิดีโอไม่พร้อมใช้งาน</string>
+    <string name="santa_cap_play">เล่นเพลงคริสต์มาส</string>
+    <string name="library_search_in">ค้นหาใน %1$s</string>
+    <string name="library_search_no_matches">ไม่มีผลลัพธ์สำหรับ “%1$s”</string>
+    <string name="library_search_no_matches_hint">Try searching again using a different spelling or keyword.</string>
+    <string name="library_view_list">มุมมองรายการ</string>
+    <string name="library_view_grid">มุมมองตาราง</string>
+    <string name="library_sort_recents">ล่าสุด</string>
+    <string name="library_sort_alphabetical">ตามตัวอักษร</string>
+    <string name="library_sort_alphabetical_desc">ตัวอักษร (Z–A)</string>
+    <string name="library_kind_playlist">เพลย์ลิสต์</string>
+    <string name="library_kind_album">อัลบั้ม</string>
 </resources>

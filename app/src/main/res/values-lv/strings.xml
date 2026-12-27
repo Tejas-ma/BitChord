@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Tīkls pašlaik nav atļauts kanvas lejupielādei</string>
     <string name="offline_covers_done">Saglabāti %1$d vāki, %2$d jau ir, %3$d neizdevās</string>
     <string name="spotify_sign_in_again">Pierakstieties vēlreiz</string>
+    <string name="automix_same_album">Sajauciet albuma dziesmas</string>
+    <string name="automix_same_album_subtitle">Sajauciet dziesmas pēc kārtas arī no tā paša albuma, nevis atskaņojiet tās bez pārtraukumiem</string>
+    <string name="smart_track_buffering">Viedā ceļa buferizācija</string>
+    <string name="smart_track_buffering_subtitle">Uz laiku saglabā visu ierakstu, lai novērstu atskaņošanas pārtraukumus. Izmanto papildu krātuvi un datus</string>
+    <string name="christmas_playlist">Ziemassvētku hiti</string>
+    <string name="karaoke_setting_vocals_only">Mikrofons dziesmu tekstā pagriež vokālu uz augšu vai uz leju. Bungām, basam un instrumentiem ir nepieciešams ātrāks tālrunis</string>
+    <string name="karaoke_reason_low_ram">Android atzīmē, ka šim tālrunim ir maz atmiņas</string>
+    <string name="karaoke_reason_memory">Atmiņa: %1$s GB (nepieciešams %2$d GB)</string>
+    <string name="karaoke_reason_cores">CPU kodoli: %1$d (nepieciešams %2$d)</string>
+    <string name="karaoke_reason_32bit">Tikai 32 biti (nepieciešams 64 biti)</string>
+    <string name="karaoke_reason_too_slow">Ātrums: %1$s× atskaņošana %2$d pavedienos (nepieciešams %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Pārāk lēns, lai neatpaliktu no atskaņošanas</string>
+    <string name="connect_download_pc">Lejupielādējiet BitChord personālajam datoram</string>
+    <string name="connect_download_pc_subtitle">Darbvirsmas lietotne bez maksas vietnē GitHub</string>
 </resources>

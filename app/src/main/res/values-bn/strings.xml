@@ -1710,4 +1710,18 @@
     <string name="offline_covers_blocked">নেটওয়ার্ক এখন ক্যানভাস ডাউনলোডের জন্য অনুমোদিত নয়৷</string>
     <string name="offline_covers_done">সংরক্ষিত %1$d কভার, %2$d ইতিমধ্যেই উপস্থিত, %3$d ব্যর্থ হয়েছে৷</string>
     <string name="spotify_sign_in_again">আবার সাইন ইন করুন</string>
+    <string name="automix_same_album">মিক্স অ্যালবাম ট্র্যাক</string>
+    <string name="automix_same_album_subtitle">একই অ্যালবামের গানগুলিকে এক সারিতে মিশ্রিত করুন, সেগুলিকে ফাঁকাবিহীন প্লে করার পরিবর্তে</string>
+    <string name="smart_track_buffering">স্মার্ট ট্র্যাক বাফারিং</string>
+    <string name="smart_track_buffering_subtitle">প্লেব্যাক বাধা রোধ করতে সাময়িকভাবে সম্পূর্ণ ট্র্যাক সংরক্ষণ করে। অতিরিক্ত স্টোরেজ এবং ডেটা ব্যবহার করে</string>
+    <string name="christmas_playlist">ক্রিসমাস হিট</string>
+    <string name="karaoke_setting_vocals_only">লিরিক্সের একটি মাইক কণ্ঠকে উপরে বা নিচে ঘুরিয়ে দেয়। ড্রাম, বেস এবং যন্ত্রের জন্য একটি দ্রুত ফোন প্রয়োজন</string>
+    <string name="karaoke_reason_low_ram">অ্যান্ড্রয়েড এই ফোনটিকে কম মেমরি হিসেবে চিহ্নিত করে</string>
+    <string name="karaoke_reason_memory">মেমরি: %1$s GB (দরকার %2$d GB)</string>
+    <string name="karaoke_reason_cores">CPU কোর: %1$d (দরকার %2$d)</string>
+    <string name="karaoke_reason_32bit">শুধুমাত্র 32-বিট (64-বিট প্রয়োজন)</string>
+    <string name="karaoke_reason_too_slow">গতি: %2$d থ্রেডে %1$s× প্লেব্যাক (দরকার %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">প্লেব্যাক সঙ্গে রাখা খুব ধীর</string>
+    <string name="connect_download_pc">পিসির জন্য BitChord ডাউনলোড করুন</string>
+    <string name="connect_download_pc_subtitle">ডেস্কটপ অ্যাপ, GitHub-এ বিনামূল্যে</string>
 </resources>

@@ -1947,4 +1947,8 @@
     <string name="offline_covers_blocked">現在、ネットワークではキャンバスのダウンロードが許可されていません</string>
     <string name="offline_covers_done">%1$d 個のカバーを保存しました、%2$d 個はすでに存在します、%3$d 個は失敗しました</string>
     <string name="spotify_sign_in_again">再度サインインしてください</string>
+
+    <string name="christmas_playlist">クリスマスヒット</string>
+    <string name="connect_download_pc">PC 用の BitChord をダウンロード</string>
+    <string name="connect_download_pc_subtitle">デスクトップ アプリ (GitHub で無料)</string>
 </resources>

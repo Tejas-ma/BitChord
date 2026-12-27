@@ -1710,4 +1710,18 @@
     <string name="offline_covers_blocked">इदानीं कैनवास-अवलोकनार्थं संजालस्य अनुमतिः नास्ति</string>
     <string name="offline_covers_done">रक्षितः %1$d आच्छादयति, %2$d पूर्वमेव उपस्थितः, %3$d विफलः</string>
     <string name="spotify_sign_in_again">पुनः प्रवेशं कुर्वन्तु</string>
+    <string name="automix_same_album">एल्बमस्य पङ्क्तयः मिश्रयन्तु</string>
+    <string name="automix_same_album_subtitle">तस्यैव एल्बमस्य अपि गीतानि पङ्क्तिबद्धरूपेण मिश्रयन्तु, अन्तरालहीनं वादयितुं न अपि तु</string>
+    <string name="smart_track_buffering">स्मार्ट ट्रैक बफरिंग</string>
+    <string name="smart_track_buffering_subtitle">प्लेबैक् व्यत्ययं निवारयितुं पूर्णं पटलं अस्थायीरूपेण संगृह्णाति । अतिरिक्तं भण्डारणं दत्तांशं च उपयुज्यते</string>
+    <string name="christmas_playlist">क्रिसमस हिट्स्</string>
+    <string name="karaoke_setting_vocals_only">गीतेषु एकः माइकः स्वरं उपरि अधः वा परिवर्तयति। ढोल, बास्, वाद्ययन्त्राणि च द्रुततरस्य दूरभाषस्य आवश्यकतां अनुभवन्ति</string>
+    <string name="karaoke_reason_low_ram">एण्ड्रॉयड् अस्य फ़ोन् इत्यस्य स्मृतिः न्यूनः इति चिह्नितः अस्ति</string>
+    <string name="karaoke_reason_memory">स्मृतिः: %1$s GB (%2$d GB आवश्यकम्)</string>
+    <string name="karaoke_reason_cores">CPU कोर: %1$d (%2$d आवश्यकम्)</string>
+    <string name="karaoke_reason_32bit">केवलं ३२-बिट् (६४-बिट् आवश्यकम्)</string>
+    <string name="karaoke_reason_too_slow">गतिः: %2$d थ्रेड् इत्यत्र %1$s× प्लेबैक् (%3$s× आवश्यकम्)</string>
+    <string name="karaoke_reason_too_slow_untimed">प्लेबैकस्य तालमेलं स्थापयितुं अतीव मन्दम्</string>
+    <string name="connect_download_pc">PC कृते BitChord डाउनलोड् कुर्वन्तु</string>
+    <string name="connect_download_pc_subtitle">डेस्कटॉप् एप्, GitHub इत्यत्र निःशुल्कम्</string>
 </resources>

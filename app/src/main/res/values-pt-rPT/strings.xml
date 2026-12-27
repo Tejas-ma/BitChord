@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">A rede não é permitida para downloads de ecrãs agora</string>
     <string name="offline_covers_done">%1$d capas guardadas, %2$d já presentes, %3$d falhou</string>
     <string name="spotify_sign_in_again">Faça login novamente</string>
+    <string name="automix_same_album">Misturar faixas do álbum</string>
+    <string name="automix_same_album_subtitle">Misture também músicas seguidas do mesmo álbum, em vez de as reproduzir sem intervalos</string>
+    <string name="smart_track_buffering">Buffer de rasto inteligente</string>
+    <string name="smart_track_buffering_subtitle">Armazena temporariamente a faixa completa para evitar interrupções na reprodução. Usa armazenamento e dados extra</string>
+    <string name="christmas_playlist">Sucessos de Natal</string>
+    <string name="karaoke_setting_vocals_only">Um microfone na letra aumenta ou diminui as vozes. Bateria, baixo e instrumentos precisam de um telefone mais rápido</string>
+    <string name="karaoke_reason_low_ram">Android marca este telefone como tendo pouca memória</string>
+    <string name="karaoke_reason_memory">Memória: %1$s GB (necessita de %2$d GB)</string>
+    <string name="karaoke_reason_cores">Núcleos de CPU: %1$d (necessita de %2$d)</string>
+    <string name="karaoke_reason_32bit">Apenas 32 bits (necessita de 64 bits)</string>
+    <string name="karaoke_reason_too_slow">Velocidade: %1$s× reprodução em %2$d threads (necessita de %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Muito lento a acompanhar a reprodução</string>
+    <string name="connect_download_pc">Descarregue o BitChord para PC</string>
+    <string name="connect_download_pc_subtitle">A aplicação para desktop, gratuita no GitHub</string>
 </resources>

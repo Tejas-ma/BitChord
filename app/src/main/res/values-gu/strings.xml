@@ -1710,4 +1710,18 @@
     <string name="offline_covers_blocked">કેનવાસ ડાઉનલોડ્સ માટે હવે નેટવર્કને મંજૂરી નથી</string>
     <string name="offline_covers_done">સાચવેલ %1$d કવર, %2$d પહેલેથી હાજર છે, %3$d નિષ્ફળ</string>
     <string name="spotify_sign_in_again">ફરીથી સાઇન ઇન કરો</string>
+    <string name="automix_same_album">મિક્સ આલ્બમ ટ્રેક</string>
+    <string name="automix_same_album_subtitle">એક જ આલ્બમના ગીતોને પણ એક પંક્તિમાં બ્લેન્ડ કરો, તેને ગેપલેસ વગાડવાને બદલે</string>
+    <string name="smart_track_buffering">સ્માર્ટ ટ્રેક બફરિંગ</string>
+    <string name="smart_track_buffering_subtitle">પ્લેબેક વિક્ષેપોને રોકવા માટે સંપૂર્ણ ટ્રેકને અસ્થાયી રૂપે સંગ્રહિત કરે છે. વધારાના સ્ટોરેજ અને ડેટાનો ઉપયોગ કરે છે</string>
+    <string name="christmas_playlist">ક્રિસમસ હિટ્સ</string>
+    <string name="karaoke_setting_vocals_only">ગીતોમાં એક માઇક ગાયકને ઉપર અથવા નીચે ફેરવે છે. ડ્રમ, બાસ અને ઇન્સ્ટ્રુમેન્ટને ઝડપી ફોનની જરૂર છે</string>
+    <string name="karaoke_reason_low_ram">એન્ડ્રોઇડ આ ફોનને ઓછી મેમરી તરીકે માર્ક કરે છે</string>
+    <string name="karaoke_reason_memory">મેમરી: %1$s GB (%2$d GB ની જરૂર છે)</string>
+    <string name="karaoke_reason_cores">CPU કોરો: %1$d (%2$dની જરૂર છે)</string>
+    <string name="karaoke_reason_32bit">માત્ર 32-બીટ (64-બીટની જરૂર છે)</string>
+    <string name="karaoke_reason_too_slow">ઝડપ: %2$d થ્રેડો પર %1$s× પ્લેબેક (%3$s×ની જરૂર છે)</string>
+    <string name="karaoke_reason_too_slow_untimed">પ્લેબેક ચાલુ રાખવા માટે ખૂબ ધીમું</string>
+    <string name="connect_download_pc">PC માટે BitChord ડાઉનલોડ કરો</string>
+    <string name="connect_download_pc_subtitle">ડેસ્કટોપ એપ્લિકેશન, GitHub પર મફત</string>
 </resources>

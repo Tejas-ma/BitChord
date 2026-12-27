@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Võrk pole praegu lõuendi allalaadimiseks lubatud</string>
     <string name="offline_covers_done">Salvestatud %1$d kaant, %2$d juba olemas, %3$d ebaõnnestus</string>
     <string name="spotify_sign_in_again">Logige uuesti sisse</string>
+    <string name="automix_same_album">Segage albumi lugusid</string>
+    <string name="automix_same_album_subtitle">Segage lugusid järjest ka samalt albumilt, selle asemel, et neid vahetpidamata esitada</string>
+    <string name="smart_track_buffering">Nutikas raja puhverdamine</string>
+    <string name="smart_track_buffering_subtitle">Taasesituse katkestuste vältimiseks salvestab ajutiselt terve loo. Kasutab täiendavat salvestusruumi ja andmeid</string>
+    <string name="christmas_playlist">Jõuluhitid</string>
+    <string name="karaoke_setting_vocals_only">Laulusõnades olev mikrofon keerab vokaali üles või alla. Trummid, bass ja pillid vajavad kiiremat telefoni</string>
+    <string name="karaoke_reason_low_ram">Android märgib selle telefoni vähese mäluga</string>
+    <string name="karaoke_reason_memory">Mälu: %1$s GB (vaja on %2$d GB)</string>
+    <string name="karaoke_reason_cores">Protsessori tuumad: %1$d (vaja on %2$d)</string>
+    <string name="karaoke_reason_32bit">Ainult 32-bitine (vajab 64-bitist)</string>
+    <string name="karaoke_reason_too_slow">Kiirus: %1$s× taasesitus %2$d lõimel (vaja on %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Liiga aeglane, et taasesitusega sammu pidada</string>
+    <string name="connect_download_pc">Laadige arvuti jaoks alla BitChord</string>
+    <string name="connect_download_pc_subtitle">Töölauarakendus, GitHubis tasuta</string>
 </resources>

@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Verkko ei ole sallittu kanvaslatauksille nyt</string>
     <string name="offline_covers_done">%1$d kantta tallennettu, %2$d jo olemassa, %3$d epäonnistui</string>
     <string name="spotify_sign_in_again">Kirjaudu uudelleen sisään</string>
+    <string name="automix_same_album">Sekoita albumin kappaleita</string>
+    <string name="automix_same_album_subtitle">Sekoita kappaleita peräkkäin myös samalta albumilta sen sijaan, että toistaisi niitä tauotta</string>
+    <string name="smart_track_buffering">Älykäs radan puskurointi</string>
+    <string name="smart_track_buffering_subtitle">Tallentaa koko raidan väliaikaisesti estääkseen toiston keskeytykset. Käyttää ylimääräistä tallennustilaa ja dataa</string>
+    <string name="christmas_playlist">Jouluhitit</string>
+    <string name="karaoke_setting_vocals_only">Sanoituksissa oleva mikrofoni kääntää laulua ylös tai alas. Rummut, basso ja instrumentit tarvitsevat nopeamman puhelimen</string>
+    <string name="karaoke_reason_low_ram">Android merkitsee tämän puhelimen muistiin vähissä</string>
+    <string name="karaoke_reason_memory">Muisti: %1$s Gt (vaatii %2$d Gt)</string>
+    <string name="karaoke_reason_cores">Prosessoriytimet: %1$d (vaatii %2$d)</string>
+    <string name="karaoke_reason_32bit">Vain 32-bittinen (vaatii 64-bittisen)</string>
+    <string name="karaoke_reason_too_slow">Nopeus: %1$s× toisto %2$d säikeellä (vaatii %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Liian hidas pysyäkseen toiston perässä</string>
+    <string name="connect_download_pc">Lataa BitChord PC:lle</string>
+    <string name="connect_download_pc_subtitle">Työpöytäsovellus, ilmainen GitHubissa</string>
 </resources>

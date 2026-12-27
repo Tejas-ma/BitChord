@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Мрежата не е разрешена за изтегляне на платна в момента</string>
     <string name="offline_covers_done">Запазени %1$d корици, %2$d вече присъстват, %3$d неуспешни</string>
     <string name="spotify_sign_in_again">Влезте отново</string>
+    <string name="automix_same_album">Смесете песни от албум</string>
+    <string name="automix_same_album_subtitle">Смесвайте и песни в един ред от един и същи албум, вместо да ги възпроизвеждате без прекъсване</string>
+    <string name="smart_track_buffering">Интелигентно буфериране на песни</string>
+    <string name="smart_track_buffering_subtitle">Временно съхранява цялата песен, за да предотврати прекъсвания на възпроизвеждането. Използва допълнително място за съхранение и данни</string>
+    <string name="christmas_playlist">Коледни хитове</string>
+    <string name="karaoke_setting_vocals_only">Микрофон в текста увеличава или намалява вокалите. Барабаните, баса и инструментите се нуждаят от по-бърз телефон</string>
+    <string name="karaoke_reason_low_ram">Android маркира този телефон като малко памет</string>
+    <string name="karaoke_reason_memory">Памет: %1$s GB (необходими са %2$d GB)</string>
+    <string name="karaoke_reason_cores">Ядра на процесора: %1$d (необходими са %2$d)</string>
+    <string name="karaoke_reason_32bit">Само 32-битов (необходим е 64-битов)</string>
+    <string name="karaoke_reason_too_slow">Скорост: %1$s× възпроизвеждане на %2$d нишки (необходими са %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Твърде бавен, за да се справи с възпроизвеждането</string>
+    <string name="connect_download_pc">Изтеглете BitChord за компютър</string>
+    <string name="connect_download_pc_subtitle">Настолното приложение, безплатно в GitHub</string>
 </resources>

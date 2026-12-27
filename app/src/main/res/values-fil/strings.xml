@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Hindi pinapayagan ang network para sa mga pag-download ng canvas ngayon</string>
     <string name="offline_covers_done">Nai-save ang %1$d cover, %2$d ang naroroon na, %3$d ang nabigo</string>
     <string name="spotify_sign_in_again">Mag-sign in muli</string>
+    <string name="automix_same_album">Paghaluin ang mga track ng album</string>
+    <string name="automix_same_album_subtitle">Paghaluin ang mga kanta sa isang hilera mula sa parehong album, sa halip na i-play ang mga ito nang walang gap</string>
+    <string name="smart_track_buffering">Smart track buffering</string>
+    <string name="smart_track_buffering_subtitle">Pansamantalang iniimbak ang buong track upang maiwasan ang mga pagkaantala sa pag-playback. Gumagamit ng karagdagang storage at data</string>
+    <string name="christmas_playlist">Mga Hit sa Pasko</string>
+    <string name="karaoke_setting_vocals_only">Ang isang mikropono sa lyrics ay nagpapataas o nagpapababa sa mga boses. Ang mga drum, bass at mga instrumento ay nangangailangan ng mas mabilis na telepono</string>
+    <string name="karaoke_reason_low_ram">Minarkahan ng Android ang teleponong ito bilang mababa sa memory</string>
+    <string name="karaoke_reason_memory">Memorya: %1$s GB (kailangan ng %2$d GB)</string>
+    <string name="karaoke_reason_cores">Mga core ng CPU: %1$d (kailangan ng %2$d)</string>
+    <string name="karaoke_reason_32bit">32-bit lang (kailangan ng 64-bit)</string>
+    <string name="karaoke_reason_too_slow">Bilis: %1$s× playback sa %2$d thread (kailangan ng %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Masyadong mabagal upang makasabay sa pag-playback</string>
+    <string name="connect_download_pc">I-download ang BitChord para sa PC</string>
+    <string name="connect_download_pc_subtitle">Ang desktop app, libre sa GitHub</string>
 </resources>

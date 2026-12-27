@@ -1903,4 +1903,10 @@
     <string name="offline_covers_blocked">در حال حاضر شبکه برای بارگیری بوم مجاز نیست</string>
     <string name="offline_covers_done">%1$d جلد ذخیره شد، %2$d از قبل موجود است، %3$d ناموفق بود</string>
     <string name="spotify_sign_in_again">دوباره وارد شوید</string>
+
+    <string name="christmas_playlist">آهنگ‌های محبوب کریسمس</string>
+    <string name="smart_track_buffering">بافر آهنگ هوشمند</string>
+    <string name="smart_track_buffering_subtitle">برای جلوگیری از وقفه در پخش، آهنگ کامل را به طور موقت ذخیره می کند. از فضای ذخیره سازی و داده های اضافی استفاده می کند</string>
+    <string name="connect_download_pc">دانلود BitChord برای کامپیوتر</string>
+    <string name="connect_download_pc_subtitle">برنامه دسکتاپ، رایگان در GitHub</string>
 </resources>

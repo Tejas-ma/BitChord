@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Тармакка азыр кенеп жүктөө үчүн уруксат жок</string>
     <string name="offline_covers_done">Сакталган %1$d мукаба, %2$d мурунтан бар, %3$d ишке ашкан жок</string>
     <string name="spotify_sign_in_again">Кайра кириңиз</string>
+    <string name="automix_same_album">Альбом тректерин аралаштырыңыз</string>
+    <string name="automix_same_album_subtitle">Ошол эле альбомдогу ырларды катар менен аралаштырыңыз, аларды боштуксуз ойнотуңуз</string>
+    <string name="smart_track_buffering">Акылдуу трек буферлөө</string>
+    <string name="smart_track_buffering_subtitle">Ойнотуу үзгүлтүктөрүн алдын алуу үчүн толук тректи убактылуу сактайт. Кошумча сактагычты жана дайындарды колдонот</string>
+    <string name="christmas_playlist">Christmas Hits</string>
+    <string name="karaoke_setting_vocals_only">Ырдын текстиндеги микрофон вокалды өйдө же ылдый бурат. Барабандарга, басс жана аспаптарга тезирээк телефон керек</string>
+    <string name="karaoke_reason_low_ram">Android бул телефонду эс тутуму аз деп белгилейт</string>
+    <string name="karaoke_reason_memory">Эстутум: %1$s ГБ (%2$d ГБ керек)</string>
+    <string name="karaoke_reason_cores">CPU өзөктөрү: %1$d (%2$d керек)</string>
+    <string name="karaoke_reason_32bit">32-бит гана (64-бит керек)</string>
+    <string name="karaoke_reason_too_slow">Ылдамдык: %1$s× %2$d жипте ойнотуу (%3$s× керек)</string>
+    <string name="karaoke_reason_too_slow_untimed">Ойнотуу үчүн өтө жай</string>
+    <string name="connect_download_pc">PC үчүн BitChord жүктөп алыңыз</string>
+    <string name="connect_download_pc_subtitle">Иш такта колдонмосу, GitHub\'да бекер</string>
 </resources>

@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Netkerfi er ekki leyft fyrir niðurhal á striga núna</string>
     <string name="offline_covers_done">Vistað %1$d forsíður, %2$d þegar til staðar, %3$d mistókst</string>
     <string name="spotify_sign_in_again">Skráðu þig inn aftur</string>
+    <string name="automix_same_album">Blandaðu plötulögum</string>
+    <string name="automix_same_album_subtitle">Blandaðu líka lögum í röð af sömu plötu í stað þess að spila þau laus</string>
+    <string name="smart_track_buffering">Snjall lagstýring</string>
+    <string name="smart_track_buffering_subtitle">Geymir allt lagið tímabundið til að koma í veg fyrir truflanir á spilun. Notar auka geymslu og gögn</string>
+    <string name="christmas_playlist">jólasmellir</string>
+    <string name="karaoke_setting_vocals_only">Hljóðnemi í textanum snýr sönginn upp eða niður. Trommur, bassi og hljóðfæri þurfa hraðari síma</string>
+    <string name="karaoke_reason_low_ram">Android merkir þennan síma sem lítið minni</string>
+    <string name="karaoke_reason_memory">Minni: %1$s GB (þarf %2$d GB)</string>
+    <string name="karaoke_reason_cores">CPU kjarna: %1$d (þarf %2$d)</string>
+    <string name="karaoke_reason_32bit">Aðeins 32-bita (þarf 64-bita)</string>
+    <string name="karaoke_reason_too_slow">Hraði: %1$s× spilun á %2$d þræði (þarf %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Of hægt til að halda í við spilun</string>
+    <string name="connect_download_pc">Sækja BitChord fyrir TÖLVU</string>
+    <string name="connect_download_pc_subtitle">Skrifborðsforritið, ókeypis á GitHub</string>
 </resources>

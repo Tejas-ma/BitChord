@@ -1981,4 +1981,8 @@
     <string name="offline_covers_blocked">Le réseau n\'est pas autorisé pour les téléchargements de toiles pour le moment</string>
     <string name="offline_covers_done">%1$d couvertures enregistrées, %2$d déjà présentes, %3$d échecs</string>
     <string name="spotify_sign_in_again">Connectez-vous à nouveau</string>
+
+    <string name="christmas_playlist">Tubes de Noël</string>
+    <string name="connect_download_pc">Télécharger BitChord pour PC</string>
+    <string name="connect_download_pc_subtitle">L\'application de bureau, gratuite sur GitHub</string>
 </resources>

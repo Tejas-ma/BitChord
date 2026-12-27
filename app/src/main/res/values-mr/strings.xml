@@ -1710,4 +1710,18 @@
     <string name="offline_covers_blocked">आता कॅनव्हास डाउनलोडसाठी नेटवर्कला अनुमती नाही</string>
     <string name="offline_covers_done">जतन केलेले %1$d कव्हर, %2$d आधीच उपस्थित आहेत, %3$d अयशस्वी</string>
     <string name="spotify_sign_in_again">पुन्हा साइन इन करा</string>
+    <string name="automix_same_album">मिक्स अल्बम ट्रॅक</string>
+    <string name="automix_same_album_subtitle">एकाच अल्बममधली गाणी सुद्धा बिनधास्त वाजवण्याऐवजी एका ओळीत मिसळा</string>
+    <string name="smart_track_buffering">स्मार्ट ट्रॅक बफरिंग</string>
+    <string name="smart_track_buffering_subtitle">प्लेबॅक व्यत्यय टाळण्यासाठी पूर्ण ट्रॅक तात्पुरते संचयित करते. अतिरिक्त स्टोरेज आणि डेटा वापरते</string>
+    <string name="christmas_playlist">ख्रिसमस हिट्स</string>
+    <string name="karaoke_setting_vocals_only">गीतातील माइक स्वरांना वर किंवा खाली वळवतो. ड्रम, बास आणि वाद्यांसाठी वेगवान फोन आवश्यक आहे</string>
+    <string name="karaoke_reason_low_ram">अँड्रॉइडने हा फोन कमी मेमरी म्हणून चिन्हांकित केला आहे</string>
+    <string name="karaoke_reason_memory">मेमरी: %1$s GB (%2$d GB आवश्यक आहे)</string>
+    <string name="karaoke_reason_cores">CPU कोर: %1$d (%2$d आवश्यक आहे)</string>
+    <string name="karaoke_reason_32bit">केवळ 32-बिट (64-बिट आवश्यक आहे)</string>
+    <string name="karaoke_reason_too_slow">गती: %2$d थ्रेड्सवर %1$s× प्लेबॅक (%3$s× आवश्यक आहे)</string>
+    <string name="karaoke_reason_too_slow_untimed">प्लेबॅक सुरू ठेवण्यासाठी खूप हळू</string>
+    <string name="connect_download_pc">पीसीसाठी बिटकॉर्ड डाउनलोड करा</string>
+    <string name="connect_download_pc_subtitle">डेस्कटॉप ॲप, GitHub वर विनामूल्य</string>
 </resources>

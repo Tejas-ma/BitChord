@@ -1992,4 +1992,8 @@
     <string name="offline_covers_blocked">現在不允許網路下載畫布</string>
     <string name="offline_covers_done">已儲存 %1$d 個封面，%2$d 已存在，%3$d 失敗</string>
     <string name="spotify_sign_in_again">重新登入</string>
+
+    <string name="christmas_playlist">聖誕金曲</string>
+    <string name="connect_download_pc">下載 PC 版 BitChord</string>
+    <string name="connect_download_pc_subtitle">桌面應用程序，在 GitHub 上免費</string>
 </resources>

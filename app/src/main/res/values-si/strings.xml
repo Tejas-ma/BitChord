@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">දැන් කැන්වස් බාගැනීම් සඳහා ජාලයට අවසර නැත</string>
     <string name="offline_covers_done">සුරකින ලද ආවරණ %1$d , %2$d දැනටමත් පවතී, %3$d අසාර්ථක විය</string>
     <string name="spotify_sign_in_again">නැවත පුරන්න</string>
+    <string name="automix_same_album">ඇල්බම පීලි මිශ්ර කරන්න</string>
+    <string name="automix_same_album_subtitle">එම ඇල්බමයේ ගීත ද හිඩැස් රහිතව වාදනය කිරීම වෙනුවට පේළියකට ගීත මිශ්‍ර කරන්න</string>
+    <string name="smart_track_buffering">ස්මාර්ට් ට්‍රැක් බෆරින්</string>
+    <string name="smart_track_buffering_subtitle">පසුධාවන බාධා වැළැක්වීම සඳහා සම්පූර්ණ ධාවන පථය තාවකාලිකව ගබඩා කරයි. අමතර ගබඩා සහ දත්ත භාවිතා කරයි</string>
+    <string name="christmas_playlist">නත්තල් ගීත</string>
+    <string name="karaoke_setting_vocals_only">පද රචනයේ ඇති මයික් එකක් කටහඬ ඉහළට හෝ පහළට හරවයි. බෙර, බාස් සහ උපකරණ සඳහා වේගවත් දුරකථනයක් අවශ්‍ය වේ</string>
+    <string name="karaoke_reason_low_ram">Android මෙම දුරකථනය මතකය අඩු බව සලකුණු කරයි</string>
+    <string name="karaoke_reason_memory">මතකය: %1$s GB (%2$d GB අවශ්‍යයි)</string>
+    <string name="karaoke_reason_cores">CPU හර: %1$d (%2$d අවශ්‍යයි)</string>
+    <string name="karaoke_reason_32bit">32-bit පමණි (64-bit අවශ්‍යයි)</string>
+    <string name="karaoke_reason_too_slow">වේගය: %1$s× නූල් %2$d මත නැවත ධාවනය (%3$s× අවශ්‍යයි)</string>
+    <string name="karaoke_reason_too_slow_untimed">පසුධාවනය සමඟ තබා ගැනීමට මන්දගාමී වැඩිය</string>
+    <string name="connect_download_pc">PC සඳහා BitChord බාගන්න</string>
+    <string name="connect_download_pc_subtitle">ඩෙස්ක්ටොප් යෙදුම, GitHub මත නොමිලේ</string>
 </resources>

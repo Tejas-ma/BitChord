@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Inethiwekhi ayivunyelwe ukulandwa kwekhanvasi manje</string>
     <string name="offline_covers_done">Kulondoloziwe amakhava %1$d , %2$d asevele akhona, %3$d ahlulekile</string>
     <string name="spotify_sign_in_again">Ngena ngemvume futhi</string>
+    <string name="automix_same_album">Hlanganisa amathrekhi e-albhamu</string>
+    <string name="automix_same_album_subtitle">Hlanganisa izingoma zilandelana ezivela ku-albhamu efanayo futhi, esikhundleni sokuzidlala ngaphandle kwegebe</string>
+    <string name="smart_track_buffering">Ukubhafa kwethrekhi ehlakaniphile</string>
+    <string name="smart_track_buffering_subtitle">Igcina iculo eligcwele okwesikhashana ukuvimbela ukuphazamiseka kokudlala. Isebenzisa isitoreji esengeziwe nedatha</string>
+    <string name="christmas_playlist">Okuphambili kukaKhisimusi</string>
+    <string name="karaoke_setting_vocals_only">Imakrofoni emazwini womculo iphendulela amazwi phezulu noma phansi. Izigubhu, ibhesi nezinsimbi zidinga ifoni esheshayo</string>
+    <string name="karaoke_reason_low_ram">I-Android imaka le foni njengenkumbulo ephansi</string>
+    <string name="karaoke_reason_memory">Imemori: %1$s GB (idinga %2$d GB)</string>
+    <string name="karaoke_reason_cores">Ama-CPU cores: %1$d (idinga %2$d)</string>
+    <string name="karaoke_reason_32bit">32-bit kuphela (idinga 64-bit)</string>
+    <string name="karaoke_reason_too_slow">Isivinini: %1$s× ukudlala kuchungechunge lwe-%2$d (idinga %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Iphuza kakhulu ukuhambisana nokudlala</string>
+    <string name="connect_download_pc">Landa i-BitChord ye-PC</string>
+    <string name="connect_download_pc_subtitle">Uhlelo lokusebenza lwedeskithophu, mahhala ku-GitHub</string>
 </resources>

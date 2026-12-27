@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">الشبكة غير مسموح بها لتنزيلات اللوحة القماشية الآن</string>
     <string name="offline_covers_done">تم حفظ %1$d من الأغلفة، و %2$d موجود بالفعل، %3$d فشل</string>
     <string name="spotify_sign_in_again">قم بتسجيل الدخول مرة أخرى</string>
+    <string name="automix_same_album">مزيج مسارات الألبوم</string>
+    <string name="automix_same_album_subtitle">قم بدمج الأغاني المتتالية من نفس الألبوم أيضًا، بدلاً من تشغيلها بدون فجوات</string>
+    <string name="smart_track_buffering">التخزين المؤقت للمسار الذكي</string>
+    <string name="smart_track_buffering_subtitle">يقوم بتخزين المسار الكامل مؤقتًا لمنع انقطاع التشغيل. يستخدم سعة تخزينية وبيانات إضافية</string>
+    <string name="christmas_playlist">يضرب عيد الميلاد</string>
+    <string name="karaoke_setting_vocals_only">يعمل الميكروفون الموجود في الكلمات على تحويل الغناء لأعلى أو لأسفل. تحتاج الطبول والباس والآلات إلى هاتف أسرع</string>
+    <string name="karaoke_reason_low_ram">يقوم Android بوضع علامة على هذا الهاتف على أنه منخفض الذاكرة</string>
+    <string name="karaoke_reason_memory">الذاكرة: %1$s جيجابايت (يحتاج إلى %2$d جيجابايت)</string>
+    <string name="karaoke_reason_cores">نوى وحدة المعالجة المركزية: %1$d (يحتاج %2$d)</string>
+    <string name="karaoke_reason_32bit">32 بت فقط (يحتاج 64 بت)</string>
+    <string name="karaoke_reason_too_slow">السرعة: %1$s× التشغيل على %2$d من المواضيع (يحتاج إلى %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">بطيء جدًا في متابعة التشغيل</string>
+    <string name="connect_download_pc">تحميل برنامج BitChord للكمبيوتر</string>
+    <string name="connect_download_pc_subtitle">تطبيق سطح المكتب، مجاني على GitHub</string>
 </resources>

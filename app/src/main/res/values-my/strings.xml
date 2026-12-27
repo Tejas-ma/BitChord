@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">ယခု ကင်းဗတ်စ်ဒေါင်းလုဒ်များအတွက် ကွန်ရက်ကို ခွင့်မပြုပါ။</string>
     <string name="offline_covers_done">%1$d ကာဗာများကို သိမ်းဆည်းထားပြီး၊ %2$d ရှိပြီးသား၊ %3$d မအောင်မြင်ပါ။</string>
     <string name="spotify_sign_in_again">ထပ်မံဝင်ရောက်ပါ။</string>
+    <string name="automix_same_album">အယ်လ်ဘမ်သီချင်းများ ရောစပ်ပါ။</string>
+    <string name="automix_same_album_subtitle">ကွက်လပ်မရှိသော အခွေကိုဖွင့်မည့်အစား တူညီသောအယ်လ်ဘမ်မှ သီချင်းများကို ဆက်တိုက်ပေါင်းစပ်ပါ။</string>
+    <string name="smart_track_buffering">စမတ်လမ်းကြောင်းကို အရှိန်မြှင့်ပေးသည်။</string>
+    <string name="smart_track_buffering_subtitle">ပြန်ဖွင့်ခြင်းကို အနှောင့်အယှက်မဖြစ်စေရန်အတွက် သီချင်းအပြည့်အစုံကို ယာယီသိမ်းဆည်းထားသည်။ အပိုသိုလှောင်မှုနှင့် ဒေတာကို အသုံးပြုသည်။</string>
+    <string name="christmas_playlist">ခရစ္စမတ် Hits</string>
+    <string name="karaoke_setting_vocals_only">သီချင်းစာသားပါသော မိုက်သည် တေးသံကို အပေါ် သို့မဟုတ် အောက်သို့ ပြောင်းလဲပေးသည်။ ဒရမ်၊ ဘေ့စ်နှင့် တူရိယာများသည် ပိုမြန်သော ဖုန်းတစ်လုံး လိုအပ်သည်။</string>
+    <string name="karaoke_reason_low_ram">Android သည် ဤဖုန်းကို မမ်မိုရီနည်းသည်ဟု သတ်မှတ်သည်။</string>
+    <string name="karaoke_reason_memory">မမ်မိုရီ- %1$s GB (%2$d GB လိုအပ်သည်)</string>
+    <string name="karaoke_reason_cores">CPU Core များ- %1$d (%2$d လိုအပ်သည်)</string>
+    <string name="karaoke_reason_32bit">32-bit သာ (64-bit လိုအပ်သည်)</string>
+    <string name="karaoke_reason_too_slow">မြန်နှုန်း- %2$d စာတွဲများတွင် ပြန်ဖွင့်ခြင်း %1$s× (%3$s× လိုအပ်သည်)</string>
+    <string name="karaoke_reason_too_slow_untimed">ပြန်ဖွင့်ရန် နှေးကွေးလွန်းသည်။</string>
+    <string name="connect_download_pc">PC အတွက် BitChord ကိုဒေါင်းလုဒ်လုပ်ပါ။</string>
+    <string name="connect_download_pc_subtitle">GitHub တွင် အခမဲ့ ဒက်စ်တော့အက်ပ်</string>
 </resources>

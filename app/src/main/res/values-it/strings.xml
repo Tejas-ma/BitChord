@@ -1919,4 +1919,8 @@
     <string name="offline_covers_blocked">Al momento la rete non è consentita per i download su tela</string>
     <string name="offline_covers_done">%1$d copertine salvate, %2$d già presenti, %3$d fallite</string>
     <string name="spotify_sign_in_again">Accedi di nuovo</string>
+
+    <string name="christmas_playlist">Successi di Natale</string>
+    <string name="connect_download_pc">Scarica BitChord per PC</string>
+    <string name="connect_download_pc_subtitle">L\'app desktop, gratuita su GitHub</string>
 </resources>

@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Síť nyní není povolena pro stahování plátna</string>
     <string name="offline_covers_done">Počet uložených obalů: %1$d , %2$d již existuje, %3$d se nezdařilo</string>
     <string name="spotify_sign_in_again">Znovu se přihlaste</string>
+    <string name="automix_same_album">Mix skladeb alba</string>
+    <string name="automix_same_album_subtitle">Smíchejte písně ze stejného alba také za sebou, místo abyste je přehrávali bez mezer</string>
+    <string name="smart_track_buffering">Inteligentní ukládání do vyrovnávací paměti</string>
+    <string name="smart_track_buffering_subtitle">Dočasně uloží celou skladbu, aby se zabránilo přerušení přehrávání. Využívá další úložiště a data</string>
+    <string name="christmas_playlist">Vánoční hity</string>
+    <string name="karaoke_setting_vocals_only">Mikrofon v textu otočí vokály nahoru nebo dolů. Bicí, baskytara a nástroje potřebují rychlejší telefon</string>
+    <string name="karaoke_reason_low_ram">Android označí tento telefon za nedostatek paměti</string>
+    <string name="karaoke_reason_memory">Paměť: %1$s GB (potřebuje %2$d GB)</string>
+    <string name="karaoke_reason_cores">Jádra CPU: %1$d (potřebuje %2$d)</string>
+    <string name="karaoke_reason_32bit">Pouze 32-bit (potřebuje 64-bit)</string>
+    <string name="karaoke_reason_too_slow">Rychlost: %1$s× přehrávání na %2$d vláknech (potřebuje %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Příliš pomalé na udržení kroku s přehráváním</string>
+    <string name="connect_download_pc">Stáhněte si BitChord pro PC</string>
+    <string name="connect_download_pc_subtitle">Desktopová aplikace, zdarma na GitHubu</string>
 </resources>

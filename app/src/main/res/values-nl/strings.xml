@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Netwerk is nu niet toegestaan ​​voor canvasdownloads</string>
     <string name="offline_covers_done">%1$d covers opgeslagen, %2$d al aanwezig, %3$d mislukt</string>
     <string name="spotify_sign_in_again">Meld u opnieuw aan</string>
+    <string name="automix_same_album">Mix albumtracks</string>
+    <string name="automix_same_album_subtitle">Meng ook nummers van hetzelfde album achter elkaar, in plaats van ze zonder onderbrekingen af ​​te spelen</string>
+    <string name="smart_track_buffering">Slimme trackbuffering</string>
+    <string name="smart_track_buffering_subtitle">Slaat het volledige nummer tijdelijk op om afspeelonderbrekingen te voorkomen. Gebruikt extra opslagruimte en gegevens</string>
+    <string name="christmas_playlist">Kersthits</string>
+    <string name="karaoke_setting_vocals_only">Een microfoon in de tekst zet de zang harder of zachter. Drums, bas en instrumenten hebben een snellere telefoon nodig</string>
+    <string name="karaoke_reason_low_ram">Android markeert deze telefoon als weinig geheugen</string>
+    <string name="karaoke_reason_memory">Geheugen: %1$s GB (vereist %2$d GB)</string>
+    <string name="karaoke_reason_cores">CPU-kernen: %1$d (vereist %2$d)</string>
+    <string name="karaoke_reason_32bit">Alleen 32-bit (64-bit nodig)</string>
+    <string name="karaoke_reason_too_slow">Snelheid: %1$s× afspelen op %2$d threads (vereist %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Te langzaam om het afspelen bij te houden</string>
+    <string name="connect_download_pc">Download BitChord voor pc</string>
+    <string name="connect_download_pc_subtitle">De desktop-app, gratis op GitHub</string>
 </resources>

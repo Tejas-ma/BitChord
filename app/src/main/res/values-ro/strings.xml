@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Rețeaua nu este permisă pentru descărcări de pânză acum</string>
     <string name="offline_covers_done">Au fost salvate %1$d coperți, %2$d deja prezente, %3$d nu au reușit</string>
     <string name="spotify_sign_in_again">Conectați-vă din nou</string>
+    <string name="automix_same_album">Mixați melodiile albumului</string>
+    <string name="automix_same_album_subtitle">Combină și melodii la rând de pe același album, în loc să le redai fără întreruperi</string>
+    <string name="smart_track_buffering">Buffering inteligent de urmărire</string>
+    <string name="smart_track_buffering_subtitle">Stochează temporar piesa completă pentru a preveni întreruperile redării. Utilizează stocare suplimentară și date</string>
+    <string name="christmas_playlist">Hituri de Crăciun</string>
+    <string name="karaoke_setting_vocals_only">Un microfon din versuri ridică sau scade vocea. Tobele, basul și instrumentele au nevoie de un telefon mai rapid</string>
+    <string name="karaoke_reason_low_ram">Android marchează acest telefon ca având memorie redusă</string>
+    <string name="karaoke_reason_memory">Memorie: %1$s GB (necesită %2$d GB)</string>
+    <string name="karaoke_reason_cores">Miezuri CPU: %1$d (necesită %2$d)</string>
+    <string name="karaoke_reason_32bit">Doar pe 32 de biți (necesită 64 de biți)</string>
+    <string name="karaoke_reason_too_slow">Viteză: %1$s× redare pe %2$d fire (necesită %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Prea lent pentru a ține pasul cu redarea</string>
+    <string name="connect_download_pc">Descărcați BitChord pentru computer</string>
+    <string name="connect_download_pc_subtitle">Aplicația desktop, gratuită pe GitHub</string>
 </resources>

@@ -2025,4 +2025,10 @@
     <string name="offline_covers_blocked">Sieć nie jest obecnie dozwolona w przypadku pobierania kanwy</string>
     <string name="offline_covers_done">Zapisano okładki %1$d, %2$d już istnieje, %3$d nie powiodło się</string>
     <string name="spotify_sign_in_again">Zaloguj się ponownie</string>
+
+    <string name="christmas_playlist">Świąteczne hity</string>
+    <string name="smart_track_buffering">Inteligentne buforowanie ścieżek</string>
+    <string name="smart_track_buffering_subtitle">Tymczasowo przechowuje cały utwór, aby zapobiec przerwom w odtwarzaniu. Zużywa dodatkową pamięć i dane</string>
+    <string name="connect_download_pc">Pobierz BitChord na PC</string>
+    <string name="connect_download_pc_subtitle">Aplikacja komputerowa, bezpłatna w GitHub</string>
 </resources>

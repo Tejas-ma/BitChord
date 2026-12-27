@@ -1710,4 +1710,18 @@
     <string name="offline_covers_blocked">کینوس ڈاؤن لوڈز کے لیے نیٹ ورک کی اجازت نہیں ہے۔</string>
     <string name="offline_covers_done">محفوظ کردہ %1$d کور، %2$d پہلے سے موجود، %3$d ناکام ہو گئے۔</string>
     <string name="spotify_sign_in_again">دوبارہ سائن ان کریں۔</string>
+    <string name="automix_same_album">البم ٹریکس کو مکس کریں۔</string>
+    <string name="automix_same_album_subtitle">ایک ہی البم کے گانوں کو ایک قطار میں بلینڈ کریں، بجائے اس کے کہ انہیں بغیر کسی رکاوٹ کے چلائیں۔</string>
+    <string name="smart_track_buffering">اسمارٹ ٹریک بفرنگ</string>
+    <string name="smart_track_buffering_subtitle">پلے بیک میں رکاوٹوں کو روکنے کے لیے مکمل ٹریک کو عارضی طور پر اسٹور کرتا ہے۔ اضافی اسٹوریج اور ڈیٹا استعمال کرتا ہے۔</string>
+    <string name="christmas_playlist">کرسمس ہٹس</string>
+    <string name="karaoke_setting_vocals_only">دھن میں ایک مائیک آواز کو اوپر یا نیچے کر دیتا ہے۔ ڈرم، باس اور آلات کو تیز فون کی ضرورت ہوتی ہے۔</string>
+    <string name="karaoke_reason_low_ram">اینڈرائیڈ اس فون کو کم میموری کے طور پر نشان زد کرتا ہے۔</string>
+    <string name="karaoke_reason_memory">میموری: %1$s GB (ضرورت ہے %2$d GB)</string>
+    <string name="karaoke_reason_cores">CPU کور: %1$d (ضرورت ہے %2$d)</string>
+    <string name="karaoke_reason_32bit">صرف 32 بٹ (64 بٹ کی ضرورت ہے)</string>
+    <string name="karaoke_reason_too_slow">رفتار: %2$d تھریڈز پر %1$s× پلے بیک (ضرورت ہے %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">پلے بیک کو جاری رکھنے کے لیے بہت سست</string>
+    <string name="connect_download_pc">پی سی کے لیے بٹ کورڈ ڈاؤن لوڈ کریں۔</string>
+    <string name="connect_download_pc_subtitle">ڈیسک ٹاپ ایپ، GitHub پر مفت</string>
 </resources>

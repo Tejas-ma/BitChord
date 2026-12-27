@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Le réseau n\'est pas autorisé pour les téléchargements de canevas pour le moment</string>
     <string name="offline_covers_done">%1$d couvertures enregistrées, %2$d déjà présentes, %3$d échecs</string>
     <string name="spotify_sign_in_again">Reconnectez-vous</string>
+    <string name="automix_same_album">Mélangez les chansons de l\'album</string>
+    <string name="automix_same_album_subtitle">Mélangez aussi les chansons à la suite du même album, au lieu de les jouer sans interruption</string>
+    <string name="smart_track_buffering">Mise en mémoire tampon intelligente des pistes</string>
+    <string name="smart_track_buffering_subtitle">Stocke temporairement la piste complète pour éviter les interruptions de lecture. Utilise du stockage et des données supplémentaires</string>
+    <string name="christmas_playlist">Succès de Noël</string>
+    <string name="karaoke_setting_vocals_only">Un micro dans les paroles augmente ou diminue le chant. La batterie, la basse et les instruments ont besoin d\'un téléphone plus rapide</string>
+    <string name="karaoke_reason_low_ram">Android marque ce téléphone comme ayant peu de mémoire</string>
+    <string name="karaoke_reason_memory">Mémoire : %1$s Go (nécessite %2$d Go)</string>
+    <string name="karaoke_reason_cores">Cœurs de processeur : %1$d (nécessite %2$d)</string>
+    <string name="karaoke_reason_32bit">32 bits seulement (nécessite 64 bits)</string>
+    <string name="karaoke_reason_too_slow">Vitesse : %1$s× lecture sur %2$d threads (nécessite %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Trop lent pour suivre la lecture</string>
+    <string name="connect_download_pc">Télécharger BitChord pour PC</string>
+    <string name="connect_download_pc_subtitle">L\'application de bureau, gratuite sur GitHub</string>
 </resources>

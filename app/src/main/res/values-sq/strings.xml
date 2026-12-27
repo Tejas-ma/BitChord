@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Rrjeti nuk lejohet për shkarkime të kanavacës tani</string>
     <string name="offline_covers_done">%1$d kopertina të ruajtura, %2$d tashmë të pranishme, %3$d dështoi</string>
     <string name="spotify_sign_in_again">Hyni përsëri</string>
+    <string name="automix_same_album">Përzieni këngët e albumit</string>
+    <string name="automix_same_album_subtitle">Përzieni këngët me radhë nga i njëjti album gjithashtu, në vend që t\'i luani pa boshllëqe</string>
+    <string name="smart_track_buffering">Buferimi inteligjent i pistave</string>
+    <string name="smart_track_buffering_subtitle">Ruan përkohësisht këngën e plotë për të parandaluar ndërprerjet e riprodhimit. Përdor ruajtje dhe të dhëna shtesë</string>
+    <string name="christmas_playlist">Hitet e Krishtlindjeve</string>
+    <string name="karaoke_setting_vocals_only">Një mikrofon në tekst e kthen vokalin lart ose poshtë. Daullet, basi dhe instrumentet kanë nevojë për një telefon më të shpejtë</string>
+    <string name="karaoke_reason_low_ram">Android e shënon këtë telefon si memorie të ulët</string>
+    <string name="karaoke_reason_memory">Kujtesa: %1$s GB (ka nevojë për %2$d GB)</string>
+    <string name="karaoke_reason_cores">Bërthamat e procesorit: %1$d (duhen %2$d)</string>
+    <string name="karaoke_reason_32bit">Vetëm 32-bit (duhen 64-bit)</string>
+    <string name="karaoke_reason_too_slow">Shpejtësia: %1$s× luajtje në %2$d tema (ka nevojë %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Shumë i ngadalshëm për të vazhduar me riprodhimin</string>
+    <string name="connect_download_pc">Shkarkoni BitChord për PC</string>
+    <string name="connect_download_pc_subtitle">Aplikacioni desktop, falas në GitHub</string>
 </resources>

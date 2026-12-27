@@ -1710,4 +1710,18 @@
     <string name="offline_covers_blocked">এতিয়া কেনভাছ ডাউনলোডৰ বাবে নেটৱৰ্কৰ অনুমতি নাই</string>
     <string name="offline_covers_done">সংৰক্ষণ কৰা %1$d কভাৰ, %2$d ইতিমধ্যে উপস্থিত, %3$d বিফল</string>
     <string name="spotify_sign_in_again">আকৌ চাইন ইন কৰক</string>
+    <string name="automix_same_album">মিক্স এলবাম ট্ৰেক</string>
+    <string name="automix_same_album_subtitle">একেটা এলবামৰ গীতবোৰো একেৰাহে মিহলাই লওক, ফাঁকবিহীনভাৱে বজোৱাৰ পৰিৱৰ্তে</string>
+    <string name="smart_track_buffering">স্মাৰ্ট ট্ৰেক বাফাৰিং</string>
+    <string name="smart_track_buffering_subtitle">প্লেবেক বাধা ৰোধ কৰিবলে সম্পূৰ্ণ ট্ৰেক অস্থায়ীভাৱে সংৰক্ষণ কৰে। অতিৰিক্ত সংৰক্ষণ আৰু তথ্য ব্যৱহাৰ কৰে</string>
+    <string name="christmas_playlist">খ্ৰীষ্টমাছ হিটছ</string>
+    <string name="karaoke_setting_vocals_only">গীতৰ কথাত মাইক এটাই কণ্ঠক ওপৰলৈ বা তললৈ ঘূৰাই দিয়ে। ড্ৰাম, বেছ আৰু বাদ্যযন্ত্ৰৰ বাবে এটা দ্ৰুত ফোন লাগে</string>
+    <string name="karaoke_reason_low_ram">এণ্ড্ৰইডে এই ফোনটোক মেম’ৰি কম বুলি চিহ্নিত কৰিছে</string>
+    <string name="karaoke_reason_memory">মেমৰি: %1$s GB (%2$d GB ৰ প্ৰয়োজন)</string>
+    <string name="karaoke_reason_cores">CPU কোৰসমূহ: %1$d (%2$d ৰ প্ৰয়োজন)</string>
+    <string name="karaoke_reason_32bit">কেৱল ৩২-বিট (৬৪-বিটৰ প্ৰয়োজন)</string>
+    <string name="karaoke_reason_too_slow">গতি: %1$s× %2$d থ্ৰেডসমূহত প্লেবেক (%3$s×ৰ প্ৰয়োজন)</string>
+    <string name="karaoke_reason_too_slow_untimed">প্লেবেকৰ লগত খাপ খুৱাবলৈ অতি লেহেমীয়া</string>
+    <string name="connect_download_pc">পিচিৰ বাবে বিটকৰ্ড ডাউনলোড কৰক</string>
+    <string name="connect_download_pc_subtitle">ডেস্কটপ এপ, GitHub ত বিনামূলীয়া</string>
 </resources>

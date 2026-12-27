@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Мрежа сада није дозвољена за преузимање платна</string>
     <string name="offline_covers_done">Сачувано %1$d омота, %2$d већ постоји, %3$d није успело</string>
     <string name="spotify_sign_in_again">Пријавите се поново</string>
+    <string name="automix_same_album">Микс албума</string>
+    <string name="automix_same_album_subtitle">Комбинујте песме заредом са истог албума, уместо да их пуштате без прекида</string>
+    <string name="smart_track_buffering">Паметно баферовање стаза</string>
+    <string name="smart_track_buffering_subtitle">Привремено складишти целу нумеру да спречи прекиде у репродукцији. Користи додатни простор за складиштење и податке</string>
+    <string name="christmas_playlist">Божићни хитови</string>
+    <string name="karaoke_setting_vocals_only">Микрофон у стиховима појачава или стиша вокал. Бубњеви, бас и инструменти требају бржи телефон</string>
+    <string name="karaoke_reason_low_ram">Андроид означава овај телефон као мало меморије</string>
+    <string name="karaoke_reason_memory">Меморија: %1$с ГБ (потребно је %2$д ГБ)</string>
+    <string name="karaoke_reason_cores">ЦПУ језгра: %1$д (потребно је %2$д)</string>
+    <string name="karaoke_reason_32bit">Само 32-битна (потребна је 64-битна)</string>
+    <string name="karaoke_reason_too_slow">Брзина: %1$с× репродукција на %2$д нити (потребно је %3$с×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Превише је споро да би пратио репродукцију</string>
+    <string name="connect_download_pc">Преузмите БитЦхорд за рачунар</string>
+    <string name="connect_download_pc_subtitle">Апликација за десктоп, бесплатна на ГитХуб-у</string>
 </resources>

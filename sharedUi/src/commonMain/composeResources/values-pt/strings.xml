@@ -320,4 +320,15 @@
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">Nenhuma transição Automix a chegar</string>
     <string name="video_unavailable">Vídeo indisponível</string>
+    <string name="santa_cap_play">Tocar música de Natal</string>
+    <string name="library_search_in">Pesquisar em %1$s</string>
+    <string name="library_search_no_matches">Nenhum resultado para “%1$s”</string>
+    <string name="library_search_no_matches_hint">Tente pesquisar novamente usando uma ortografia ou palavra-chave diferente.</string>
+    <string name="library_view_list">Visualização de lista</string>
+    <string name="library_view_grid">Visualização em grade</string>
+    <string name="library_sort_recents">Recentes</string>
+    <string name="library_sort_alphabetical">Alfabético</string>
+    <string name="library_sort_alphabetical_desc">Alfabético (Z – A)</string>
+    <string name="library_kind_playlist">Lista de reprodução</string>
+    <string name="library_kind_album">Álbum</string>
 </resources>

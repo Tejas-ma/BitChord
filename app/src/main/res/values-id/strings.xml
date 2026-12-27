@@ -1944,4 +1944,10 @@
     <string name="offline_covers_blocked">Jaringan tidak diizinkan untuk mengunduh kanvas sekarang</string>
     <string name="offline_covers_done">%1$d sampul tersimpan, %2$d sudah ada, %3$d gagal</string>
     <string name="spotify_sign_in_again">Masuk lagi</string>
+
+    <string name="christmas_playlist">Hit Natal</string>
+    <string name="smart_track_buffering">Buffer jalur cerdas</string>
+    <string name="smart_track_buffering_subtitle">Menyimpan trek lengkap sementara untuk mencegah gangguan pemutaran. Menggunakan penyimpanan dan data ekstra</string>
+    <string name="connect_download_pc">Unduh BitChord untuk PC</string>
+    <string name="connect_download_pc_subtitle">Aplikasi desktop, gratis di GitHub</string>
 </resources>

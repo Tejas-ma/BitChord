@@ -1710,4 +1710,18 @@
     <string name="offline_covers_blocked">अब कैनवास डाउनलोड खातिर नेटवर्क के अनुमति नइखे</string>
     <string name="offline_covers_done">सहेजल गइल %1$d कवर, %2$d पहिले से मौजूद बा, %3$d असफल हो गइल</string>
     <string name="spotify_sign_in_again">फेर से साइन इन करीं</string>
+    <string name="automix_same_album">एल्बम के ट्रैक मिक्स करीं</string>
+    <string name="automix_same_album_subtitle">ओही एलबम के गीतन के भी एक कतार में ब्लेंड करीं, ना कि गैपलेस बजाईं</string>
+    <string name="smart_track_buffering">स्मार्ट ट्रैक बफरिंग के बा</string>
+    <string name="smart_track_buffering_subtitle">प्लेबैक में रुकावट ना आवे खातिर पूरा ट्रैक के अस्थायी रूप से स्टोर करेला। अतिरिक्त भंडारण आ डेटा के इस्तेमाल करेला</string>
+    <string name="christmas_playlist">क्रिसमस के हिट हो गइल</string>
+    <string name="karaoke_setting_vocals_only">गीत के बोल में माइक स्वर के ऊपर भा नीचे घुमावेला. ड्रम, बास अवुरी इंस्ट्रूमेंट खाती एकरा से तेज फोन के जरूरत बा</string>
+    <string name="karaoke_reason_low_ram">एंड्रॉयड ए फोन के मेमोरी कम बतावत बा</string>
+    <string name="karaoke_reason_memory">मेमोरी: %1$s GB (%2$d GB के जरूरत बा)</string>
+    <string name="karaoke_reason_cores">सीपीयू कोर: % 1 $ d (% 2 $ d के जरूरत बा)</string>
+    <string name="karaoke_reason_32bit">खाली 32-बिट (64-बिट के जरूरत बा)</string>
+    <string name="karaoke_reason_too_slow">गति: %2$d थ्रेड पर %1$s× प्लेबैक (%3$s× के जरूरत बा)</string>
+    <string name="karaoke_reason_too_slow_untimed">प्लेबैक के साथ चले खातिर बहुत धीमा</string>
+    <string name="connect_download_pc">पीसी खातिर बिटकॉर्ड डाउनलोड करीं</string>
+    <string name="connect_download_pc_subtitle">डेस्कटॉप ऐप, गिटहब पर मुफ्त बा</string>
 </resources>

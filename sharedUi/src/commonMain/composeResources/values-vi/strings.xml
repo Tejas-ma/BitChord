@@ -320,4 +320,15 @@
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">Không có quá trình chuyển đổi Automix sắp diễn ra</string>
     <string name="video_unavailable">Video không có sẵn</string>
+    <string name="santa_cap_play">Chơi nhạc Giáng sinh</string>
+    <string name="library_search_in">Tìm kiếm trong %1$s</string>
+    <string name="library_search_no_matches">Không có kết quả cho “%1$s”</string>
+    <string name="library_search_no_matches_hint">Hãy thử tìm kiếm lại bằng cách viết hoặc từ khóa khác.</string>
+    <string name="library_view_list">Chế độ xem danh sách</string>
+    <string name="library_view_grid">Chế độ xem lưới</string>
+    <string name="library_sort_recents">Gần đây</string>
+    <string name="library_sort_alphabetical">theo bảng chữ cái</string>
+    <string name="library_sort_alphabetical_desc">Theo bảng chữ cái (Z–A)</string>
+    <string name="library_kind_playlist">Danh sách phát</string>
+    <string name="library_kind_album">Album</string>
 </resources>

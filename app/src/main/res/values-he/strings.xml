@@ -1985,4 +1985,8 @@
     <string name="offline_covers_blocked">הרשת אינה מותרת כעת להורדות בד</string>
     <string name="offline_covers_done">שמירת %1$d כיסויים, %2$d כבר קיים, %3$d נכשלו</string>
     <string name="spotify_sign_in_again">היכנס שוב</string>
+
+    <string name="christmas_playlist">להיטי חג המולד</string>
+    <string name="connect_download_pc">הורד את BitChord למחשב</string>
+    <string name="connect_download_pc_subtitle">אפליקציית שולחן העבודה, בחינם ב-GitHub</string>
 </resources>

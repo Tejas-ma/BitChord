@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Rangkaian tidak dibenarkan untuk muat turun kanvas sekarang</string>
     <string name="offline_covers_done">%1$d penutup disimpan, %2$d sudah ada, %3$d gagal</string>
     <string name="spotify_sign_in_again">Log masuk semula</string>
+    <string name="automix_same_album">Campurkan trek album</string>
+    <string name="automix_same_album_subtitle">Campurkan lagu dalam satu baris dari album yang sama juga, bukannya memainkannya tanpa celah</string>
+    <string name="smart_track_buffering">Penimbalan trek pintar</string>
+    <string name="smart_track_buffering_subtitle">Menyimpan trek penuh buat sementara waktu untuk mengelakkan gangguan main balik. Menggunakan storan dan data tambahan</string>
+    <string name="christmas_playlist">Lagu Krismas</string>
+    <string name="karaoke_setting_vocals_only">Mikrofon dalam lirik menaikkan atau menurunkan vokal. Dram, bes dan instrumen memerlukan telefon yang lebih pantas</string>
+    <string name="karaoke_reason_low_ram">Android menandakan telefon ini sebagai rendah pada memori</string>
+    <string name="karaoke_reason_memory">Memori: %1$s GB (memerlukan %2$d GB)</string>
+    <string name="karaoke_reason_cores">Teras CPU: %1$d (memerlukan %2$d)</string>
+    <string name="karaoke_reason_32bit">32-bit sahaja (memerlukan 64-bit)</string>
+    <string name="karaoke_reason_too_slow">Kelajuan: %1$s× main balik pada %2$d utas (memerlukan %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Terlalu lambat untuk mengikuti main balik</string>
+    <string name="connect_download_pc">Muat turun BitChord untuk PC</string>
+    <string name="connect_download_pc_subtitle">Apl desktop, percuma di GitHub</string>
 </resources>

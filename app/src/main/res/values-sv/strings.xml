@@ -1796,4 +1796,8 @@
     <string name="offline_covers_blocked">Nätverk är inte tillåtet för canvas-nedladdningar nu</string>
     <string name="offline_covers_done">Sparade %1$d omslag, %2$d finns redan, %3$d misslyckades</string>
     <string name="spotify_sign_in_again">Logga in igen</string>
+
+    <string name="christmas_playlist">Julhits</string>
+    <string name="connect_download_pc">Ladda ner BitChord för PC</string>
+    <string name="connect_download_pc_subtitle">Desktopappen, gratis på GitHub</string>
 </resources>

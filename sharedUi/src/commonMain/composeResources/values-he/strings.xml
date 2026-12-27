@@ -320,4 +320,15 @@
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">לא מתקרב מעבר Automix</string>
     <string name="video_unavailable">הסרטון אינו זמין</string>
+    <string name="santa_cap_play">נגן מוזיקת ​​חג המולד</string>
+    <string name="library_search_in">חפש ב-%1$s</string>
+    <string name="library_search_no_matches">אין תוצאות עבור \"%1$s\"</string>
+    <string name="library_search_no_matches_hint">נסה לחפש שוב באמצעות איות או מילת מפתח אחרת.</string>
+    <string name="library_view_list">תצוגת רשימה</string>
+    <string name="library_view_grid">תצוגת רשת</string>
+    <string name="library_sort_recents">אחרונים</string>
+    <string name="library_sort_alphabetical">אָלֶף בֵּיתִי</string>
+    <string name="library_sort_alphabetical_desc">אלפביתי (Z–A)</string>
+    <string name="library_kind_playlist">רשימת השמעה</string>
+    <string name="library_kind_album">אַלבּוֹם</string>
 </resources>

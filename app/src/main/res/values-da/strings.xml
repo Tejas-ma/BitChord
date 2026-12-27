@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Netværk er ikke tilladt for lærredsdownloads nu</string>
     <string name="offline_covers_done">Gemte %1$d omslag, %2$d er allerede til stede, %3$d mislykkedes</string>
     <string name="spotify_sign_in_again">Log ind igen</string>
+    <string name="automix_same_album">Mix albumnumre</string>
+    <string name="automix_same_album_subtitle">Bland også sange i træk fra det samme album i stedet for at spille dem uden hul</string>
+    <string name="smart_track_buffering">Smart sporbuffering</string>
+    <string name="smart_track_buffering_subtitle">Gemmer hele sporet midlertidigt for at forhindre afbrydelser i afspilningen. Bruger ekstra lager og data</string>
+    <string name="christmas_playlist">Julehits</string>
+    <string name="karaoke_setting_vocals_only">En mikrofon i teksten skruer vokalen op eller ned. Trommer, bas og instrumenter har brug for en hurtigere telefon</string>
+    <string name="karaoke_reason_low_ram">Android markerer denne telefon som lav på hukommelse</string>
+    <string name="karaoke_reason_memory">Hukommelse: %1$s GB (kræver %2$d GB)</string>
+    <string name="karaoke_reason_cores">CPU-kerner: %1$d (kræver %2$d)</string>
+    <string name="karaoke_reason_32bit">Kun 32-bit (kræver 64-bit)</string>
+    <string name="karaoke_reason_too_slow">Hastighed: %1$s× afspilning på %2$d tråde (kræver %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">For langsom til at følge med afspilningen</string>
+    <string name="connect_download_pc">Download BitChord til PC</string>
+    <string name="connect_download_pc_subtitle">Desktop-appen, gratis på GitHub</string>
 </resources>

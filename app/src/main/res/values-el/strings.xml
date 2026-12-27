@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Το δίκτυο δεν επιτρέπεται για λήψεις καμβά τώρα</string>
     <string name="offline_covers_done">Αποθηκεύτηκαν %1$d εξώφυλλα, %2$d ήδη υπάρχουν, %3$d απέτυχε</string>
     <string name="spotify_sign_in_again">Συνδεθείτε ξανά</string>
+    <string name="automix_same_album">Μίξη κομματιών άλμπουμ</string>
+    <string name="automix_same_album_subtitle">Συνδυάστε τραγούδια στη σειρά από το ίδιο άλμπουμ επίσης, αντί να τα παίξετε χωρίς κενά</string>
+    <string name="smart_track_buffering">Έξυπνη προσωρινή αποθήκευση κομματιού</string>
+    <string name="smart_track_buffering_subtitle">Αποθηκεύει προσωρινά ολόκληρο το κομμάτι για να αποτρέψει διακοπές της αναπαραγωγής. Χρησιμοποιεί επιπλέον χώρο αποθήκευσης και δεδομένα</string>
+    <string name="christmas_playlist">Χριστουγεννιάτικες επιτυχίες</string>
+    <string name="karaoke_setting_vocals_only">Ένα μικρόφωνο στους στίχους ανεβοκατεβάζει τα φωνητικά. Τα ντραμς, το μπάσο και τα όργανα χρειάζονται ένα πιο γρήγορο τηλέφωνο</string>
+    <string name="karaoke_reason_low_ram">Το Android επισημαίνει αυτό το τηλέφωνο ως χαμηλή μνήμη</string>
+    <string name="karaoke_reason_memory">Μνήμη: %1$s GB (χρειάζεται %2$d GB)</string>
+    <string name="karaoke_reason_cores">Πυρήνες CPU: %1$d (χρειάζεται %2$d)</string>
+    <string name="karaoke_reason_32bit">Μόνο 32 bit (χρειάζεται 64 bit)</string>
+    <string name="karaoke_reason_too_slow">Ταχύτητα: %1$s× αναπαραγωγή σε %2$d νήματα (χρειάζεται %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Πολύ αργό για να συμβαδίσει με την αναπαραγωγή</string>
+    <string name="connect_download_pc">Κατεβάστε το BitChord για υπολογιστή</string>
+    <string name="connect_download_pc_subtitle">Η εφαρμογή για υπολογιστές, δωρεάν στο GitHub</string>
 </resources>

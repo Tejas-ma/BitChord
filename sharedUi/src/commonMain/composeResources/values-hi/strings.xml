@@ -320,4 +320,15 @@
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">कोई Automix संक्रमण नहीं आ रहा है</string>
     <string name="video_unavailable">वीडियो अनुपलब्ध</string>
+    <string name="santa_cap_play">क्रिसमस संगीत बजाएं</string>
+    <string name="library_search_in">%1$s में खोजें</string>
+    <string name="library_search_no_matches">\"%1$s\" के लिए कोई परिणाम नहीं</string>
+    <string name="library_search_no_matches_hint">किसी भिन्न वर्तनी या कीवर्ड का उपयोग करके पुनः खोजने का प्रयास करें।</string>
+    <string name="library_view_list">लिस्ट व्यू</string>
+    <string name="library_view_grid">जालक दृश्य</string>
+    <string name="library_sort_recents">हाल ही</string>
+    <string name="library_sort_alphabetical">वर्णमाला</string>
+    <string name="library_sort_alphabetical_desc">वर्णमाला क्रम में (Z-A)</string>
+    <string name="library_kind_playlist">प्लेलिस्ट</string>
+    <string name="library_kind_album">एल्बम</string>
 </resources>

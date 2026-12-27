@@ -1710,4 +1710,18 @@
     <string name="offline_covers_blocked">आतां कॅनव्हास डाउनलोड करपाक नेटवर्काक परवानगी ना</string>
     <string name="offline_covers_done">जतनाय %1$d कव्हर करता, %2$d पयलींच हाजीर आसा, %3$d अपयशी</string>
     <string name="spotify_sign_in_again">परतून सायन इन करात</string>
+    <string name="automix_same_album">आल्बम ट्रॅक मिक्स करात</string>
+    <string name="automix_same_album_subtitle">त्याच आल्बमांतलीं गितांय सलग मिश्रण करात, तीं गॅपलेस वाजोवचे परस</string>
+    <string name="smart_track_buffering">स्मार्ट ट्रॅक बफरिंग</string>
+    <string name="smart_track_buffering_subtitle">प्लेबॅक खंडीत जावचे न्हय म्हूण पुराय ट्रॅक तात्पुरतो सांठोवन दवरता. अतिरिक्त साठवण आनी डेटा वापरता</string>
+    <string name="christmas_playlist">नाताळाचे हिट्स</string>
+    <string name="karaoke_setting_vocals_only">गीतांतलो मायक गायन वयर वा सकयल घुंवडायता. ड्रम, बेस आनी वाद्यांक वेगवान फोन जाय पडटा</string>
+    <string name="karaoke_reason_low_ram">एंड्रॉयड ह्या फोनाक मेमरी उणी अशें चिन्न करता</string>
+    <string name="karaoke_reason_memory">मेमरी: %1$s GB (%2$d GB गरज आसा)</string>
+    <string name="karaoke_reason_cores">CPU कोर: %1$d (%2$d जाय)</string>
+    <string name="karaoke_reason_32bit">फकत 32-बिट (64-बिट जाय)</string>
+    <string name="karaoke_reason_too_slow">गती: %2$d थ्रेडांचेर %1$s× प्लेबॅक (%3$s× गरज आसा)</string>
+    <string name="karaoke_reason_too_slow_untimed">प्लेबॅकाक पाळो दिवपाक सामको मंद</string>
+    <string name="connect_download_pc">पीसी खातीर बिटकॉर्ड डावनलोड करचो</string>
+    <string name="connect_download_pc_subtitle">डेस्कटॉप ऍप्लिकेशन, GitHub चेर फुकट</string>
 </resources>

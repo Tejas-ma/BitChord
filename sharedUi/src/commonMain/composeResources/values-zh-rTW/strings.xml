@@ -320,4 +320,15 @@
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">沒有Automix混音過渡</string>
     <string name="video_unavailable">影片不可用</string>
+    <string name="santa_cap_play">播放聖誕音樂</string>
+    <string name="library_search_in">在 %1$s 中搜索</string>
+    <string name="library_search_no_matches">沒有「%1$s」的結果</string>
+    <string name="library_search_no_matches_hint">嘗試使用不同的拼字或關鍵字再次搜尋。</string>
+    <string name="library_view_list">清單視圖</string>
+    <string name="library_view_grid">網格視圖</string>
+    <string name="library_sort_recents">最近的內容</string>
+    <string name="library_sort_alphabetical">按字母順序</string>
+    <string name="library_sort_alphabetical_desc">按字母順序 (Z–A)</string>
+    <string name="library_kind_playlist">播放清單</string>
+    <string name="library_kind_album">專輯</string>
 </resources>

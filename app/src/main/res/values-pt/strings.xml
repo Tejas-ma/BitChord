@@ -1985,4 +1985,8 @@
     <string name="offline_covers_blocked">A rede não é permitida para downloads de ecrãs agora</string>
     <string name="offline_covers_done">%1$d capas guardadas, %2$d já presentes, %3$d falhou</string>
     <string name="spotify_sign_in_again">Faça login novamente</string>
+
+    <string name="christmas_playlist">Sucessos de Natal</string>
+    <string name="connect_download_pc">Baixe BitChord para PC</string>
+    <string name="connect_download_pc_subtitle">O aplicativo de desktop, gratuito no GitHub</string>
 </resources>

@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Netwerk word nie nou toegelaat vir skilderdoekaflaaie nie</string>
     <string name="offline_covers_done">%1$d omslae gestoor, %2$d reeds teenwoordig, %3$d het misluk</string>
     <string name="spotify_sign_in_again">Meld weer aan</string>
+    <string name="automix_same_album">Meng albumsnitte</string>
+    <string name="automix_same_album_subtitle">Meng ook liedjies in \'n ry van dieselfde album, in plaas daarvan om hulle gapingsloos te speel</string>
+    <string name="smart_track_buffering">Slim spoorbuffering</string>
+    <string name="smart_track_buffering_subtitle">Stoor die volle snit tydelik om terugspeelonderbrekings te voorkom. Gebruik ekstra berging en data</string>
+    <string name="christmas_playlist">Kersfees Treffers</string>
+    <string name="karaoke_setting_vocals_only">\'n Mikrofoon in die lirieke draai die koor op of af. Tromme, bas en instrumente het \'n vinniger foon nodig</string>
+    <string name="karaoke_reason_low_ram">Android merk hierdie foon as min geheue</string>
+    <string name="karaoke_reason_memory">Geheue: %1$s GB (benodig %2$d GB)</string>
+    <string name="karaoke_reason_cores">SVE-kerns: %1$d (benodig %2$d)</string>
+    <string name="karaoke_reason_32bit">Slegs 32-bis (benodig 64-bis)</string>
+    <string name="karaoke_reason_too_slow">Spoed: %1$s× terugspeel op %2$d drade (benodig %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Te stadig om tred te hou met afspeel</string>
+    <string name="connect_download_pc">Laai BitChord af vir rekenaar</string>
+    <string name="connect_download_pc_subtitle">Die lessenaar-toepassing, gratis op GitHub</string>
 </resources>

@@ -1710,4 +1710,18 @@
     <string name="offline_covers_blocked">ಇದೀಗ ಕ್ಯಾನ್ವಾಸ್ ಡೌನ್‌ಲೋಡ್‌ಗಳಿಗೆ ನೆಟ್‌ವರ್ಕ್ ಅನ್ನು ಅನುಮತಿಸಲಾಗುವುದಿಲ್ಲ</string>
     <string name="offline_covers_done">%1$d ಕವರ್‌ಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ, %2$d ಈಗಾಗಲೇ ಪ್ರಸ್ತುತವಾಗಿದೆ, %3$d ವಿಫಲವಾಗಿದೆ</string>
     <string name="spotify_sign_in_again">ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ</string>
+    <string name="automix_same_album">ಆಲ್ಬಮ್ ಟ್ರ್ಯಾಕ್‌ಗಳನ್ನು ಮಿಶ್ರಣ ಮಾಡಿ</string>
+    <string name="automix_same_album_subtitle">ಅದೇ ಆಲ್ಬಮ್‌ನಿಂದ ಸತತವಾಗಿ ಹಾಡುಗಳನ್ನು ಬ್ಲೆಂಡ್ ಮಾಡಿ, ಬದಲಿಗೆ ಅವುಗಳನ್ನು ಅಂತರವಿಲ್ಲದೆ ಪ್ಲೇ ಮಾಡಿ</string>
+    <string name="smart_track_buffering">ಸ್ಮಾರ್ಟ್ ಟ್ರ್ಯಾಕ್ ಬಫರಿಂಗ್</string>
+    <string name="smart_track_buffering_subtitle">ಪ್ಲೇಬ್ಯಾಕ್ ಅಡಚಣೆಗಳನ್ನು ತಡೆಯಲು ಸಂಪೂರ್ಣ ಟ್ರ್ಯಾಕ್ ಅನ್ನು ತಾತ್ಕಾಲಿಕವಾಗಿ ಸಂಗ್ರಹಿಸುತ್ತದೆ. ಹೆಚ್ಚುವರಿ ಸಂಗ್ರಹಣೆ ಮತ್ತು ಡೇಟಾವನ್ನು ಬಳಸುತ್ತದೆ</string>
+    <string name="christmas_playlist">ಕ್ರಿಸ್ಮಸ್ ಹಿಟ್ಸ್</string>
+    <string name="karaoke_setting_vocals_only">ಸಾಹಿತ್ಯದಲ್ಲಿನ ಮೈಕ್ ಗಾಯನವನ್ನು ಮೇಲಕ್ಕೆ ಅಥವಾ ಕೆಳಕ್ಕೆ ತಿರುಗಿಸುತ್ತದೆ. ಡ್ರಮ್‌ಗಳು, ಬಾಸ್ ಮತ್ತು ವಾದ್ಯಗಳಿಗೆ ವೇಗವಾದ ಫೋನ್ ಅಗತ್ಯವಿದೆ</string>
+    <string name="karaoke_reason_low_ram">ಆಂಡ್ರಾಯ್ಡ್ ಈ ಫೋನ್ ಅನ್ನು ಕಡಿಮೆ ಮೆಮೊರಿ ಎಂದು ಗುರುತಿಸುತ್ತದೆ</string>
+    <string name="karaoke_reason_memory">ಮೆಮೊರಿ: %1$s GB (%2$d GB ಅಗತ್ಯವಿದೆ)</string>
+    <string name="karaoke_reason_cores">CPU ಕೋರ್‌ಗಳು: %1$d (%2$d ಅಗತ್ಯವಿದೆ)</string>
+    <string name="karaoke_reason_32bit">32-ಬಿಟ್ ಮಾತ್ರ (64-ಬಿಟ್ ಅಗತ್ಯವಿದೆ)</string>
+    <string name="karaoke_reason_too_slow">ವೇಗ: %1$s× %2$d ಥ್ರೆಡ್‌ಗಳಲ್ಲಿ ಪ್ಲೇಬ್ಯಾಕ್ (%3$s× ಅಗತ್ಯವಿದೆ)</string>
+    <string name="karaoke_reason_too_slow_untimed">ಪ್ಲೇಬ್ಯಾಕ್ ಅನ್ನು ಮುಂದುವರಿಸಲು ತುಂಬಾ ನಿಧಾನವಾಗಿದೆ</string>
+    <string name="connect_download_pc">PC ಗಾಗಿ BitChord ಅನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ</string>
+    <string name="connect_download_pc_subtitle">ಡೆಸ್ಕ್‌ಟಾಪ್ ಅಪ್ಲಿಕೇಶನ್, GitHub ನಲ್ಲಿ ಉಚಿತ</string>
 </resources>

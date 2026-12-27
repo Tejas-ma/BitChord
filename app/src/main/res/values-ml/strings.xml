@@ -1710,4 +1710,18 @@
     <string name="offline_covers_blocked">ക്യാൻവാസ് ഡൗൺലോഡുകൾക്ക് ഇപ്പോൾ നെറ്റ്‌വർക്ക് അനുവദനീയമല്ല</string>
     <string name="offline_covers_done">%1$d കവറുകൾ സംരക്ഷിച്ചു, %2$d ഇതിനകം നിലവിലുണ്ട്, %3$d പരാജയപ്പെട്ടു</string>
     <string name="spotify_sign_in_again">വീണ്ടും സൈൻ ഇൻ ചെയ്യുക</string>
+    <string name="automix_same_album">ആൽബം ട്രാക്കുകൾ മിക്സ് ചെയ്യുക</string>
+    <string name="automix_same_album_subtitle">വിടവില്ലാതെ പ്ലേ ചെയ്യുന്നതിനുപകരം, അതേ ആൽബത്തിലെ പാട്ടുകൾ തുടർച്ചയായി ബ്ലെൻഡ് ചെയ്യുക</string>
+    <string name="smart_track_buffering">സ്മാർട്ട് ട്രാക്ക് ബഫറിംഗ്</string>
+    <string name="smart_track_buffering_subtitle">പ്ലേബാക്ക് തടസ്സങ്ങൾ തടയാൻ പൂർണ്ണ ട്രാക്ക് താൽക്കാലികമായി സംഭരിക്കുന്നു. അധിക സംഭരണവും ഡാറ്റയും ഉപയോഗിക്കുന്നു</string>
+    <string name="christmas_playlist">ക്രിസ്മസ് ഹിറ്റുകൾ</string>
+    <string name="karaoke_setting_vocals_only">വരികളിലെ ഒരു മൈക്ക് സ്വരത്തെ മുകളിലേക്കും താഴേക്കും മാറ്റുന്നു. ഡ്രമ്മുകൾ, ബാസ്, ഉപകരണങ്ങൾ എന്നിവയ്ക്ക് വേഗതയേറിയ ഫോൺ ആവശ്യമാണ്</string>
+    <string name="karaoke_reason_low_ram">ഈ ഫോണിന് മെമ്മറി കുറവാണെന്ന് ആൻഡ്രോയിഡ് അടയാളപ്പെടുത്തുന്നു</string>
+    <string name="karaoke_reason_memory">മെമ്മറി: %1$s GB (%2$d GB ആവശ്യമാണ്)</string>
+    <string name="karaoke_reason_cores">CPU കോറുകൾ: %1$d (%2$d ആവശ്യമാണ്)</string>
+    <string name="karaoke_reason_32bit">32-ബിറ്റ് മാത്രം (64-ബിറ്റ് ആവശ്യമാണ്)</string>
+    <string name="karaoke_reason_too_slow">വേഗത: %2$d ത്രെഡുകളിൽ %1$s× പ്ലേബാക്ക് (%3$s× ആവശ്യമാണ്)</string>
+    <string name="karaoke_reason_too_slow_untimed">പ്ലേബാക്ക് നിലനിർത്താൻ വളരെ മന്ദഗതിയിലാണ്</string>
+    <string name="connect_download_pc">പിസിക്കായി ബിറ്റ്‌ചോർഡ് ഡൗൺലോഡ് ചെയ്യുക</string>
+    <string name="connect_download_pc_subtitle">ഡെസ്ക്ടോപ്പ് ആപ്പ്, GitHub-ൽ സൗജന്യം</string>
 </resources>

@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Tarmoqqa endi kanvas yuklab olishga ruxsat berilmagan</string>
     <string name="offline_covers_done">Saqlangan %1$d ta muqova, %2$d allaqachon mavjud, %3$d ta fayl bajarilmadi</string>
     <string name="spotify_sign_in_again">Qaytadan kiring</string>
+    <string name="automix_same_album">Albom treklarini aralashtiramiz</string>
+    <string name="automix_same_album_subtitle">Xuddi shu albomdagi qo\'shiqlarni ketma-ket aralashtirib yuboring, ularni bo\'sh joysiz ijro eting</string>
+    <string name="smart_track_buffering">Smart trekni buferlash</string>
+    <string name="smart_track_buffering_subtitle">Ijro etishda uzilishlar oldini olish uchun to\'liq trekni vaqtincha saqlaydi. Qo\'shimcha xotira va ma\'lumotlardan foydalanadi</string>
+    <string name="christmas_playlist">Rojdestvo hits</string>
+    <string name="karaoke_setting_vocals_only">Qo\'shiq matnidagi mikrofon vokalni yuqoriga yoki pastga aylantiradi. Barabanlar, bas va asboblar tezroq telefonga muhtoj</string>
+    <string name="karaoke_reason_low_ram">Android bu telefonni xotirasi kam deb belgilaydi</string>
+    <string name="karaoke_reason_memory">Xotira: %1$s GB (%2$d GB kerak)</string>
+    <string name="karaoke_reason_cores">CPU yadrolari: %1$d (%2$d kerak)</string>
+    <string name="karaoke_reason_32bit">Faqat 32-bit (64-bit kerak)</string>
+    <string name="karaoke_reason_too_slow">Tezlik: %1$s× %2$d ta mavzuda ijro etish (%3$s× kerak)</string>
+    <string name="karaoke_reason_too_slow_untimed">Ijro etish uchun juda sekin</string>
+    <string name="connect_download_pc">Kompyuter uchun BitChord-ni yuklab oling</string>
+    <string name="connect_download_pc_subtitle">Ish stoli ilovasi, GitHub-da bepul</string>
 </resources>

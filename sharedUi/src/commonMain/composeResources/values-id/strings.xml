@@ -320,4 +320,15 @@
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">Tidak ada transisi Automix yang muncul</string>
     <string name="video_unavailable">Video tidak tersedia</string>
+    <string name="santa_cap_play">Putar musik Natal</string>
+    <string name="library_search_in">Telusuri dalam %1$s</string>
+    <string name="library_search_no_matches">Tidak ada hasil untuk “%1$s”</string>
+    <string name="library_search_no_matches_hint">Coba telusuri lagi menggunakan ejaan atau kata kunci yang berbeda.</string>
+    <string name="library_view_list">Tampilan daftar</string>
+    <string name="library_view_grid">Tampilan kisi</string>
+    <string name="library_sort_recents">Terbaru</string>
+    <string name="library_sort_alphabetical">Alfabetis</string>
+    <string name="library_sort_alphabetical_desc">Berdasarkan Abjad (Z–A)</string>
+    <string name="library_kind_playlist">Daftar putar</string>
+    <string name="library_kind_album">Album</string>
 </resources>

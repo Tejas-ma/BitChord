@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">ქსელი ახლა დაუშვებელია ტილოების ჩამოტვირთვებისთვის</string>
     <string name="offline_covers_done">შენახულია %1$d ყდა, %2$d უკვე იმყოფება, %3$d ვერ მოხერხდა</string>
     <string name="spotify_sign_in_again">ხელახლა შედით</string>
+    <string name="automix_same_album">ალბომის ტრეკების შერევა</string>
+    <string name="automix_same_album_subtitle">შეურიეთ სიმღერები ზედიზედ იმავე ალბომიდან, იმის ნაცვლად, რომ დაუკრათ ისინი უფსკრული</string>
+    <string name="smart_track_buffering">სმარტ ბილიკის ბუფერირება</string>
+    <string name="smart_track_buffering_subtitle">დროებით ინახავს სრულ ჩანაწერს დაკვრის შეფერხების თავიდან ასაცილებლად. იყენებს დამატებით მეხსიერებას და მონაცემებს</string>
+    <string name="christmas_playlist">საშობაო ჰიტები</string>
+    <string name="karaoke_setting_vocals_only">ტექსტში მიკროფონი აბრუნებს ვოკალს ან აწევს. დასარტყამებს, ბასს და ინსტრუმენტებს სჭირდებათ უფრო სწრაფი ტელეფონი</string>
+    <string name="karaoke_reason_low_ram">Android აღნიშნავს ამ ტელეფონს, როგორც მეხსიერების ნაკლებობას</string>
+    <string name="karaoke_reason_memory">მეხსიერება: %1$s გბაიტი (საჭიროა %2$d გბაიტი)</string>
+    <string name="karaoke_reason_cores">CPU ბირთვები: %1$d (საჭიროა %2$d)</string>
+    <string name="karaoke_reason_32bit">მხოლოდ 32-ბიტიანი (საჭიროა 64-ბიტი)</string>
+    <string name="karaoke_reason_too_slow">სიჩქარე: %1$s× დაკვრა %2$d ძაფზე (საჭიროა %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">ძალიან ნელია დაკვრის გასაგრძელებლად</string>
+    <string name="connect_download_pc">ჩამოტვირთეთ BitChord კომპიუტერისთვის</string>
+    <string name="connect_download_pc_subtitle">დესკტოპის აპლიკაცია, უფასო GitHub-ზე</string>
 </resources>

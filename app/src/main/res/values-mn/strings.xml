@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Сүлжээнд одоо зураг татахыг зөвшөөрөхгүй</string>
     <string name="offline_covers_done">Хадгалсан %1$d хавтас, %2$d аль хэдийн байгаа, %3$d бүтэлгүйтсэн</string>
     <string name="spotify_sign_in_again">Дахин нэвтэрнэ үү</string>
+    <string name="automix_same_album">Цомгийн дуунуудыг холих</string>
+    <string name="automix_same_album_subtitle">Нэг цомгийн дуунуудыг завсаргүй тоглохын оронд дараалан холь</string>
+    <string name="smart_track_buffering">Ухаалаг зам буфер</string>
+    <string name="smart_track_buffering_subtitle">Дахин тоглуулах тасалдлаас сэргийлэхийн тулд бүтэн дууг түр хадгална. Нэмэлт хадгалах сан болон өгөгдөл ашигладаг</string>
+    <string name="christmas_playlist">Зул сарын баярын хит</string>
+    <string name="karaoke_setting_vocals_only">Дууны үгэнд байгаа микрофон нь хоолойг дээш эсвэл доошлуулдаг. Бөмбөр, басс, хөгжмийн зэмсгүүдэд илүү хурдан утас хэрэгтэй</string>
+    <string name="karaoke_reason_low_ram">Андройд энэ утсыг санах ой багатай гэж тэмдэглэсэн</string>
+    <string name="karaoke_reason_memory">Санах ой: %1$s ГБ (%2$d ГБ шаардлагатай)</string>
+    <string name="karaoke_reason_cores">CPU-ийн цөм: %1$d (%2$d хэрэгтэй)</string>
+    <string name="karaoke_reason_32bit">Зөвхөн 32 бит (64 бит хэрэгтэй)</string>
+    <string name="karaoke_reason_too_slow">Хурд: %1$s× %2$d урсгал дээр тоглуулах (%3$s× хэрэгтэй)</string>
+    <string name="karaoke_reason_too_slow_untimed">Дахин тоглуулахад хэтэрхий удаан байна</string>
+    <string name="connect_download_pc">Компьютерт зориулсан BitChord татаж авах</string>
+    <string name="connect_download_pc_subtitle">GitHub дээр үнэгүй ширээний програм</string>
 </resources>

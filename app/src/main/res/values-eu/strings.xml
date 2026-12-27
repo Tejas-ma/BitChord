@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Sarea ez da onartzen mihisea deskargatzeko</string>
     <string name="offline_covers_done">%1$d estalki gorde dira, %2$d dagoeneko presente, %3$d huts egin du</string>
     <string name="spotify_sign_in_again">Hasi saioa berriro</string>
+    <string name="automix_same_album">Nahastu albumen abestiak</string>
+    <string name="automix_same_album_subtitle">Nahasi disko bereko abestiak ere jarraian, hutsunerik gabe jo beharrean</string>
+    <string name="smart_track_buffering">Pista adimenduna buffering</string>
+    <string name="smart_track_buffering_subtitle">Pista osoa aldi baterako gordetzen du erreprodukzio-etenaldiak saihesteko. Biltegiratze eta datu gehigarriak erabiltzen ditu</string>
+    <string name="christmas_playlist">Gabonetako Hits</string>
+    <string name="karaoke_setting_vocals_only">Letretako mikro batek ahotsa gora edo behera bihurtzen du. Bateria, baxua eta instrumentuek telefono azkarrago bat behar dute</string>
+    <string name="karaoke_reason_low_ram">Android-ek telefono hau memoria gutxi duela markatzen du</string>
+    <string name="karaoke_reason_memory">Memoria: %1$s GB (%2$d GB behar ditu)</string>
+    <string name="karaoke_reason_cores">CPU nukleoak: %1$d (%2$d behar du)</string>
+    <string name="karaoke_reason_32bit">32 biteko soilik (64 biteko behar du)</string>
+    <string name="karaoke_reason_too_slow">Abiadura: %1$s× erreproduzitzea %2$d haritan (%3$s× behar du)</string>
+    <string name="karaoke_reason_too_slow_untimed">Motelegia erreprodukzioarekin jarraitzeko</string>
+    <string name="connect_download_pc">Deskargatu BitChord ordenagailurako</string>
+    <string name="connect_download_pc_subtitle">Mahaigaineko aplikazioa, doan GitHub-en</string>
 </resources>

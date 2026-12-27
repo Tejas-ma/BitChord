@@ -1932,4 +1932,8 @@
     <string name="offline_covers_blocked">Artık tuval indirmeleri için ağa izin verilmiyor</string>
     <string name="offline_covers_done">%1$d kapak kaydedildi, %2$d zaten mevcut, %3$d başarısız oldu</string>
     <string name="spotify_sign_in_again">Tekrar oturum açın</string>
+
+    <string name="christmas_playlist">Noel Hitleri</string>
+    <string name="connect_download_pc">PC için BitChord\'u indirin</string>
+    <string name="connect_download_pc_subtitle">GitHub\'da ücretsiz masaüstü uygulaması</string>
 </resources>

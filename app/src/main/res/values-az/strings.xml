@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">İndi kətan yükləmələri üçün şəbəkəyə icazə verilmir</string>
     <string name="offline_covers_done">Saxlanılan %1$d örtük, %2$d artıq mövcuddur, %3$d alınmadı</string>
     <string name="spotify_sign_in_again">Yenidən daxil olun</string>
+    <string name="automix_same_album">Albom parçaları qarışdırın</string>
+    <string name="automix_same_album_subtitle">Eyni albomdakı mahnıları boşluqsuz ifa etmək əvəzinə, ardıcıl olaraq qarışdırın</string>
+    <string name="smart_track_buffering">Ağıllı trek tamponlaması</string>
+    <string name="smart_track_buffering_subtitle">Oxuma fasilələrinin qarşısını almaq üçün tam treki müvəqqəti olaraq saxlayır. Əlavə yaddaş və məlumatdan istifadə edir</string>
+    <string name="christmas_playlist">Milad hitləri</string>
+    <string name="karaoke_setting_vocals_only">Sözlərdəki mikrofon vokalları yuxarı və ya aşağı çevirir. Nağara, bas və alətlərə daha sürətli telefon lazımdır</string>
+    <string name="karaoke_reason_low_ram">Android bu telefonu yaddaşda zəif olaraq qeyd edir</string>
+    <string name="karaoke_reason_memory">Yaddaş: %1$s GB (%2$d GB lazımdır)</string>
+    <string name="karaoke_reason_cores">CPU nüvələri: %1$d (%2$d lazımdır)</string>
+    <string name="karaoke_reason_32bit">Yalnız 32 bit (64 bit lazımdır)</string>
+    <string name="karaoke_reason_too_slow">Sürət: %2$d mövzuda %1$s× oxutma (%3$s× lazımdır)</string>
+    <string name="karaoke_reason_too_slow_untimed">Oxutma ilə ayaqlaşmaq üçün çox yavaş</string>
+    <string name="connect_download_pc">PC üçün BitChord yükləyin</string>
+    <string name="connect_download_pc_subtitle">GitHub-da pulsuz masaüstü proqramı</string>
 </resources>

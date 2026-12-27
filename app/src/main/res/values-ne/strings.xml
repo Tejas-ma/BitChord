@@ -1710,4 +1710,18 @@
     <string name="offline_covers_blocked">क्यानभास डाउनलोडहरूका लागि अहिले नेटवर्कलाई अनुमति छैन</string>
     <string name="offline_covers_done">सुरक्षित %1$d कभरहरू, %2$d पहिले नै अवस्थित, %3$d असफल</string>
     <string name="spotify_sign_in_again">फेरि साइन इन गर्नुहोस्</string>
+    <string name="automix_same_album">एल्बम ट्र्याकहरू मिक्स गर्नुहोस्</string>
+    <string name="automix_same_album_subtitle">एउटै एल्बमका गीतहरू पनि पङ्क्तिमा मिसाउनुहोस्, तिनीहरूलाई ग्यापलेस बजाउनुको सट्टा</string>
+    <string name="smart_track_buffering">स्मार्ट ट्र्याक बफरिङ</string>
+    <string name="smart_track_buffering_subtitle">प्लेब्याक अवरोधहरू रोक्नको लागि अस्थायी रूपमा पूर्ण ट्र्याक भण्डारण गर्दछ। अतिरिक्त भण्डारण र डाटा प्रयोग गर्दछ</string>
+    <string name="christmas_playlist">क्रिसमस हिट्स</string>
+    <string name="karaoke_setting_vocals_only">गीतमा रहेको माइकले भोकललाई माथि वा तल घुमाउँछ। ड्रम, बास र उपकरणहरूलाई छिटो फोन चाहिन्छ</string>
+    <string name="karaoke_reason_low_ram">एन्ड्रोइडले यो फोनलाई कम मेमोरीको रूपमा चिन्ह लगाउँछ</string>
+    <string name="karaoke_reason_memory">मेमोरी: %1$s GB (%2$d GB चाहिन्छ)</string>
+    <string name="karaoke_reason_cores">CPU कोर: %1$d (%2$d चाहिन्छ)</string>
+    <string name="karaoke_reason_32bit">३२-बिट मात्र (६४-बिट चाहिन्छ)</string>
+    <string name="karaoke_reason_too_slow">गति: %2$d थ्रेडहरूमा %1$s× प्लेब्याक (%3$s× आवश्यक छ)</string>
+    <string name="karaoke_reason_too_slow_untimed">प्लेब्याक जारी राख्न धेरै ढिलो</string>
+    <string name="connect_download_pc">PC को लागि BitChord डाउनलोड गर्नुहोस्</string>
+    <string name="connect_download_pc_subtitle">डेस्कटप एप, GitHub मा नि:शुल्क</string>
 </resources>

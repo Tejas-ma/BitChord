@@ -2021,4 +2021,8 @@
     <string name="offline_covers_blocked">Das Netzwerk ist derzeit für Canvas-Downloads nicht zulässig</string>
     <string name="offline_covers_done">%1$d Cover gespeichert, %2$d bereits vorhanden, %3$d fehlgeschlagen</string>
     <string name="spotify_sign_in_again">Melden Sie sich erneut an</string>
+
+    <string name="christmas_playlist">Weihnachtshits</string>
+    <string name="connect_download_pc">Laden Sie BitChord für den PC herunter</string>
+    <string name="connect_download_pc_subtitle">Die Desktop-App, kostenlos auf GitHub</string>
 </resources>

@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Ara no es permet la baixada de llenços a la xarxa</string>
     <string name="offline_covers_done">S\'han desat %1$d portades, %2$d ja està present, %3$d ha fallat</string>
     <string name="spotify_sign_in_again">Torna a iniciar la sessió</string>
+    <string name="automix_same_album">Barrejar temes d\'àlbum</string>
+    <string name="automix_same_album_subtitle">Combina cançons seguides del mateix àlbum també, en lloc de reproduir-les sense interrupcions</string>
+    <string name="smart_track_buffering">Buffer de pista intel·ligent</string>
+    <string name="smart_track_buffering_subtitle">Emmagatzema temporalment la pista completa per evitar interrupcions de reproducció. Utilitza emmagatzematge i dades addicionals</string>
+    <string name="christmas_playlist">Hits de Nadal</string>
+    <string name="karaoke_setting_vocals_only">Un micròfon a la lletra augmenta o baixa la veu. La bateria, el baix i els instruments necessiten un telèfon més ràpid</string>
+    <string name="karaoke_reason_low_ram">Android marca aquest telèfon com a poca memòria</string>
+    <string name="karaoke_reason_memory">Memòria: %1$s GB (necessita %2$d GB)</string>
+    <string name="karaoke_reason_cores">Nuclis de CPU: %1$d (necessita %2$d)</string>
+    <string name="karaoke_reason_32bit">Només 32 bits (necessita 64 bits)</string>
+    <string name="karaoke_reason_too_slow">Velocitat: %1$s× reproducció en %2$d fils (necessita %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Massa lent per seguir la reproducció</string>
+    <string name="connect_download_pc">Descarrega BitChord per a PC</string>
+    <string name="connect_download_pc_subtitle">L\'aplicació d\'escriptori, gratuïta a GitHub</string>
 </resources>

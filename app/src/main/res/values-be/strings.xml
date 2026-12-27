@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Зараз сетка недазволена спампоўваць канвы</string>
     <string name="offline_covers_done">Захавана %1$d вокладкі, %2$d ужо ёсць, %3$d не атрымалася</string>
     <string name="spotify_sign_in_again">Увайдзіце яшчэ раз</string>
+    <string name="automix_same_album">Мікшаваць трэкі альбома</string>
+    <string name="automix_same_album_subtitle">Змешвайце песні запар з аднаго альбома, а не прайгравайце іх без перапынкаў</string>
+    <string name="smart_track_buffering">Разумная буферызацыя дарожкі</string>
+    <string name="smart_track_buffering_subtitle">Часова захоўвае ўвесь трэк, каб прадухіліць перапынкі ў прайграванні. Выкарыстоўвае дадатковае сховішча і дадзеныя</string>
+    <string name="christmas_playlist">Калядныя хіты</string>
+    <string name="karaoke_setting_vocals_only">Мікрафон у тэкстах узмацняе ці паніжае вакал. Барабаны, бас і інструменты патрабуюць больш хуткага тэлефона</string>
+    <string name="karaoke_reason_low_ram">Android пазначае гэты тэлефон як мала памяці</string>
+    <string name="karaoke_reason_memory">Памяць: %1$s ГБ (патрабуецца %2$d ГБ)</string>
+    <string name="karaoke_reason_cores">Ядра ЦП: %1$d (патрабуецца %2$d)</string>
+    <string name="karaoke_reason_32bit">Толькі 32-разрадны (патрабуецца 64-разрадны)</string>
+    <string name="karaoke_reason_too_slow">Хуткасць: %1$s× прайграванне ў %2$d патоках (патрэбна %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Занадта павольна, каб паспяваць за прайграваннем</string>
+    <string name="connect_download_pc">Спампаваць BitChord для ПК</string>
+    <string name="connect_download_pc_subtitle">Настольная праграма, бясплатная на GitHub</string>
 </resources>

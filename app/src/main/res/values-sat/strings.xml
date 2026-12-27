@@ -1710,4 +1710,18 @@
     <string name="offline_covers_blocked">ᱱᱤᱛᱚᱜ ᱫᱚ ᱠᱮᱱᱵᱟᱥ ᱰᱟᱩᱱᱞᱳᱰ ᱞᱟᱹᱜᱤᱫ ᱱᱮᱴᱣᱟᱨᱠ ᱫᱚ ᱵᱟᱭ ᱟᱲᱟᱜ ᱟᱠᱟᱫᱟ</string>
     <string name="offline_covers_done">ᱥᱟᱸᱪᱟᱣ ᱟᱠᱟᱱᱟ %1$d ᱠᱚᱵᱷᱟᱨ, %2$d ᱞᱟᱦᱟ ᱠᱷᱚᱱ ᱜᱮ ᱢᱮᱱᱟᱜᱼᱟ, %3$d ᱵᱟᱝ ᱥᱟᱹᱛ ᱟᱠᱟᱱᱟ</string>
     <string name="spotify_sign_in_again">ᱫᱚᱦᱲᱟ ᱥᱟᱭᱤᱱ ᱤᱱ ᱢᱮ</string>
+    <string name="automix_same_album">ᱟᱞᱵᱟᱢ ᱴᱨᱮᱠ ᱠᱚ ᱢᱮᱥᱟᱭ ᱢᱮ</string>
+    <string name="automix_same_album_subtitle">ᱵᱤᱱ ᱯᱷᱟᱨᱪᱟ ᱛᱮ ᱵᱟᱡᱟᱣ ᱵᱚᱫᱚᱞ ᱠᱟᱛᱮ, ᱢᱤᱫ ᱟᱞᱵᱟᱢ ᱠᱷᱚᱱ ᱥᱮᱨᱮᱧ ᱠᱚ ᱢᱤᱫ ᱛᱷᱟᱨ ᱨᱮ ᱢᱮᱥᱟᱭ ᱢᱮ</string>
+    <string name="smart_track_buffering">ᱥᱢᱟᱨᱴ ᱴᱨᱟᱠ ᱵᱟᱯᱷᱟᱨᱤᱝ</string>
+    <string name="smart_track_buffering_subtitle">ᱯᱞᱮᱵᱮᱠ ᱛᱟᱲᱟᱢ ᱠᱷᱚᱱ ᱵᱟᱧᱪᱟᱣ ᱞᱟᱹᱜᱤᱫ ᱜᱚᱴᱟ ᱴᱨᱟᱠ ᱢᱤᱫ ᱜᱷᱟᱹᱲᱤ ᱞᱟᱹᱜᱤᱫ ᱫᱚᱦᱚᱭ ᱢᱮ᱾ ᱵᱟᱹᱲᱛᱤ ᱥᱴᱚᱨᱮᱡᱽ ᱟᱨ ᱰᱟᱴᱟ ᱵᱮᱵᱷᱟᱨ ᱢᱮ</string>
+    <string name="christmas_playlist">ᱠᱨᱤᱥᱴᱢᱟᱥ ᱦᱤᱴᱥ</string>
+    <string name="karaoke_setting_vocals_only">ᱥᱮᱨᱮᱧ ᱨᱮᱭᱟᱜ ᱥᱟᱰᱮ ᱨᱮ ᱢᱤᱫ ᱢᱟᱭᱤᱠ ᱥᱮᱨᱮᱧ ᱪᱮᱛᱟᱱ ᱥᱮ ᱞᱟᱛᱟᱨ ᱮ ᱟᱹᱪᱩᱨᱟ ᱾ ᱰᱷᱚᱞ, ᱵᱟᱥ ᱟᱨ ᱵᱟᱡᱟᱱ ᱠᱚ ᱞᱟᱹᱜᱤᱫ ᱞᱚᱜᱚᱱ ᱯᱷᱚᱱ ᱞᱟᱹᱠᱛᱤᱜ ᱠᱟᱱᱟ</string>
+    <string name="karaoke_reason_low_ram">ᱮᱱᱰᱨᱳᱭᱰ ᱫᱚ ᱱᱚᱣᱟ ᱯᱷᱚᱱ ᱨᱮ ᱢᱮᱢᱚᱨᱤ ᱠᱚᱢ ᱢᱮᱱᱛᱮ ᱪᱤᱱᱦᱟᱹ ᱟᱠᱟᱫᱟᱭ</string>
+    <string name="karaoke_reason_memory">ᱢᱮᱢᱚᱨᱤ: %᱑$ᱥ ᱡᱤᱵᱤ (ᱞᱟᱹᱠᱛᱤᱜ ᱠᱟᱱᱟ %᱒$ᱰᱤ ᱡᱤᱵᱤ)</string>
+    <string name="karaoke_reason_cores">ᱥᱤ ᱯᱤ ᱭᱩ ᱠᱚᱨᱥ: %᱑$ᱰᱤ (ᱞᱟᱹᱠᱛᱤ %᱒$ᱰᱤ)</string>
+    <string name="karaoke_reason_32bit">᱓᱒-ᱵᱤᱴ ᱥᱩᱢᱩᱝ (᱖᱔-ᱵᱤᱴ ᱞᱟᱹᱠᱛᱤᱜ ᱠᱟᱱᱟ)</string>
+    <string name="karaoke_reason_too_slow">ᱥᱯᱤᱰ: %1$s× %2$d ᱛᱷᱨᱮᱰ ᱨᱮ ᱯᱞᱮᱵᱮᱠ (ᱞᱟᱹᱠᱛᱤ %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">ᱯᱞᱮᱵᱮᱠ ᱥᱟᱶ ᱛᱟᱦᱮᱱ ᱞᱟᱹᱜᱤᱫ ᱟᱹᱰᱤ ᱵᱟᱹᱭ ᱵᱟᱹᱭ ᱛᱮ</string>
+    <string name="connect_download_pc">ᱯᱤ ᱥᱤ ᱞᱟᱹᱜᱤᱫ ᱵᱤᱴᱠᱚᱨᱰ ᱰᱟᱩᱱᱞᱳᱰ ᱢᱮ</string>
+    <string name="connect_download_pc_subtitle">ᱰᱮᱥᱠᱴᱚᱯ ᱮᱯ, ᱜᱤᱴᱦᱟᱵᱽ ᱨᱮ ᱯᱷᱨᱤ</string>
 </resources>

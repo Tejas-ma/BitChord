@@ -1710,4 +1710,18 @@
     <string name="offline_covers_blocked">கேன்வாஸ் பதிவிறக்கங்களுக்கு இப்போது நெட்வொர்க் அனுமதிக்கப்படவில்லை</string>
     <string name="offline_covers_done">%1$d கவர்கள் சேமிக்கப்பட்டது, %2$d ஏற்கனவே உள்ளது, %3$d தோல்வியடைந்தது</string>
     <string name="spotify_sign_in_again">மீண்டும் உள்நுழையவும்</string>
+    <string name="automix_same_album">ஆல்பம் டிராக்குகளை கலக்கவும்</string>
+    <string name="automix_same_album_subtitle">இடைவெளியின்றி இசைப்பதற்குப் பதிலாக, அதே ஆல்பத்தில் இருந்து ஒரு வரிசையில் பாடல்களைக் கலக்கவும்</string>
+    <string name="smart_track_buffering">ஸ்மார்ட் ட்ராக் பஃபரிங்</string>
+    <string name="smart_track_buffering_subtitle">பிளேபேக் குறுக்கீடுகளைத் தடுக்க முழு டிராக்கையும் தற்காலிகமாகச் சேமிக்கிறது. கூடுதல் சேமிப்பகம் மற்றும் தரவைப் பயன்படுத்துகிறது</string>
+    <string name="christmas_playlist">கிறிஸ்துமஸ் ஹிட்ஸ்</string>
+    <string name="karaoke_setting_vocals_only">பாடல் வரிகளில் உள்ள மைக் குரல்களை மேலும் கீழும் மாற்றுகிறது. டிரம்ஸ், பேஸ் மற்றும் கருவிகளுக்கு வேகமான ஃபோன் தேவை</string>
+    <string name="karaoke_reason_low_ram">இந்த மொபைலில் நினைவகம் குறைவாக உள்ளதாக ஆண்ட்ராய்டு குறிப்பிடுகிறது</string>
+    <string name="karaoke_reason_memory">நினைவகம்: %1$s ஜிபி (%2$d ஜிபி தேவை)</string>
+    <string name="karaoke_reason_cores">CPU கோர்கள்: %1$d (%2$d தேவை)</string>
+    <string name="karaoke_reason_32bit">32-பிட் மட்டும் (64-பிட் தேவை)</string>
+    <string name="karaoke_reason_too_slow">வேகம்: %2$d இழைகளில் %1$s× பிளேபேக் (%3$s× தேவை)</string>
+    <string name="karaoke_reason_too_slow_untimed">பிளேபேக்கைத் தொடர மிகவும் மெதுவாக உள்ளது</string>
+    <string name="connect_download_pc">பிசிக்கு BitChord ஐப் பதிவிறக்கவும்</string>
+    <string name="connect_download_pc_subtitle">டெஸ்க்டாப் பயன்பாடு, GitHub இல் இலவசம்</string>
 </resources>

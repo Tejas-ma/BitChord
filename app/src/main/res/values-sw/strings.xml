@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Mtandao hauruhusiwi kwa upakuaji wa turubai sasa</string>
     <string name="offline_covers_done">Majalada %1$d yamehifadhiwa, %2$d tayari yapo, %3$d yameshindwa</string>
     <string name="spotify_sign_in_again">Ingia tena</string>
+    <string name="automix_same_album">Changanya nyimbo za albamu</string>
+    <string name="automix_same_album_subtitle">Changanya nyimbo mfululizo kutoka kwa albamu moja pia, badala ya kuzicheza bila mapengo</string>
+    <string name="smart_track_buffering">Uwekaji akiba wa wimbo mahiri</string>
+    <string name="smart_track_buffering_subtitle">Huhifadhi wimbo kamili kwa muda ili kuzuia kukatizwa kwa uchezaji. Inatumia hifadhi ya ziada na data</string>
+    <string name="christmas_playlist">Nyimbo za Krismasi</string>
+    <string name="karaoke_setting_vocals_only">Maikrofoni katika nyimbo hugeuza sauti juu au chini. Ngoma, besi na ala zinahitaji simu yenye kasi zaidi</string>
+    <string name="karaoke_reason_low_ram">Android huweka alama simu hii kama kumbukumbu ya chini</string>
+    <string name="karaoke_reason_memory">Kumbukumbu: GB %1$s (inahitaji GB %2$d)</string>
+    <string name="karaoke_reason_cores">Viini vya CPU: %1$d (inahitaji %2$d)</string>
+    <string name="karaoke_reason_32bit">32-bit pekee (inahitaji 64-bit)</string>
+    <string name="karaoke_reason_too_slow">Kasi: %1$s× uchezaji kwenye nyuzi %2$d (inahitaji %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Ni polepole sana kuendelea na uchezaji</string>
+    <string name="connect_download_pc">Pakua BitChord kwa Kompyuta</string>
+    <string name="connect_download_pc_subtitle">Programu ya eneo-kazi, bila malipo kwenye GitHub</string>
 </resources>

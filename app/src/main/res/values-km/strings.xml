@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">បណ្តាញមិនត្រូវបានអនុញ្ញាតសម្រាប់ការទាញយកផ្ទាំងក្រណាត់ឥឡូវនេះទេ។</string>
     <string name="offline_covers_done">បានរក្សាទុកគម្រប %1$d , %2$d មានវត្តមានរួចហើយ %3$d បានបរាជ័យ</string>
     <string name="spotify_sign_in_again">ចូលម្តងទៀត</string>
+    <string name="automix_same_album">លាយបទអាល់ប៊ុម</string>
+    <string name="automix_same_album_subtitle">លាយបទចម្រៀងជាប់ៗគ្នាពីអាល់ប៊ុមដូចគ្នា ជំនួសឱ្យការលេងវាដោយគ្មានចន្លោះ</string>
+    <string name="smart_track_buffering">បណ្តែតបទឆ្លាតវៃ</string>
+    <string name="smart_track_buffering_subtitle">រក្សា​ទុក​បទ​ពេញ​ជា​បណ្ដោះ​អាសន្ន ដើម្បី​ការពារ​ការ​រំខាន​ការ​ចាក់​សារ​ថ្មី។ ប្រើទំហំផ្ទុកបន្ថែម និងទិន្នន័យ</string>
+    <string name="christmas_playlist">បុណ្យណូអែល</string>
+    <string name="karaoke_setting_vocals_only">មីក្រូហ្វូននៅក្នុងអត្ថបទចម្រៀងបង្វែរសំលេងឡើងលើ ឬចុះក្រោម។ ស្គរ បាស និងឧបករណ៍ត្រូវការទូរសព្ទដែលលឿនជាងមុន</string>
+    <string name="karaoke_reason_low_ram">ប្រព័ន្ធប្រតិបត្តិការ Android សម្គាល់ទូរស័ព្ទនេះថាមានអង្គចងចាំទាប</string>
+    <string name="karaoke_reason_memory">អង្គចងចាំ៖ %1$s GB (ត្រូវការ %2$d GB)</string>
+    <string name="karaoke_reason_cores">ស្នូលស៊ីភីយូ៖ %1$d (ត្រូវការ %2$d)</string>
+    <string name="karaoke_reason_32bit">32 ប៊ីតតែប៉ុណ្ណោះ (ត្រូវការ 64 ប៊ីត)</string>
+    <string name="karaoke_reason_too_slow">ល្បឿន៖ %1$s × ការចាក់សារថ្មីនៅលើខ្សែ %2$d (ត្រូវការ %3$s ×)</string>
+    <string name="karaoke_reason_too_slow_untimed">យឺតពេកក្នុងការបន្តការចាក់សារថ្មី។</string>
+    <string name="connect_download_pc">ទាញយក BitChord សម្រាប់កុំព្យូទ័រ</string>
+    <string name="connect_download_pc_subtitle">កម្មវិធីកុំព្យូទ័រឥតគិតថ្លៃនៅលើ GitHub</string>
 </resources>

@@ -1822,4 +1822,8 @@
     <string name="offline_covers_blocked">이제 캔버스 다운로드에 네트워크가 허용되지 않습니다.</string>
     <string name="offline_covers_done">표지 %1$d개를 저장했습니다. %2$d개는 이미 존재하며, %3$d개는 실패했습니다.</string>
     <string name="spotify_sign_in_again">다시 로그인</string>
+
+    <string name="christmas_playlist">크리스마스 히트곡</string>
+    <string name="connect_download_pc">PC용 BitChord 다운로드</string>
+    <string name="connect_download_pc_subtitle">GitHub에서 무료로 제공되는 데스크톱 앱</string>
 </resources>

@@ -320,4 +320,15 @@
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">Переход Automix не произойдет</string>
     <string name="video_unavailable">Видео недоступно</string>
+    <string name="santa_cap_play">Включи рождественскую музыку</string>
+    <string name="library_search_in">Искать в %1$s</string>
+    <string name="library_search_no_matches">Нет результатов по запросу «%1$s»</string>
+    <string name="library_search_no_matches_hint">Попробуйте выполнить поиск еще раз, используя другое написание или ключевое слово.</string>
+    <string name="library_view_list">Просмотр списка</string>
+    <string name="library_view_grid">Представление в виде сетки</string>
+    <string name="library_sort_recents">Недавние</string>
+    <string name="library_sort_alphabetical">Алфавитный</string>
+    <string name="library_sort_alphabetical_desc">Алфавитный (Z – A)</string>
+    <string name="library_kind_playlist">Плейлист</string>
+    <string name="library_kind_album">Альбом</string>
 </resources>

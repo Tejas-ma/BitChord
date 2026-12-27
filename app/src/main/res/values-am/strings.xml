@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">አውታረ መረብ አሁን ለሸራ ማውረድ አይፈቀድም።</string>
     <string name="offline_covers_done">የተቀመጡ %1$d ሽፋኖች፣ %2$d አስቀድሞ አለ፣ %3$d አልተሳካም።</string>
     <string name="spotify_sign_in_again">እንደገና ይግቡ</string>
+    <string name="automix_same_album">የአልበም ትራኮችን ቀላቅሉባት</string>
+    <string name="automix_same_album_subtitle">ከተመሳሳይ አልበም የተውጣጡ ዘፈኖችን ያለ ክፍተት ከመጫወት ይልቅ በተከታታይ ያዋህዱ</string>
+    <string name="smart_track_buffering">ስማርት ትራክ ማቋት</string>
+    <string name="smart_track_buffering_subtitle">የመልሶ ማጫወት መቆራረጦችን ለመከላከል ሙሉውን ትራክ ለጊዜው ያከማቻል። ተጨማሪ ማከማቻ እና ውሂብ ይጠቀማል</string>
+    <string name="christmas_playlist">የገና ስኬቶች</string>
+    <string name="karaoke_setting_vocals_only">በግጥሙ ውስጥ ያለ ማይክ ድምጾቹን ወደ ላይ ወይም ወደ ታች ይለውጣል። ከበሮ፣ባስ እና መሳሪያዎች ፈጣን ስልክ ያስፈልጋቸዋል</string>
+    <string name="karaoke_reason_low_ram">አንድሮይድ ይህን ስልክ የማህደረ ትውስታ ዝቅተኛ እንደሆነ ምልክት አድርጎታል።</string>
+    <string name="karaoke_reason_memory">ማህደረ ትውስታ፡ %1$s ጂቢ (%2$d GB ያስፈልገዋል)</string>
+    <string name="karaoke_reason_cores">የሲፒዩ ኮሮች፡ %1$d (%2$d ያስፈልገዋል)</string>
+    <string name="karaoke_reason_32bit">32-ቢት ብቻ (64-ቢት ያስፈልገዋል)</string>
+    <string name="karaoke_reason_too_slow">ፍጥነት፡ %1$s× በ%2$d ክሮች ላይ መልሶ ማጫወት (%3$s× ያስፈልገዋል)</string>
+    <string name="karaoke_reason_too_slow_untimed">መልሶ ማጫወትን ለመከታተል በጣም ቀርፋፋ</string>
+    <string name="connect_download_pc">BitChord ለፒሲ ያውርዱ</string>
+    <string name="connect_download_pc_subtitle">የዴስክቶፕ መተግበሪያ፣ በ GitHub ላይ ነፃ</string>
 </resources>

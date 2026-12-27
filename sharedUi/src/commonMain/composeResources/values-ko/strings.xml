@@ -321,4 +321,15 @@
     <string name="queue_from_autoplay_repeat_one">AutoPlay 에서(트랙이 반복됨, 유사한 음악은 건너뛰기)</string>
     <string name="queue_is_empty">대기열이 비어 있습니다</string>
     <string name="video_unavailable">영상을 볼 수 없습니다</string>
+    <string name="santa_cap_play">크리스마스 음악 틀어 줘</string>
+    <string name="library_search_in">%1$s에서 검색</string>
+    <string name="library_search_no_matches">“%1$s”에 대한 검색결과가 없습니다.</string>
+    <string name="library_search_no_matches_hint">다른 철자나 키워드를 사용하여 다시 검색해 보세요.</string>
+    <string name="library_view_list">목록 보기</string>
+    <string name="library_view_grid">그리드 보기</string>
+    <string name="library_sort_recents">최근</string>
+    <string name="library_sort_alphabetical">알파벳순</string>
+    <string name="library_sort_alphabetical_desc">알파벳순(Z–A)</string>
+    <string name="library_kind_playlist">재생목록</string>
+    <string name="library_kind_album">앨범</string>
 </resources>

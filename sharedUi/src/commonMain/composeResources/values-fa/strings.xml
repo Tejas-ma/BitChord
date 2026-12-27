@@ -320,4 +320,15 @@
     <string name="connect_output_subtitle">BitChord برای دسکتاپ · همان شبکه</string>
     <string name="connect_output_playing_there">پخش %1$s در آنجا</string>
     <string name="video_unavailable">ویدیو در دسترس نیست</string>
+    <string name="santa_cap_play">موسیقی کریسمس را پخش کنید</string>
+    <string name="library_search_in">جستجو در %1$s</string>
+    <string name="library_search_no_matches">هیچ نتیجه‌ای برای «%1$s» وجود ندارد</string>
+    <string name="library_search_no_matches_hint">دوباره با استفاده از املا یا کلمه کلیدی دیگری جستجو کنید.</string>
+    <string name="library_view_list">نمای فهرستی</string>
+    <string name="library_view_grid">نمای شبکه ای</string>
+    <string name="library_sort_recents">اخیر</string>
+    <string name="library_sort_alphabetical">حروف الفبا</string>
+    <string name="library_sort_alphabetical_desc">حروف الفبا (Z–A)</string>
+    <string name="library_kind_playlist">لیست پخش</string>
+    <string name="library_kind_album">آلبوم</string>
 </resources>

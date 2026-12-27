@@ -1894,4 +1894,18 @@
     <string name="offline_covers_blocked">Ցանցն այժմ թույլատրված չէ կտավների ներբեռնման համար</string>
     <string name="offline_covers_done">Պահված է %1$d շապիկ, %2$d արդեն առկա է, %3$d ձախողվեց</string>
     <string name="spotify_sign_in_again">Նորից մուտք գործեք</string>
+    <string name="automix_same_album">Միքս ալբոմի հետքերը</string>
+    <string name="automix_same_album_subtitle">Միաձուլեք երգերը անընդմեջ նույն ալբոմից՝ առանց բացթողումների նվագելու փոխարեն</string>
+    <string name="smart_track_buffering">Խելացի ուղու բուֆերացում</string>
+    <string name="smart_track_buffering_subtitle">Ժամանակավորապես պահում է ամբողջական կատարումը՝ նվագարկման ընդհատումները կանխելու համար: Օգտագործում է լրացուցիչ պահեստավորում և տվյալներ</string>
+    <string name="christmas_playlist">Ամանորյա հիթեր</string>
+    <string name="karaoke_setting_vocals_only">Խոսքերի մեջ խոսափողը վոկալը վեր կամ վար է դարձնում: Հարվածային գործիքների, բասերի և գործիքների համար անհրաժեշտ է ավելի արագ հեռախոս</string>
+    <string name="karaoke_reason_low_ram">Android-ը նշում է այս հեռախոսը որպես հիշողության պակաս</string>
+    <string name="karaoke_reason_memory">Հիշողություն՝ %1$s ԳԲ (պահանջվում է %2$d ԳԲ)</string>
+    <string name="karaoke_reason_cores">CPU միջուկներ՝ %1$d (պահանջվում է %2$d)</string>
+    <string name="karaoke_reason_32bit">Միայն 32 բիթ (պահանջվում է 64 բիթ)</string>
+    <string name="karaoke_reason_too_slow">Արագություն՝ %1$s× նվագարկումը %2$d շղթայում (անհրաժեշտ է %3$s×)</string>
+    <string name="karaoke_reason_too_slow_untimed">Չափազանց դանդաղ է նվագարկումը հետ պահելու համար</string>
+    <string name="connect_download_pc">Ներբեռնեք BitChord-ը համակարգչի համար</string>
+    <string name="connect_download_pc_subtitle">Սեղանի հավելվածը՝ անվճար GitHub-ում</string>
 </resources>
