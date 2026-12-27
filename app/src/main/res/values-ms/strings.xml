@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Mengambil…</string>
     <string name="offline_covers_blocked">Rangkaian tidak dibenarkan untuk muat turun kanvas sekarang</string>
     <string name="offline_covers_done">%1$d penutup disimpan, %2$d sudah ada, %3$d gagal</string>
+    <string name="spotify_sign_in_again">Log masuk semula</string>
 </resources>

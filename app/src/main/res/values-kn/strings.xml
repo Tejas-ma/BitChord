@@ -1709,4 +1709,5 @@
     <string name="fetching_offline_covers">ತರಲಾಗುತ್ತಿದೆ...</string>
     <string name="offline_covers_blocked">ಇದೀಗ ಕ್ಯಾನ್ವಾಸ್ ಡೌನ್‌ಲೋಡ್‌ಗಳಿಗೆ ನೆಟ್‌ವರ್ಕ್ ಅನ್ನು ಅನುಮತಿಸಲಾಗುವುದಿಲ್ಲ</string>
     <string name="offline_covers_done">%1$d ಕವರ್‌ಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ, %2$d ಈಗಾಗಲೇ ಪ್ರಸ್ತುತವಾಗಿದೆ, %3$d ವಿಫಲವಾಗಿದೆ</string>
+    <string name="spotify_sign_in_again">ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ</string>
 </resources>

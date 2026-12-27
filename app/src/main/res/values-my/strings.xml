@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">ရယူနေသည်...</string>
     <string name="offline_covers_blocked">ယခု ကင်းဗတ်စ်ဒေါင်းလုဒ်များအတွက် ကွန်ရက်ကို ခွင့်မပြုပါ။</string>
     <string name="offline_covers_done">%1$d ကာဗာများကို သိမ်းဆည်းထားပြီး၊ %2$d ရှိပြီးသား၊ %3$d မအောင်မြင်ပါ။</string>
+    <string name="spotify_sign_in_again">ထပ်မံဝင်ရောက်ပါ။</string>
 </resources>

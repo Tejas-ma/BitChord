@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Дуудаж байна...</string>
     <string name="offline_covers_blocked">Сүлжээнд одоо зураг татахыг зөвшөөрөхгүй</string>
     <string name="offline_covers_done">Хадгалсан %1$d хавтас, %2$d аль хэдийн байгаа, %3$d бүтэлгүйтсэн</string>
+    <string name="spotify_sign_in_again">Дахин нэвтэрнэ үү</string>
 </resources>

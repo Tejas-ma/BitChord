@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">ກຳລັງດຶງຂໍ້ມູນ...</string>
     <string name="offline_covers_blocked">ເຄືອຂ່າຍບໍ່ໄດ້ຮັບອະນຸຍາດໃຫ້ດາວໂຫຼດ canvas ດຽວນີ້</string>
     <string name="offline_covers_done">ບັນທຶກ %1$d ໜ້າປົກ, %2$d ແລ້ວ, %3$d ລົ້ມເຫລວ</string>
+    <string name="spotify_sign_in_again">ເຂົ້າສູ່ລະບົບອີກຄັ້ງ</string>
 </resources>

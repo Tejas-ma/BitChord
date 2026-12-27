@@ -132,6 +132,7 @@
     <string name="spotify_sign_in">Sign in with Spotify</string>
     <string name="spotify_use_spdc_token">Use sp_dc token</string>
     <string name="spotify_disconnect">Disconnect</string>
+    <string name="spotify_sign_in_again">Sign in again</string>
     <string name="spotify_empty_playlists">No playlists on this account</string>
     <string name="spotify_empty_tracks">This playlist has no tracks</string>
     <string name="spotify_track_unavailable">Couldn\'t find that song on YouTube Music</string>

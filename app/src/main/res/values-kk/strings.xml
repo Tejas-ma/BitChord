@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Алылуда…</string>
     <string name="offline_covers_blocked">Қазір желіні кенеп жүктеп алуға рұқсат етілмейді</string>
     <string name="offline_covers_done">Сақталған %1$d мұқаба, %2$d бұрыннан бар, %3$d орындалмады</string>
+    <string name="spotify_sign_in_again">Жүйеге қайта кіріңіз</string>
 </resources>

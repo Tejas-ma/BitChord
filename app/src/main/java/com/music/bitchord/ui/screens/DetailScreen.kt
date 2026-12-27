@@ -135,6 +135,13 @@ import com.music.bitchord.data.LocalGroups
 import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.PlaylistCover
 import com.music.bitchord.data.PlaylistCoverStore
+import com.music.bitchord.data.PlaylistCoverVideoStore
+import android.widget.VideoView
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.music.bitchord.data.TitleLogoStore
 import com.music.bitchord.ui.components.TitleLogoImage
 import com.music.bitchord.data.matchesSearch
@@ -397,6 +404,19 @@ fun DetailScreen(
     } else {
         null
     }
+    // A looping cover video, drawn only on the opened playlist or album page.
+    // Cards on home and library keep the normal artwork.
+    val coverVideoKey = remember(page.browseId, page.type) {
+        when (page.type) {
+            BrowseType.ALBUM -> PlaylistCoverStore.albumKeyFor(page.browseId)
+            BrowseType.PLAYLIST -> PlaylistCoverStore.keyFor(page.browseId)
+            else -> null
+        }
+    }
+    val coverVideos by PlaylistCoverVideoStore.videos.collectAsStateWithLifecycle()
+    val coverVideo = remember(coverVideoKey, coverVideos) {
+        coverVideoKey?.let(PlaylistCoverVideoStore::videoFor)?.takeIf { File(it.path).isFile }
+    }
     val rawSongs = (page.songs as? UiState.Success)?.data.orEmpty()
     // A folder keeps its own sort — the one its top bar menu sets — rather
     // than the per-page one a release takes.
@@ -648,6 +668,7 @@ fun DetailScreen(
                         onDownloadAll = folder?.onDownload?.let { download -> { download(songs) } },
                         customCoverPath = customCoverPath ?: albumCover?.path,
                         customCoverHash = customCoverHash ?: albumCover?.hash,
+                        customVideoPath = coverVideo?.path,
                     )
                 }
             }
@@ -991,6 +1012,8 @@ private fun ReleaseHeader(
     onDownloadAll: (() -> Unit)? = null,
     customCoverPath: String? = null,
     customCoverHash: String? = null,
+    /** A looping muted cover video for this page, when one is set. */
+    customVideoPath: String? = null,
 ) {
     // The same registry the collection's own menu writes to, read here so the
     // page's sleeve carries the lock marker the card behind it already had.
@@ -1033,8 +1056,8 @@ private fun ReleaseHeader(
     }
     // A placeholder is a sleeve or it is nothing, as on the player: blown out
     // to the page's width it would only tint the top of the screen.
-    val hasCover = useCustomCover || page.thumbnailUrl != null
-    val bleed = fullBleed && hasCover && !artFailed
+    val hasCover = useCustomCover || customVideoPath != null || page.thumbnailUrl != null
+    val bleed = fullBleed && hasCover && (customVideoPath != null || !artFailed)
 
     Column(
         modifier = Modifier
@@ -1064,7 +1087,8 @@ private fun ReleaseHeader(
                     contentScale = ContentScale.Crop,
                     onState = { state ->
                         if (state is AsyncImagePainter.State.Error) {
-                            if (useCustomCover) customCoverFailed = true else artFailed = true
+                            if (useCustomCover) customCoverFailed = true
+                            else if (customVideoPath == null) artFailed = true
                         }
                     },
                     modifier = Modifier
@@ -1095,6 +1119,14 @@ private fun ReleaseHeader(
                         }
                         .background(palette.elevated),
                 )
+                customVideoPath?.let { path ->
+                    MutedLoopingVideo(
+                        path = path,
+                        modifier = Modifier
+                            .matchParentSize()
+                            .graphicsLayer { alpha = 1f - canvasCover },
+                    )
+                }
                 // Beside the still rather than inside its layer: a clip's
                 // TextureView takes no Compose mask, so it dissolves itself.
                 canvas?.let { clip ->
@@ -1120,7 +1152,7 @@ private fun ReleaseHeader(
             // placeholder sleeve rather than an empty square. Not shown while a
             // real one is still on its way, so a loading cover doesn't flash
             // a glyph first.
-            if (!hasCover || artFailed) {
+            if (!hasCover || (customVideoPath == null && artFailed)) {
                 CoverPlaceholder(
                     icon = page.placeholderIcon(),
                     base = palette.elevated,
@@ -1134,11 +1166,18 @@ private fun ReleaseHeader(
                 contentScale = ContentScale.Crop,
                 onState = { state ->
                     if (state is AsyncImagePainter.State.Error) {
-                        if (useCustomCover) customCoverFailed = true else artFailed = true
+                        if (useCustomCover) customCoverFailed = true
+                        else if (customVideoPath == null) artFailed = true
                     }
                 },
                 modifier = Modifier.matchParentSize(),
             )
+            customVideoPath?.let { path ->
+                MutedLoopingVideo(
+                    path = path,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
             // Animated cover art, inside the same frame. Always running:
             // unlike the player's sleeve there is no transport here to follow,
             // and the page is only up while it's being read.
@@ -2595,6 +2634,54 @@ private fun ArtistShelfGridPage(
                     cover = albumCovers.coverFor(item.browseId),
                 )
             }
+        }
+    }
+}
+
+/**
+ * A cover video drawn in the page header: silent, looping, and paused while
+ * the app is not in the foreground. It is removed from composition when the
+ * page closes, so it never runs on any other screen.
+ */
+@Composable
+private fun MutedLoopingVideo(path: String, modifier: Modifier = Modifier) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var videoView by remember { mutableStateOf<VideoView?>(null) }
+    AndroidView(
+        factory = { context ->
+            VideoView(context).apply {
+                tag = path
+                setOnPreparedListener { player ->
+                    player.isLooping = true
+                    player.setVolume(0f, 0f)
+                    start()
+                }
+                setOnErrorListener { _, _, _ -> true }
+                setVideoPath(path)
+                videoView = this
+            }
+        },
+        update = { view ->
+            if (view.tag != path) {
+                view.tag = path
+                view.setVideoPath(path)
+            }
+        },
+        modifier = modifier,
+    )
+    DisposableEffect(lifecycleOwner, path) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> videoView?.let { if (!it.isPlaying) it.start() }
+                Lifecycle.Event.ON_STOP -> videoView?.pause()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            videoView?.stopPlayback()
+            videoView = null
         }
     }
 }

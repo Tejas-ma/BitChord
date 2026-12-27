@@ -85,6 +85,10 @@ object MusicVideoEngine {
     /** No second seek inside this, while the first is still landing. */
     private const val SEEK_COOLDOWN_MS = 1_500L
 
+    /** How long the first frame may take before the stream is retried once, then given up. */
+    private const val FIRST_FRAME_TIMEOUT_MS = 10_000L
+    private const val WATCHDOG_TICK_MS = 250L
+
     /** How long the picture outlives its last surface: a rotation, a sheet reopened. */
     private const val RELEASE_GRACE_MS = 4_000L
 
@@ -113,6 +117,9 @@ object MusicVideoEngine {
     private var loadJob: Job? = null
     private var syncJob: Job? = null
     private var releaseJob: Job? = null
+    private var watchdogJob: Job? = null
+    private var firstFrameRetryUsed = false
+    private var frameWaitStartedAt = 0L
     private var lastSeekAt = 0L
     private var seekStartedAt = 0L
 
@@ -163,6 +170,14 @@ object MusicVideoEngine {
     /** The video whose frames are on screen now, once its first one has landed. */
     val shownVideoId: StateFlow<String?> = _shownVideoId.asStateFlow()
 
+    private val _unavailable = MutableStateFlow(false)
+
+    /**
+     * True after the picture failed or missed its retry window. The audio keeps
+     * playing and the player draws the normal cover art with a Retry action.
+     */
+    val unavailable: StateFlow<Boolean> = _unavailable.asStateFlow()
+
     private val _frameOn = MutableStateFlow<TextureView?>(null)
 
     /** The surface the last frame was drawn to. */
@@ -211,9 +226,15 @@ object MusicVideoEngine {
 
     private val playerListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
+            val id = loadedId
             frameRendered = true
+            watchdogJob?.cancel()
+            watchdogJob = null
+            _unavailable.value = false
             _frameOn.value = top()
-            _shownVideoId.value = loadedId
+            _shownVideoId.value = id
+            val took = if (frameWaitStartedAt > 0L) System.currentTimeMillis() - frameWaitStartedAt else 0L
+            TrackLog.d(TAG, "video: first frame after ${took}ms", about = id)
         }
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -225,6 +246,14 @@ object MusicVideoEngine {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            val name = when (playbackState) {
+                Player.STATE_IDLE -> "IDLE"
+                Player.STATE_BUFFERING -> "BUFFERING"
+                Player.STATE_READY -> "READY"
+                Player.STATE_ENDED -> "ENDED"
+                else -> "STATE_$playbackState"
+            }
+            TrackLog.d(TAG, "video: player state $name", about = loadedId)
             if (playbackState == Player.STATE_READY && seekStartedAt > 0L) {
                 val took = System.currentTimeMillis() - seekStartedAt
                 seekLeadMs = ((seekLeadMs + took) / 2).coerceIn(0L, 1_500L)
@@ -255,6 +284,7 @@ object MusicVideoEngine {
                 return
             }
             noPicture += id
+            _unavailable.value = true
             unload()
         }
     }
@@ -357,6 +387,7 @@ object MusicVideoEngine {
         if (song == null) {
             // The picture is kept through the grace period after its last
             // surface goes; a track change to one with none drops it now.
+            _unavailable.value = false
             if (surfaces.isNotEmpty() || wanted()?.videoId != loadedId) unload()
             return
         }
@@ -365,6 +396,23 @@ object MusicVideoEngine {
             return
         }
         load(song.videoId)
+    }
+
+    /**
+     * Ask for the picture again after "Video unavailable": clears the failed
+     * verdict and refetches a fresh stream URL, keeping the audio untouched.
+     */
+    fun retry() {
+        if (surfaces.isEmpty()) return
+        val id = loadedId
+            ?: controller?.currentMediaItem?.toSong()?.takeIf { it.isVideo }?.videoId
+            ?: return
+        noPicture.remove(id)
+        streams.remove(id)
+        refused.remove(id)
+        _unavailable.value = false
+        firstFrameRetryUsed = false
+        load(id)
     }
 
     /**
@@ -420,7 +468,11 @@ object MusicVideoEngine {
         }?.also { ageGated += videoId }
     }
 
-    private fun load(videoId: String) {
+    private fun load(videoId: String, retry: Boolean = false) {
+        if (!retry) {
+            firstFrameRetryUsed = false
+            _unavailable.value = false
+        }
         unload()
         loadedId = videoId
         val cap = capFor(videoId)
@@ -449,17 +501,27 @@ object MusicVideoEngine {
                 // (which clears [noPicture]), the rest not at all. A network
                 // failure is asked again on the next surface or track change.
                 if (e.reason != StreamResolveException.Reason.NETWORK) noPicture += videoId
+                _unavailable.value = true
                 return@launch
             } catch (e: Exception) {
                 // Not remembered as pictureless: the next surface or track
-                // change asks again.
+                // change asks again, and Retry asks immediately.
                 TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
-                if (loadedId == videoId) loadedId = null
+                if (loadedId == videoId) {
+                    loadedId = null
+                    _unavailable.value = true
+                }
                 return@launch
             }
             if (loadedId != videoId) return@launch
             // A catalogue track's "video" is its cover held still; nothing to show.
-            if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
+            if (stream == null) {
+                noPicture += videoId
+                loadedId = null
+                _unavailable.value = true
+                return@launch
+            }
+            if (stream.aspect < MIN_VIDEO_ASPECT) {
                 noPicture += videoId
                 loadedId = null
                 return@launch
@@ -474,12 +536,61 @@ object MusicVideoEngine {
             loadedProfile = stream.profileId
             frameRendered = false
             val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+            val host = stream.url.substringAfter("://", "").substringBefore('/').substringBefore('?')
+            TrackLog.d(
+                TAG,
+                "video: requesting stream cap=${cap}p client=${stream.profileId} host=$host start=${start}ms",
+                about = videoId,
+            )
+            frameWaitStartedAt = System.currentTimeMillis()
             exo.setMediaSource(source, start + seekLeadMs)
             exo.playWhenReady = controller?.isPlaying == true
             exo.prepare()
             lastSeekAt = System.currentTimeMillis()
             seekStartedAt = lastSeekAt
+            startFirstFrameWatchdog(videoId)
             startSync()
+        }
+    }
+
+    /**
+     * Never wait forever for a picture: after [FIRST_FRAME_TIMEOUT_MS] without
+     * one, refetch the stream and retry once; after a second timeout, show the
+     * cover with "Video unavailable" while the audio keeps playing.
+     */
+    private fun startFirstFrameWatchdog(videoId: String) {
+        watchdogJob?.cancel()
+        watchdogJob = scope.launch {
+            var waitedMs = 0L
+            while (isActive && loadedId == videoId && !frameRendered) {
+                if (controller?.isPlaying == true) {
+                    waitedMs += WATCHDOG_TICK_MS
+                    if (waitedMs >= FIRST_FRAME_TIMEOUT_MS) {
+                        onFirstFrameTimeout(videoId)
+                        return@launch
+                    }
+                }
+                delay(WATCHDOG_TICK_MS)
+            }
+        }
+    }
+
+    private fun onFirstFrameTimeout(videoId: String) {
+        if (loadedId != videoId || frameRendered) return
+        if (!firstFrameRetryUsed) {
+            firstFrameRetryUsed = true
+            TrackLog.w(
+                TAG,
+                "video: no first frame after ${FIRST_FRAME_TIMEOUT_MS}ms; refetching stream and retrying once",
+                about = videoId,
+            )
+            streams.remove(videoId)
+            watchdogJob = null
+            load(videoId, retry = true)
+        } else {
+            TrackLog.w(TAG, "video: no first frame after retry; showing video unavailable", about = videoId)
+            _unavailable.value = true
+            unload()
         }
     }
 
@@ -497,6 +608,8 @@ object MusicVideoEngine {
         loadJob = null
         syncJob?.cancel()
         syncJob = null
+        watchdogJob?.cancel()
+        watchdogJob = null
         loadedId = null
         loadedProfile = null
         frameRendered = false

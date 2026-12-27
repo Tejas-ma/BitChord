@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Извлича се...</string>
     <string name="offline_covers_blocked">Мрежата не е разрешена за изтегляне на платна в момента</string>
     <string name="offline_covers_done">Запазени %1$d корици, %2$d вече присъстват, %3$d неуспешни</string>
+    <string name="spotify_sign_in_again">Влезте отново</string>
 </resources>

@@ -1709,4 +1709,5 @@
     <string name="fetching_offline_covers">ଫେଚ୍…</string>
     <string name="offline_covers_blocked">କାନଭାସ୍ ଡାଉନଲୋଡ୍ ପାଇଁ ନେଟୱାର୍କ ବର୍ତ୍ତମାନ ଅନୁମତିପ୍ରାପ୍ତ ନୁହେଁ |</string>
     <string name="offline_covers_done">ସଞ୍ଚିତ %1$d କଭର, %2$d ପୂର୍ବରୁ ଉପସ୍ଥିତ, %3$d ବିଫଳ ହୋଇଛି |</string>
+    <string name="spotify_sign_in_again">ପୁନର୍ବାର ସାଇନ୍ ଇନ୍ କରନ୍ତୁ |</string>
 </resources>

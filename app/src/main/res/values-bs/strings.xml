@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Preuzimanje…</string>
     <string name="offline_covers_blocked">Mreža sada nije dozvoljena za preuzimanje platna</string>
     <string name="offline_covers_done">Sačuvano %1$d naslovnica, %2$d već postoji, %3$d nije uspjelo</string>
+    <string name="spotify_sign_in_again">Prijavite se ponovo</string>
 </resources>

@@ -1874,4 +1874,5 @@
     <string name="fetching_offline_covers">Đang tìm nạp…</string>
     <string name="offline_covers_blocked">Mạng hiện không được phép tải xuống canvas</string>
     <string name="offline_covers_done">Đã lưu %1$d bìa, %2$d đã có mặt, %3$d không thành công</string>
+    <string name="spotify_sign_in_again">Đăng nhập lại</string>
 </resources>

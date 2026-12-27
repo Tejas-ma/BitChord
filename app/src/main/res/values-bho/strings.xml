@@ -1709,4 +1709,5 @@
     <string name="fetching_offline_covers">ले आवत बानी...</string>
     <string name="offline_covers_blocked">अब कैनवास डाउनलोड खातिर नेटवर्क के अनुमति नइखे</string>
     <string name="offline_covers_done">सहेजल गइल %1$d कवर, %2$d पहिले से मौजूद बा, %3$d असफल हो गइल</string>
+    <string name="spotify_sign_in_again">फेर से साइन इन करीं</string>
 </resources>

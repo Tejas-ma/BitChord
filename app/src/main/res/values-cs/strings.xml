@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Načítání…</string>
     <string name="offline_covers_blocked">Síť nyní není povolena pro stahování plátna</string>
     <string name="offline_covers_done">Počet uložených obalů: %1$d , %2$d již existuje, %3$d se nezdařilo</string>
+    <string name="spotify_sign_in_again">Znovu se přihlaste</string>
 </resources>

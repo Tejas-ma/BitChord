@@ -362,15 +362,30 @@ object AppleMusicCanvas {
         cachedToken?.let { if (now < tokenExpiresAtMs - 60_000) return it }
         if (now < retryTokenAfterMs) return null
 
-        val html = canvasGet(WEB_PLAYER, mapOf("User-Agent" to CANVAS_UA))
-        val scripts = html?.let {
-            Regex("""/assets/index(?:-legacy)?[~-][A-Za-z0-9_-]+\.js""")
-                .findAll(it).map(MatchResult::value).distinct().toList()
-        }.orEmpty()
+        val headers = mapOf("User-Agent" to CANVAS_UA)
+        val html = canvasGet(WEB_PLAYER, headers) ?: canvasGet("https://music.apple.com/", headers)
+        if (html == null) {
+            Log.w(TAG, "web player page could not be read; backing off")
+            retryTokenAfterMs = now + TOKEN_RETRY_MS
+            return null
+        }
+        // Apple has changed bundle names more than once. Take every script asset
+        // the page names (relative or absolute), with the main index bundle
+        // tried first, rather than matching one exact filename pattern.
+        val scripts = SCRIPT_ASSET.findAll(html)
+            .map(MatchResult::value)
+            .distinct()
+            .map { path -> if (path.startsWith("http")) path else "https://music.apple.com$path" }
+            .sortedByDescending { it.contains("/index") }
+            .toList()
+        if (scripts.isEmpty()) {
+            Log.w(TAG, "web player page had no script assets (${html.length} chars); backing off")
+            retryTokenAfterMs = now + TOKEN_RETRY_MS
+            return null
+        }
 
-        for (path in scripts) {
-            val script = canvasGet("https://music.apple.com$path", mapOf("User-Agent" to CANVAS_UA))
-                ?: continue
+        for (url in scripts) {
+            val script = canvasGet(url, headers) ?: continue
             val candidates = Regex("""ey[A-Za-z0-9_-]+\.ey[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+""")
                 .findAll(script)
                 .map(MatchResult::value)
@@ -395,6 +410,8 @@ object AppleMusicCanvas {
         retryTokenAfterMs = now + TOKEN_RETRY_MS
         return null
     }
+
+    private val SCRIPT_ASSET = Regex("""(?:https://music\.apple\.com)?/assets/[A-Za-z0-9_.~-]+\.js""")
 
     private const val TOKEN_RETRY_MS = 30L * 60 * 1000
 

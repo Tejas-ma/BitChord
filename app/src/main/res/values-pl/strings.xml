@@ -2015,4 +2015,5 @@
     <string name="fetching_offline_covers">Ujmujący…</string>
     <string name="offline_covers_blocked">Sieć nie jest obecnie dozwolona w przypadku pobierania kanwy</string>
     <string name="offline_covers_done">Zapisano okładki %1$d, %2$d już istnieje, %3$d nie powiodło się</string>
+    <string name="spotify_sign_in_again">Zaloguj się ponownie</string>
 </resources>

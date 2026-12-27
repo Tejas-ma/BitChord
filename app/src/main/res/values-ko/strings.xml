@@ -1810,4 +1810,5 @@
     <string name="fetching_offline_covers">가져오는 중…</string>
     <string name="offline_covers_blocked">이제 캔버스 다운로드에 네트워크가 허용되지 않습니다.</string>
     <string name="offline_covers_done">표지 %1$d개를 저장했습니다. %2$d개는 이미 존재하며, %3$d개는 실패했습니다.</string>
+    <string name="spotify_sign_in_again">다시 로그인</string>
 </resources>

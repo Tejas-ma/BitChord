@@ -319,4 +319,5 @@
     <string name="mix_view_seconds">%1$d秒</string>
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">Automixトランジションが表示されません</string>
+    <string name="video_unavailable">ビデオが利用できません</string>
 </resources>

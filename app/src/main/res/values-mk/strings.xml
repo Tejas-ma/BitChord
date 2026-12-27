@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Се презема…</string>
     <string name="offline_covers_blocked">Мрежата не е дозволена за преземања на платно сега</string>
     <string name="offline_covers_done">Зачувани %1$d корици, %2$d веќе присутни, %3$d не успеа</string>
+    <string name="spotify_sign_in_again">Најавете се повторно</string>
 </resources>

@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">جارٍ الجلب…</string>
     <string name="offline_covers_blocked">الشبكة غير مسموح بها لتنزيلات اللوحة القماشية الآن</string>
     <string name="offline_covers_done">تم حفظ %1$d من الأغلفة، و %2$d موجود بالفعل، %3$d فشل</string>
+    <string name="spotify_sign_in_again">قم بتسجيل الدخول مرة أخرى</string>
 </resources>

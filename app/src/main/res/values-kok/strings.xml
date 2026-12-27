@@ -1709,4 +1709,5 @@
     <string name="fetching_offline_covers">हाडून...</string>
     <string name="offline_covers_blocked">आतां कॅनव्हास डाउनलोड करपाक नेटवर्काक परवानगी ना</string>
     <string name="offline_covers_done">जतनाय %1$d कव्हर करता, %2$d पयलींच हाजीर आसा, %3$d अपयशी</string>
+    <string name="spotify_sign_in_again">परतून सायन इन करात</string>
 </resources>

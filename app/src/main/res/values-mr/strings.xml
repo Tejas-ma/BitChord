@@ -1709,4 +1709,5 @@
     <string name="fetching_offline_covers">आणत आहे...</string>
     <string name="offline_covers_blocked">आता कॅनव्हास डाउनलोडसाठी नेटवर्कला अनुमती नाही</string>
     <string name="offline_covers_done">जतन केलेले %1$d कव्हर, %2$d आधीच उपस्थित आहेत, %3$d अयशस्वी</string>
+    <string name="spotify_sign_in_again">पुन्हा साइन इन करा</string>
 </resources>

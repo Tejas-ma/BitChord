@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Haetaan…</string>
     <string name="offline_covers_blocked">Verkko ei ole sallittu kanvaslatauksille nyt</string>
     <string name="offline_covers_done">%1$d kantta tallennettu, %2$d jo olemassa, %3$d epäonnistui</string>
+    <string name="spotify_sign_in_again">Kirjaudu uudelleen sisään</string>
 </resources>

@@ -221,7 +221,18 @@ class ClipFetcher(
 
     /** Asks for bytes [from]..[to] of [url]; a refusal is [Refused], so the caller can ask for a fresh link. */
     private fun <T> get(url: String, from: Long, to: Long, read: (okio.BufferedSource) -> T): T {
-        val req = Request.Builder().url(url).header("Range", "bytes=$from-$to").build()
+        val req = Request.Builder()
+            .url(url)
+            .header("Range", "bytes=$from-$to")
+            // googlevideo compares the media request's client identity with the
+            // one that minted the URL. Use the same headers the app's own stream
+            // fetch uses, so this is not refused with 403 for a missing or
+            // mismatched User-Agent.
+            .apply {
+                com.music.bitchord.data.innertube.StreamResolver.mediaHeadersFor(url)
+                    .forEach { (name, value) -> header(name, value) }
+            }
+            .build()
         http.newCall(req).execute().use { resp ->
             if (resp.code == 403 || resp.code == 410 || resp.code == 401) throw Refused("HTTP ${resp.code} for bytes $from-$to")
             if (resp.code != 206 && !(resp.code == 200 && from == 0L && resp.body.contentLength() == to + 1)) {

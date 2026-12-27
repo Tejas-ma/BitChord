@@ -319,4 +319,5 @@
     <string name="home_chip_empty">Inget här för den här just nu.</string>
     <string name="connect_output_subtitle">BitChord för skrivbordet · Samma nätverk</string>
     <string name="connect_output_playing_there">Spelar %1$s där</string>
+    <string name="video_unavailable">Videon är inte tillgänglig</string>
 </resources>

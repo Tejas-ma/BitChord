@@ -1709,4 +1709,5 @@
     <string name="fetching_offline_covers">Fetching...</string>
     <string name="offline_covers_blocked">এতিয়া কেনভাছ ডাউনলোডৰ বাবে নেটৱৰ্কৰ অনুমতি নাই</string>
     <string name="offline_covers_done">সংৰক্ষণ কৰা %1$d কভাৰ, %2$d ইতিমধ্যে উপস্থিত, %3$d বিফল</string>
+    <string name="spotify_sign_in_again">আকৌ চাইন ইন কৰক</string>
 </resources>

@@ -320,4 +320,5 @@
     <string name="queue_from_autoplay_repeat_all">AutoPlay 에서(큐가 반복되고 AutoPlay 일시 중지됨)</string>
     <string name="queue_from_autoplay_repeat_one">AutoPlay 에서(트랙이 반복됨, 유사한 음악은 건너뛰기)</string>
     <string name="queue_is_empty">대기열이 비어 있습니다</string>
+    <string name="video_unavailable">영상을 볼 수 없습니다</string>
 </resources>

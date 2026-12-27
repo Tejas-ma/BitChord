@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">در حال واکشی…</string>
     <string name="offline_covers_blocked">در حال حاضر شبکه برای بارگیری بوم مجاز نیست</string>
     <string name="offline_covers_done">%1$d جلد ذخیره شد، %2$d از قبل موجود است، %3$d ناموفق بود</string>
+    <string name="spotify_sign_in_again">دوباره وارد شوید</string>
 </resources>

@@ -1709,4 +1709,5 @@
     <string name="fetching_offline_covers">حاصل ڪري رهيو آهي…</string>
     <string name="offline_covers_blocked">نيٽ ورڪ جي اجازت ناهي هاڻي ڪينواس ڊائون لوڊ ڪرڻ لاءِ</string>
     <string name="offline_covers_done">محفوظ ٿيل %1$d ڪپڙا، %2$d اڳ ۾ ئي موجود، %3$d ناڪام ٿيا</string>
+    <string name="spotify_sign_in_again">ٻيهر سائن ان ڪريو</string>
 </resources>

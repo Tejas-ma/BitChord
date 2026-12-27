@@ -1709,4 +1709,5 @@
     <string name="fetching_offline_covers">ਪ੍ਰਾਪਤ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ...</string>
     <string name="offline_covers_blocked">ਹੁਣ ਕੈਨਵਸ ਡਾਊਨਲੋਡਾਂ ਲਈ ਨੈੱਟਵਰਕ ਦੀ ਇਜਾਜ਼ਤ ਨਹੀਂ ਹੈ</string>
     <string name="offline_covers_done">ਸੁਰੱਖਿਅਤ ਕੀਤੇ %1$d ਕਵਰ, %2$d ਪਹਿਲਾਂ ਹੀ ਮੌਜੂਦ, %3$d ਅਸਫਲ</string>
+    <string name="spotify_sign_in_again">ਦੁਬਾਰਾ ਸਾਈਨ ਇਨ ਕਰੋ</string>
 </resources>

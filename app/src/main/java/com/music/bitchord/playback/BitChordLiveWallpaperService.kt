@@ -8,6 +8,10 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -98,6 +102,8 @@ class BitChordLiveWallpaperService : WallpaperService() {
 
         /** The same pause rule the in-app canvas player applies. */
         private const val PAUSE_RELEASE_MS = 30_000L
+
+        private const val DEG_TO_RAD = (PI / 180.0).toFloat()
 
         /** The tag the engine's own lines are filed under in the canvas log. */
         private const val LOG_TAG = "LiveWallpaper"
@@ -199,6 +205,40 @@ class BitChordLiveWallpaperService : WallpaperService() {
         /** When the current clip was asked to play, for the first-frame line. */
         private var videoAskedNanos = 0L
 
+        /** The offscreen bitmap the software painter draws into while GL owns the surface. */
+        private var frameBitmap: Bitmap? = null
+        private var frameCanvas: Canvas? = null
+        private var frameWidth = 0
+        private var frameHeight = 0
+
+        /** GL failed on this surface, or a Canvas was already locked on it: keep Canvas fallback. */
+        private var glStartFailedForSurface = false
+        private var surfaceUsedCanvas = false
+
+        /** The last frame GL was drawn, so all paths share one 30 fps limit. */
+        private var lastGlDrawNanos = 0L
+
+        /** Gravity sensor state for the card's subtle tilt; sensors run only while needed. */
+        private var sensorManager: SensorManager? = null
+        private var gravitySensor: Sensor? = null
+        private var sensorsRegistered = false
+        private var gravityX = 0f
+        private var gravityY = 0f
+        private var gravityZ = 0f
+
+        private val gravityListener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val gx = (event.values[0] / 9.81f).coerceIn(-1f, 1f)
+                val gy = (event.values[1] / 9.81f).coerceIn(-1f, 1f)
+                val gz = (event.values[2] / 9.81f).coerceIn(-1f, 1f)
+                gravityX += (gx - gravityX) * 0.12f
+                gravityY += (gy - gravityY) * 0.12f
+                gravityZ += (gz - gravityZ) * 0.12f
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+
         private val lyricBox = RectF()
 
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -230,23 +270,21 @@ class BitChordLiveWallpaperService : WallpaperService() {
         private val frameTick = object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
                 frameScheduled = false
-                // Hidden, or the surface belongs to the video renderer: the
-                // software loop has nothing it may draw on.
-                if (!visible || videoActive) {
+                if (!visible) {
                     ticking = false
                     return
                 }
                 val midFade = fading()
+                // Every live frame, GL or Canvas, stays at or below 30 fps.
                 if (!midFade && frameTimeNanos - lastFrameVsyncNanos < BREATH_FRAME_NANOS) {
                     scheduleFrame()
                     return
                 }
                 lastFrameVsyncNanos = frameTimeNanos
                 drawFrame()
-                // A lyric-only wallpaper has nothing moving between lines: the
-                // loop stops the moment the line has settled and the next line
-                // (or a cover change) repaints and restarts it. Animated mode
-                // breathes continuously and keeps the loop alive.
+                // The depth card sways while playing; a lyric-only wallpaper
+                // stops between lines. Either way the last moving mode stops
+                // the loop as soon as it has settled.
                 if (visible && LiveWallpaperBridge.playing.value && needsFrames()) {
                     scheduleFrame()
                 } else {
@@ -325,7 +363,6 @@ class BitChordLiveWallpaperService : WallpaperService() {
                         handler.removeCallbacks(lineDue)
                         stop(drawStill = true)
                         handler.removeCallbacks(pauseRelease)
-                        if (videoActive) handler.postDelayed(pauseRelease, PAUSE_RELEASE_MS)
                     }
                     if (playing) handler.removeCallbacks(pauseRelease)
                     handler.post { syncVideo() }
@@ -445,17 +482,25 @@ class BitChordLiveWallpaperService : WallpaperService() {
                 start()
                 scheduleNextLine()
                 syncVideo()
+                updateSensors()
             } else {
                 handler.removeCallbacks(lineDue)
                 // Hidden is the one case that must stop immediately: no video
-                // decoder and no frame loop while the wallpaper is not shown.
+                // decoder, no sensors and no frame loop while not shown.
+                handler.removeCallbacks(pauseRelease)
                 exitVideo(drawStill = false)
                 stop(drawStill = false)
+                updateSensors()
             }
         }
 
         override fun onSurfaceCreated(holder: android.view.SurfaceHolder) {
             super.onSurfaceCreated(holder)
+            glStartFailedForSurface = false
+            surfaceUsedCanvas = false
+            frameBitmap = null
+            frameCanvas = null
+            // Always let GL take a fresh surface before any Canvas can lock it.
             syncVideo()
             if (!videoActive) drawFrame()
         }
@@ -471,9 +516,13 @@ class BitChordLiveWallpaperService : WallpaperService() {
             this.height = height
             washKey = null
             oldWashKey = null
+            frameBitmap = null
+            frameCanvas = null
             // A GL surface does not survive the panel resizing: drop it and
             // let the new size decide afresh.
             if (videoActive) exitVideo(drawStill = false)
+            glStartFailedForSurface = false
+            surfaceUsedCanvas = false
             syncVideo()
             if (!videoActive) drawFrame()
         }
@@ -491,8 +540,11 @@ class BitChordLiveWallpaperService : WallpaperService() {
             handler.removeCallbacks(lineDue)
             handler.removeCallbacks(pauseRelease)
             exitVideo(drawStill = false)
+            updateSensors()
             videoPlayer?.release()
             videoPlayer = null
+            frameBitmap = null
+            frameCanvas = null
             // Left to the collector: the GL renderer may still be uploading it,
             // and a hardware canvas may still be uploading the still card.
             lyricOverlay = null
@@ -503,9 +555,6 @@ class BitChordLiveWallpaperService : WallpaperService() {
         }
 
         private fun start() {
-            // GL owns the surface while video is on; the software ticker has
-            // nothing to draw and must not lock a canvas.
-            if (videoActive) return
             if (ticking || !visible) return
             ticking = true
             lastFrameNanos = System.nanoTime()
@@ -548,51 +597,112 @@ class BitChordLiveWallpaperService : WallpaperService() {
             }
         }
 
-        private fun syncVideo() {
-            val url = LiveWallpaperBridge.canvasUrl.value
-            val want = visible && width > 0 && height > 0 &&
-                LiveWallpaperBridge.enabled.value &&
+        /**
+         * True while the animated live cover should use the 3D depth card.
+         *
+         * Live lyrics, Reduce motion, battery saver and severe heat limits
+         * turn it off: those use the software card drawn through GL instead.
+         */
+        private fun depthWanted(): Boolean =
+            LiveWallpaperBridge.enabled.value &&
                 LiveWallpaperBridge.animated.value &&
+                !LiveWallpaperBridge.lyrics.value &&
                 !reduceMotion &&
                 withinPowerLimits()
-            if (!want || url == null || url == videoFailedUrl) {
-                exitVideo(drawStill = visible)
+
+        private fun syncVideo() {
+            val url = LiveWallpaperBridge.canvasUrl.value
+            val glUsable = visible && width > 0 && height > 0 &&
+                !glStartFailedForSurface && !surfaceUsedCanvas
+            if (!glUsable) {
+                // Hidden, or this surface already had a Canvas locked on it:
+                // never try EGL on it. Canvas remains the fallback; a new
+                // surface starts GL again from the beginning.
+                val wasActive = videoActive
+                exitVideo(drawStill = visible && wasActive)
+                if (visible && !wasActive && !ticking) drawFrame()
+                updateSensors()
                 return
             }
             enterVideo(url)
         }
 
-        private fun enterVideo(url: String) {
-            if (videoActive) {
-                if (url != videoUrl) playVideo(url)
-                videoPlayer?.playWhenReady = LiveWallpaperBridge.playing.value
-                handler.removeCallbacks(powerCheck)
-                handler.postDelayed(powerCheck, POWER_CHECK_MS)
-                return
+        private fun enterVideo(url: String?) {
+            if (!videoActive) {
+                ensureVideoPlayer()
+                val renderer = LiveWallpaperVideoRenderer(
+                    onSurfaceReady = { surface -> videoPlayer?.setVideoSurface(surface) },
+                    onFrameAvailable = { requestVideoFrame() },
+                )
+                if (!renderer.start(surfaceHolder, width, height)) {
+                    // Log the failure and keep the software painter rather than
+                    // a black panel; this surface will not be tried for EGL again.
+                    DebugLog.w(LOG_TAG, "wallpaper: OpenGL renderer.start() failed; using Canvas fallback")
+                    renderer.release()
+                    glStartFailedForSurface = true
+                    updateSensors()
+                    drawFrame()
+                    return
+                }
+                stopFrames()
+                handler.removeCallbacks(lineDue)
+                ticking = false
+                videoRenderer = renderer
+                videoActive = true
+                lastGlDrawNanos = 0L
             }
-            ensureVideoPlayer()
-            val renderer = LiveWallpaperVideoRenderer(
-                onSurfaceReady = { surface -> videoPlayer?.setVideoSurface(surface) },
-                onFrameAvailable = { requestVideoFrame() },
-            )
-            if (!renderer.start(surfaceHolder, width, height)) {
-                // A device whose GL will not start keeps the still painter
-                // rather than a black panel.
-                renderer.release()
-                return
+            val renderer = videoRenderer ?: return
+            val depth = depthWanted()
+            val playing = LiveWallpaperBridge.playing.value
+            val playable = depth && url != null && url != videoFailedUrl && playing
+            val player = videoPlayer
+
+            renderer.setDepthMode(depth)
+            if (playable) {
+                if (url != videoUrl) playVideo(url!!) else player?.playWhenReady = true
+            } else {
+                player?.playWhenReady = false
+                if (url == null || url == videoFailedUrl || !depth) {
+                    if (videoUrl != null) {
+                        player?.stop()
+                        videoUrl = null
+                    }
+                }
             }
-            // The still painter hands the surface over: no frame loop, no lyric
-            // boundary wake-up, and it may not lock a canvas from here on.
-            stopFrames()
-            handler.removeCallbacks(lineDue)
-            ticking = false
-            renderer.setPoster(LiveWallpaperBridge.artwork.value?.let { washOf(it, outgoing = false) })
-            videoRenderer = renderer
-            videoActive = true
-            lastVideoFrameNanos = 0L
-            playVideo(url)
+
+            // Draw immediately: this updates the poster, or the depth card
+            // with the still cover while paused, between tracks or after an error.
+            drawGl(force = true)
+            if (playing && visible && needsFrames()) start()
+            updateSensors()
             handler.removeCallbacks(powerCheck)
             handler.postDelayed(powerCheck, POWER_CHECK_MS)
+        }
+
+        private fun updateSensors() {
+            val want = visible && videoActive && depthWanted() && LiveWallpaperBridge.playing.value
+            if (want) {
+                if (sensorManager == null) {
+                    val sm = getSystemService(SENSOR_SERVICE) as? SensorManager
+                    val sensor = sm?.getDefaultSensor(Sensor.TYPE_GRAVITY)
+                        ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+                    sensorManager = sm
+                    gravitySensor = sensor
+                }
+                val sm = sensorManager
+                val sensor = gravitySensor
+                if (!sensorsRegistered && sm != null && sensor != null) {
+                    sensorsRegistered = runCatching {
+                        sm.registerListener(gravityListener, sensor, SensorManager.SENSOR_DELAY_UI)
+                    }.getOrDefault(false)
+                }
+            } else if (sensorsRegistered) {
+                runCatching { sensorManager?.unregisterListener(gravityListener) }
+                sensorsRegistered = false
+                gravityX = 0f
+                gravityY = 0f
+                gravityZ = 0f
+            }
         }
 
         /**
@@ -611,9 +721,11 @@ class BitChordLiveWallpaperService : WallpaperService() {
             videoPlayer?.let { player ->
                 player.playWhenReady = false
                 player.clearVideoSurface()
+                player.stop()
             }
             videoRenderer?.release()
             videoRenderer = null
+            lastGlDrawNanos = 0L
             // Left to the collector: the renderer may still be uploading this
             // strip, and a recycled bitmap fails the upload rather than the
             // lyric quietly disappearing.
@@ -647,15 +759,21 @@ class BitChordLiveWallpaperService : WallpaperService() {
                         LOG_TAG,
                         "wallpaper: first frame ${(System.nanoTime() - asked) / 1_000_000} ms",
                     )
+                    drawGl(force = false)
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
                     val failed = videoUrl ?: return
-                    DebugLog.d(LOG_TAG, "wallpaper: video error ${error.errorCode} ${error.message}")
-                    // One bad clip must not leave a dead GL surface on screen:
-                    // fall back to the still cover and do not retry it.
+                    DebugLog.w(LOG_TAG, "wallpaper: video error ${error.errorCode} ${error.message}")
+                    // Keep the GL surface and show the still cover on the depth
+                    // card: one bad clip must not drop the wallpaper back to a
+                    // Canvas, which EGL could then never reclaim.
                     videoFailedUrl = failed
-                    exitVideo(drawStill = visible)
+                    videoUrl = null
+                    videoPlayer?.playWhenReady = false
+                    runCatching { videoPlayer?.stop() }
+                    videoRenderer?.setVideoVisible(false)
+                    drawGl(force = true)
                 }
             })
             videoPlayer = player
@@ -665,6 +783,7 @@ class BitChordLiveWallpaperService : WallpaperService() {
             val player = videoPlayer ?: return
             videoUrl = url
             videoAskedNanos = System.nanoTime()
+            videoRenderer?.clearVideoFrame()
             DebugLog.d(LOG_TAG, "wallpaper: video start ${Uri.parse(url).scheme ?: "unknown"}")
             player.setMediaItem(MediaItem.fromUri(url))
             player.prepare()
@@ -694,7 +813,7 @@ class BitChordLiveWallpaperService : WallpaperService() {
                     return
                 }
                 lastVideoFrameNanos = now
-                videoRenderer?.draw(videoOverlay())
+                drawGl(force = false)
             }
         }
 
@@ -729,6 +848,98 @@ class BitChordLiveWallpaperService : WallpaperService() {
         }
 
         /** The lyric strip for video mode, or null when live lyrics is off. */
+        private fun drawFrame() {
+            if (videoActive) {
+                drawGl(force = true)
+                if (!ticking && visible && LiveWallpaperBridge.playing.value && needsFrames()) start()
+                return
+            }
+            var canvas: Canvas? = null
+            try {
+                canvas = lockSurface() ?: return
+                surfaceUsedCanvas = true
+                advanceClock()
+                draw(canvas)
+            } catch (_: Exception) {
+                // A surface torn down between the check and the lock, a vendor
+                // canvas that refuses a bitmap: the wallpaper is the least
+                // important thing on screen and playback must play on.
+            } finally {
+                if (canvas != null) {
+                    runCatching { surfaceHolder.unlockCanvasAndPost(canvas) }
+                }
+            }
+            // A one-off repaint (a new line, a new cover) that landed while the
+            // loop was stopped has to hand the loop back to itself if what it
+            // drew is still moving.
+            if (!ticking && visible && LiveWallpaperBridge.playing.value && needsFrames()) start()
+        }
+
+        /** The software painter's pixel buffer, uploaded to GL instead of locking the surface. */
+        private fun softwareFrameBitmap(): Bitmap? {
+            if (width <= 0 || height <= 0) return null
+            val existing = frameBitmap
+            if (existing != null && !existing.isRecycled && frameWidth == width && frameHeight == height) {
+                return existing
+            }
+            val bitmap = runCatching {
+                Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            }.getOrNull() ?: return null
+            frameBitmap = bitmap
+            frameCanvas = Canvas(bitmap)
+            frameWidth = width
+            frameHeight = height
+            return bitmap
+        }
+
+        /**
+         * The one place the wallpaper hands a frame to the OpenGL renderer.
+         *
+         * Every draw goes through here, so video frames, idle sway, lyric
+         * fades and one-off repaints all share the same 30 fps cap.
+         */
+        private fun drawGl(force: Boolean = false) {
+            val renderer = videoRenderer ?: return
+            if (!videoActive) return
+            val now = System.nanoTime()
+            if (!force && lastGlDrawNanos != 0L && now - lastGlDrawNanos < FRAME_NANOS) return
+            lastGlDrawNanos = now
+
+            val depth = depthWanted()
+            renderer.setDepthMode(depth)
+            if (depth) {
+                advanceClock()
+                val art = LiveWallpaperBridge.artwork.value
+                renderer.setPoster(art)
+                renderer.setBackdrop(art?.let { washOf(it, outgoing = false) })
+                val playing = LiveWallpaperBridge.playing.value
+                val phase = clockMs
+                val swayYaw = if (playing) sin(phase / 5200.0 * 2.0 * PI) * 3.2 else 0.0
+                val swayPitch = if (playing) sin(phase / 7300.0 * 2.0 * PI) * 1.5 else 0.0
+                val tiltYaw = gravityX * 4.0
+                val tiltPitch = gravityZ * 4.0
+                val roll = -gravityX * 2.0
+                renderer.setPose(
+                    ((swayYaw + tiltYaw) * DEG_TO_RAD).toFloat(),
+                    ((swayPitch + tiltPitch) * DEG_TO_RAD).toFloat(),
+                    (roll * DEG_TO_RAD).toFloat(),
+                )
+                val showVideo = playing && videoUrl != null && videoUrl != videoFailedUrl &&
+                    videoPlayer?.playWhenReady == true
+                renderer.setVideoVisible(showVideo)
+                renderer.draw()
+            } else {
+                val bitmap = softwareFrameBitmap() ?: return
+                val canvas = frameCanvas ?: return
+                advanceClock()
+                draw(canvas)
+                renderer.setDepthMode(false)
+                renderer.setVideoVisible(false)
+                renderer.setSoftwareFrame(bitmap)
+                renderer.draw()
+            }
+        }
+
         private fun videoOverlay(): Bitmap? {
             if (!LiveWallpaperBridge.lyrics.value) return null
             val text = LiveWallpaperBridge.lineAt()?.takeIf { it.isNotBlank() } ?: return null
@@ -793,28 +1004,6 @@ class BitChordLiveWallpaperService : WallpaperService() {
             return bitmap
         }
 
-        private fun drawFrame() {
-            if (videoActive) return
-            var canvas: Canvas? = null
-            try {
-                canvas = lockSurface() ?: return
-                advanceClock()
-                draw(canvas)
-            } catch (_: Exception) {
-                // A surface torn down between the check and the lock, a vendor
-                // canvas that refuses a bitmap: the wallpaper is the least
-                // important thing on screen and playback must play on.
-            } finally {
-                if (canvas != null) {
-                    runCatching { surfaceHolder.unlockCanvasAndPost(canvas) }
-                }
-            }
-            // A one-off repaint (a new line, a new cover) that landed while the
-            // loop was stopped has to hand the loop back to itself if what it
-            // drew is still moving.
-            if (!ticking && visible && LiveWallpaperBridge.playing.value && needsFrames()) start()
-        }
-
         /**
          * A hardware canvas on API 26 and up.
          *
@@ -842,6 +1031,7 @@ class BitChordLiveWallpaperService : WallpaperService() {
          */
         private fun needsFrames(): Boolean {
             if (reduceMotion) return false
+            if (videoActive && depthWanted()) return true
             if (LiveWallpaperBridge.animated.value) return true
             return fading()
         }

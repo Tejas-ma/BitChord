@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Tõmbamine…</string>
     <string name="offline_covers_blocked">Võrk pole praegu lõuendi allalaadimiseks lubatud</string>
     <string name="offline_covers_done">Salvestatud %1$d kaant, %2$d juba olemas, %3$d ebaõnnestus</string>
+    <string name="spotify_sign_in_again">Logige uuesti sisse</string>
 </resources>

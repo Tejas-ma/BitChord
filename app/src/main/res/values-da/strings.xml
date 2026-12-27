@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Henter...</string>
     <string name="offline_covers_blocked">Netværk er ikke tilladt for lærredsdownloads nu</string>
     <string name="offline_covers_done">Gemte %1$d omslag, %2$d er allerede til stede, %3$d mislykkedes</string>
+    <string name="spotify_sign_in_again">Log ind igen</string>
 </resources>

@@ -1709,4 +1709,5 @@
     <string name="fetching_offline_covers">ലഭ്യമാക്കുന്നു...</string>
     <string name="offline_covers_blocked">ക്യാൻവാസ് ഡൗൺലോഡുകൾക്ക് ഇപ്പോൾ നെറ്റ്‌വർക്ക് അനുവദനീയമല്ല</string>
     <string name="offline_covers_done">%1$d കവറുകൾ സംരക്ഷിച്ചു, %2$d ഇതിനകം നിലവിലുണ്ട്, %3$d പരാജയപ്പെട്ടു</string>
+    <string name="spotify_sign_in_again">വീണ്ടും സൈൻ ഇൻ ചെയ്യുക</string>
 </resources>

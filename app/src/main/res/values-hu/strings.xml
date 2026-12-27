@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Elragadó…</string>
     <string name="offline_covers_blocked">A hálózat jelenleg nem engedélyezett a vászonletöltésekhez</string>
     <string name="offline_covers_done">%1$d borító mentve, %2$d már jelen van, %3$d sikertelen</string>
+    <string name="spotify_sign_in_again">Jelentkezzen be újra</string>
 </resources>

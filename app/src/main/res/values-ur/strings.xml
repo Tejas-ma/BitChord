@@ -1709,4 +1709,5 @@
     <string name="fetching_offline_covers">بازیافت ہو رہا ہے…</string>
     <string name="offline_covers_blocked">کینوس ڈاؤن لوڈز کے لیے نیٹ ورک کی اجازت نہیں ہے۔</string>
     <string name="offline_covers_done">محفوظ کردہ %1$d کور، %2$d پہلے سے موجود، %3$d ناکام ہو گئے۔</string>
+    <string name="spotify_sign_in_again">دوبارہ سائن ان کریں۔</string>
 </resources>

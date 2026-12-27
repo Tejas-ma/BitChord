@@ -1709,4 +1709,5 @@
     <string name="fetching_offline_covers">எடுக்கிறது…</string>
     <string name="offline_covers_blocked">கேன்வாஸ் பதிவிறக்கங்களுக்கு இப்போது நெட்வொர்க் அனுமதிக்கப்படவில்லை</string>
     <string name="offline_covers_done">%1$d கவர்கள் சேமிக்கப்பட்டது, %2$d ஏற்கனவே உள்ளது, %3$d தோல்வியடைந்தது</string>
+    <string name="spotify_sign_in_again">மீண்டும் உள்நுழையவும்</string>
 </resources>

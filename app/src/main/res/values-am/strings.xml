@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">በማምጣት ላይ…</string>
     <string name="offline_covers_blocked">አውታረ መረብ አሁን ለሸራ ማውረድ አይፈቀድም።</string>
     <string name="offline_covers_done">የተቀመጡ %1$d ሽፋኖች፣ %2$d አስቀድሞ አለ፣ %3$d አልተሳካም።</string>
+    <string name="spotify_sign_in_again">እንደገና ይግቡ</string>
 </resources>

@@ -10,6 +10,7 @@ import android.opengl.EGLSurface
 import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.opengl.GLUtils
+import android.opengl.Matrix
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -18,28 +19,29 @@ import android.view.SurfaceHolder
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
+import kotlin.math.min
 
 /**
- * The wallpaper's video path: one external texture, one textured quad.
+ * The wallpaper's OpenGL renderer.
  *
- * Animated live cover is a full-bleed clip — no square card over the top — so
- * the wallpaper surface belongs to GL rather than to a locked [android.graphics.Canvas].
- * The clip is sampled straight from the decoder through a [SurfaceTexture]
- * (`samplerExternalOES`) and drawn aspect-fill, so any clip shape covers the
- * panel without letterboxing.
+ * The live wallpaper surface belongs to EGL for its whole life, so no Canvas is
+ * ever locked on it: a Surface locked for Canvas keeps the CPU producer
+ * connected and can never be handed to EGL afterwards. Everything the software
+ * painter draws is drawn into an offscreen bitmap and uploaded as a texture
+ * instead.
  *
- * Until the decoder has produced a frame, a blurred still is drawn full-bleed
- * in its place: the wallpaper never shows black, and the hand-off is invisible
- * because the still is the same wash the static painter would have drawn.
+ * In animated live-cover mode the clip plays on a rounded card in perspective.
+ * Behind the card the same cover is drawn blurred and dimmed. The card has a
+ * soft shadow, a slow idle sway and a small tilt from the gravity sensor. The
+ * card sits between the lock-screen clock at the top and the lyrics area at
+ * the bottom, so both stay clear.
  *
- * The lyric strip is a bitmap the caller paints (the same words the software
- * path draws) uploaded as an ordinary 2D texture and composited over the video
- * at the bottom of the panel. It is the only overlay video mode has: the 1:1
- * cover deliberately does not exist here.
- *
- * Everything is owned by the engine that created it. [release] tears down the
- * EGL surface, context, textures and the [SurfaceTexture]; nothing here holds a
- * reference to the player, which attaches and detaches its own video surface.
+ * When there is no clip, the decoder failed, or playback is paused, the card
+ * shows the still cover instead. In the other live modes (live lyrics, reduce
+ * motion, battery saver or heat limits) the full software frame is drawn
+ * through the same renderer. Everything is owned by the engine that created
+ * it; [release] tears down the EGL surface, context, textures and the
+ * [SurfaceTexture].
  */
 internal class LiveWallpaperVideoRenderer(
     private val onSurfaceReady: (Surface) -> Unit,
@@ -50,10 +52,16 @@ internal class LiveWallpaperVideoRenderer(
     private var eglContext: EGLContext = EGL14.EGL_NO_CONTEXT
     private var eglSurface: EGLSurface = EGL14.EGL_NO_SURFACE
 
-    private var videoProgram = 0
-    private var overlayProgram = 0
+    private var depthProgram = 0
+    private var imageCardProgram = 0
+    private var videoCardProgram = 0
+    private var fullscreenProgram = 0
+    private var shadowProgram = 0
+
     private var videoTexture = 0
-    private var overlayTexture = 0
+    private var coverTexture = 0
+    private var frameTexture = 0
+    private var backdropTexture = 0
 
     private var surfaceTexture: SurfaceTexture? = null
     private var videoSurface: Surface? = null
@@ -63,64 +71,42 @@ internal class LiveWallpaperVideoRenderer(
     private var viewWidth = 0
     private var viewHeight = 0
 
-    /** At least one decoder frame has been latched, so the still can go. */
-    private var frameRendered = false
     private var started = false
+    private var depthMode = false
+    private var videoVisible = false
+    private var videoFrameAvailable = false
 
+    /** Still cover shown on the card while no video frame is drawn. */
     private var poster: Bitmap? = null
-    private var overlayUploaded: Bitmap? = null
+    private var posterDirty = true
 
-    private var videoPosition = 0
-    private var videoTexCoord = 0
-    private var videoTexMatrix = 0
-    private var videoCrop = 0
-    private var videoSampler = 0
+    /** Blurred, dimmed copy of the cover behind the card. */
+    private var backdrop: Bitmap? = null
+    private var backdropDirty = true
 
-    private var overlayPosition = 0
-    private var overlayTexCoord = 0
-    private var overlaySampler = 0
+    /** The full software frame used outside animated depth mode. */
+    private var softwareFrame: Bitmap? = null
+    private var softwareFrameDirty = true
 
-    private val texMatrix = FloatArray(16)
+    /** Card pose, in radians. */
+    private var poseYaw = 0f
+    private var posePitch = 0f
+    private var poseRoll = 0f
 
-    private val quad = buffer(
+    private val poseMatrix = FloatArray(16)
+    private val identityMatrix = FloatArray(16)
+
+    private val fullscreenVertices = buffer(
         floatArrayOf(
-            -1f, -1f,
-            1f, -1f,
-            -1f, 1f,
-            1f, 1f,
+            -1f, -1f, 0f, 1f,
+            1f, -1f, 1f, 1f,
+            -1f, 1f, 0f, 0f,
+            1f, 1f, 1f, 0f,
         ),
     )
 
-    /** Upright still: screen top is texture row zero, which is the bitmap's first row. */
-    private val stillQuad = buffer(
-        floatArrayOf(
-            -1f, 1f,
-            1f, 1f,
-            -1f, -1f,
-            1f, -1f,
-        ),
-    )
-    private val stillTex = buffer(
-        floatArrayOf(
-            0f, 0f,
-            1f, 0f,
-            0f, 1f,
-            1f, 1f,
-        ),
-    )
-    private val overlayQuad = buffer(FloatArray(8))
-    private val overlayTex = buffer(
-        floatArrayOf(
-            0f, 0f,
-            1f, 0f,
-            0f, 1f,
-            1f, 1f,
-        ),
-    )
-
-    /** How much of the panel the strip occupies, and where its centre sits. */
-    private val overlayWidthFraction = 0.86f
-    private val overlayCenterY = 0.84f
+    private val cardVertices = buffer(FloatArray(16))
+    private val shadowVertices = buffer(FloatArray(16))
 
     fun start(holder: SurfaceHolder, width: Int, height: Int): Boolean {
         if (started) return true
@@ -194,63 +180,53 @@ internal class LiveWallpaperVideoRenderer(
             return false
         }
 
-        videoProgram = buildProgram(VIDEO_VERTEX_SHADER, VIDEO_FRAGMENT_SHADER)
-        overlayProgram = buildProgram(OVERLAY_VERTEX_SHADER, OVERLAY_FRAGMENT_SHADER)
-        if (videoProgram == 0 || overlayProgram == 0) {
+        fullscreenProgram = buildProgram(FULLSCREEN_VERTEX_SHADER, FULLSCREEN_FRAGMENT_SHADER)
+        imageCardProgram = buildProgram(CARD_VERTEX_SHADER, CARD_IMAGE_FRAGMENT_SHADER)
+        videoCardProgram = buildProgram(CARD_VIDEO_VERTEX_SHADER, CARD_VIDEO_FRAGMENT_SHADER)
+        shadowProgram = buildProgram(SHADOW_VERTEX_SHADER, SHADOW_FRAGMENT_SHADER)
+        if (fullscreenProgram == 0 || imageCardProgram == 0 ||
+            videoCardProgram == 0 || shadowProgram == 0
+        ) {
             release()
             return false
         }
 
-        videoPosition = GLES20.glGetAttribLocation(videoProgram, "aPosition")
-        videoTexCoord = GLES20.glGetAttribLocation(videoProgram, "aTexCoord")
-        videoTexMatrix = GLES20.glGetUniformLocation(videoProgram, "uTexMatrix")
-        videoCrop = GLES20.glGetUniformLocation(videoProgram, "uCrop")
-        videoSampler = GLES20.glGetUniformLocation(videoProgram, "uTexture")
-
-        overlayPosition = GLES20.glGetAttribLocation(overlayProgram, "aPosition")
-        overlayTexCoord = GLES20.glGetAttribLocation(overlayProgram, "aTexCoord")
-        overlaySampler = GLES20.glGetUniformLocation(overlayProgram, "uTexture")
-
-        val textures = IntArray(2)
-        GLES20.glGenTextures(2, textures, 0)
+        val textures = IntArray(4)
+        GLES20.glGenTextures(4, textures, 0)
         videoTexture = textures[0]
-        overlayTexture = textures[1]
+        coverTexture = textures[1]
+        frameTexture = textures[2]
+        backdropTexture = textures[3]
+
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, videoTexture)
-        GLES20.glTexParameteri(
-            GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
-            GLES20.GL_TEXTURE_MIN_FILTER,
-            GLES20.GL_LINEAR,
-        )
-        GLES20.glTexParameteri(
-            GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
-            GLES20.GL_TEXTURE_MAG_FILTER,
-            GLES20.GL_LINEAR,
-        )
-        GLES20.glTexParameteri(
-            GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
-            GLES20.GL_TEXTURE_WRAP_S,
-            GLES20.GL_CLAMP_TO_EDGE,
-        )
-        GLES20.glTexParameteri(
-            GLES11Ext.GL_TEXTURE_EXTERNAL_OES,
-            GLES20.GL_TEXTURE_WRAP_T,
-            GLES20.GL_CLAMP_TO_EDGE,
-        )
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, overlayTexture)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+
+        for (texture in intArrayOf(coverTexture, frameTexture, backdropTexture)) {
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        }
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
 
         val texture = SurfaceTexture(videoTexture)
         texture.setDefaultBufferSize(viewWidth, viewHeight)
-        texture.setOnFrameAvailableListener({ onFrameAvailable() }, Handler(Looper.getMainLooper()))
+        texture.setOnFrameAvailableListener(
+            {
+                videoFrameAvailable = true
+                onFrameAvailable()
+            },
+            Handler(Looper.getMainLooper()),
+        )
         surfaceTexture = texture
         videoSurface = Surface(texture).also(onSurfaceReady)
 
+        Matrix.setIdentityM(identityMatrix, 0)
         started = true
-        frameRendered = false
         return true
     }
 
@@ -259,7 +235,10 @@ internal class LiveWallpaperVideoRenderer(
         viewWidth = width
         viewHeight = height
         surfaceTexture?.setDefaultBufferSize(width, height)
-        if (started) draw(null)
+    }
+
+    fun setDepthMode(enabled: Boolean) {
+        depthMode = enabled
     }
 
     fun setVideoSize(width: Int, height: Int) {
@@ -268,146 +247,282 @@ internal class LiveWallpaperVideoRenderer(
         videoHeight = height
     }
 
-    /** The blurred still drawn until the decoder's first frame arrives. */
-    fun setPoster(bitmap: Bitmap?) {
-        poster = bitmap
+    /** Forget the decoder's old frame so the still cover shows until a new one lands. */
+    fun clearVideoFrame() {
+        videoWidth = 0
+        videoHeight = 0
+        videoFrameAvailable = false
     }
 
-    /** Draws the current decoder frame full-bleed, plus [overlay] if given. */
-    fun draw(overlay: Bitmap?) {
+    /** Shows the decoder's picture on the card instead of the still cover. */
+    fun setVideoVisible(visible: Boolean) {
+        videoVisible = visible
+    }
+
+    /** The still cover, shown on the card while no video frame is drawn. */
+    fun setPoster(bitmap: Bitmap?) {
+        if (poster !== bitmap) {
+            poster = bitmap
+            posterDirty = true
+        }
+    }
+
+    /** The blurred, dimmed cover behind the card. */
+    fun setBackdrop(bitmap: Bitmap?) {
+        if (backdrop !== bitmap) {
+            backdrop = bitmap
+            backdropDirty = true
+        }
+    }
+
+    /** The complete software frame, used outside animated depth mode. */
+    fun setSoftwareFrame(bitmap: Bitmap?) {
+        if (softwareFrame !== bitmap) {
+            softwareFrame = bitmap
+        }
+        softwareFrameDirty = true
+    }
+
+    /** Card yaw, pitch and roll in radians. */
+    fun setPose(yaw: Float, pitch: Float, roll: Float) {
+        poseYaw = yaw
+        posePitch = pitch
+        poseRoll = roll
+    }
+
+    /** Draws the current frame: a depth card in animated mode, else the still frame. */
+    fun draw() {
         if (!started) return
-        // Nothing has arrived to draw — no decoder frame and no still to stand
-        // in for it. Clearing and swapping here paints the panel black, which
-        // is the one thing this path exists to avoid; leaving the last frame
-        // alone is what the preserved swap above makes possible.
-        if (videoWidth <= 0 && poster == null) return
-        val texture = surfaceTexture ?: return
         EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext)
-
-        runCatching { texture.updateTexImage() }
-        texture.getTransformMatrix(texMatrix)
-
         GLES20.glViewport(0, 0, viewWidth, viewHeight)
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
-        GLES20.glClearColor(0f, 0f, 0f, 1f)
+        GLES20.glDisable(GLES20.GL_CULL_FACE)
+        GLES20.glClearColor(0.043f, 0.043f, 0.051f, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
 
-        if (videoWidth > 0 && videoHeight > 0) {
-            drawVideo()
-            frameRendered = true
-        } else {
-            // No decoder frame yet: the still stands in, never black.
-            poster?.let(::drawStill)
-        }
-
-        if (frameRendered && overlay != null) drawOverlay(overlay)
+        if (depthMode) drawDepthCard() else drawFullscreenFrame()
 
         EGL14.eglSwapBuffers(eglDisplay, eglSurface)
     }
 
-    private fun drawVideo() {
-        GLES20.glUseProgram(videoProgram)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, videoTexture)
-        GLES20.glUniform1i(videoSampler, 0)
-        GLES20.glUniformMatrix4fv(videoTexMatrix, 1, false, texMatrix, 0)
-
-        // Aspect-fill: crop the longer dimension so the clip covers the panel.
-        val viewAspect = viewWidth.toFloat() / viewHeight.toFloat()
-        val videoAspect = videoWidth.toFloat() / videoHeight.toFloat()
-        val cropX: Float
-        val cropY: Float
-        if (videoAspect > viewAspect) {
-            cropX = viewAspect / videoAspect
-            cropY = 1f
-        } else {
-            cropX = 1f
-            cropY = videoAspect / viewAspect
+    private fun drawDepthCard() {
+        // Blurred, dimmed static cover fills the panel behind the card.
+        val wash = backdrop
+        if (wash != null && !wash.isRecycled) {
+            GLES20.glDisable(GLES20.GL_BLEND)
+            GLES20.glUseProgram(fullscreenProgram)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, backdropTexture)
+            if (backdropDirty) {
+                GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, wash, 0)
+                backdropDirty = false
+            }
+            GLES20.glUniform1i(GLES20.glGetUniformLocation(fullscreenProgram, "uTexture"), 0)
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(fullscreenProgram, "uDim"), 0.46f)
+            drawFullscreenQuad(fullscreenProgram)
         }
-        GLES20.glUniform2f(videoCrop, cropX, cropY)
 
-        GLES20.glEnableVertexAttribArray(videoPosition)
-        GLES20.glVertexAttribPointer(videoPosition, 2, GLES20.GL_FLOAT, false, 0, quad)
-        GLES20.glEnableVertexAttribArray(videoTexCoord)
-        GLES20.glVertexAttribPointer(videoTexCoord, 2, GLES20.GL_FLOAT, false, 0, QUAD_TEX)
+        val side = cardSide()
+        // Soft shadow behind the card.
+        projectCard(shadowVertices, side, scale = 1.10f, offsetX = 0.015f, offsetY = 0.075f)
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        GLES20.glUseProgram(shadowProgram)
+        val shadowPos = GLES20.glGetAttribLocation(shadowProgram, "aPosition")
+        val shadowUv = GLES20.glGetAttribLocation(shadowProgram, "aTexCoord")
+        bindQuad(shadowProgram, shadowVertices, shadowPos, shadowUv)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(shadowProgram, "uStrength"), 0.52f)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-        GLES20.glDisableVertexAttribArray(videoPosition)
-        GLES20.glDisableVertexAttribArray(videoTexCoord)
+        unbindQuad(shadowProgram, shadowPos, shadowUv)
+
+        // The card itself: video when a frame is available, else the still cover.
+        projectCard(cardVertices, side, scale = 1f, offsetX = 0f, offsetY = 0f)
+        val showVideo = videoVisible && videoWidth > 0 && videoHeight > 0 &&
+            videoFrameAvailable && surfaceTexture != null
+        if (showVideo) {
+            val texture = surfaceTexture
+            val texMatrix = FloatArray(16)
+            runCatching { texture?.updateTexImage() }
+            texture?.getTransformMatrix(texMatrix)
+            val viewAspect = 1f
+            val videoAspect = videoWidth.toFloat() / videoHeight.toFloat()
+            val cropX: Float
+            val cropY: Float
+            if (videoAspect > viewAspect) {
+                cropX = viewAspect / videoAspect
+                cropY = 1f
+            } else {
+                cropX = 1f
+                cropY = videoAspect / viewAspect
+            }
+            GLES20.glUseProgram(videoCardProgram)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, videoTexture)
+            GLES20.glUniform1i(GLES20.glGetUniformLocation(videoCardProgram, "uTexture"), 0)
+            GLES20.glUniformMatrix4fv(
+                GLES20.glGetUniformLocation(videoCardProgram, "uTexMatrix"),
+                1,
+                false,
+                texMatrix,
+                0,
+            )
+            GLES20.glUniform2f(GLES20.glGetUniformLocation(videoCardProgram, "uCrop"), cropX, cropY)
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(videoCardProgram, "uRadius"), CARD_RADIUS)
+            val pos = GLES20.glGetAttribLocation(videoCardProgram, "aPosition")
+            val uv = GLES20.glGetAttribLocation(videoCardProgram, "aTexCoord")
+            bindQuad(videoCardProgram, cardVertices, pos, uv)
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+            unbindQuad(videoCardProgram, pos, uv)
+        } else {
+            val cover = poster
+            if (cover != null && !cover.isRecycled) {
+                val texMatrix = FloatArray(16)
+                Matrix.setIdentityM(texMatrix, 0)
+                val coverAspect = cover.width.toFloat() / cover.height.toFloat()
+                val cropX = if (coverAspect > 1f) 1f / coverAspect else 1f
+                val cropY = if (coverAspect < 1f) coverAspect else 1f
+                GLES20.glUseProgram(imageCardProgram)
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, coverTexture)
+                if (posterDirty) {
+                    GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, cover, 0)
+                    posterDirty = false
+                }
+                GLES20.glUniform1i(GLES20.glGetUniformLocation(imageCardProgram, "uTexture"), 0)
+                GLES20.glUniformMatrix4fv(
+                    GLES20.glGetUniformLocation(imageCardProgram, "uTexMatrix"),
+                    1,
+                    false,
+                    texMatrix,
+                    0,
+                )
+                GLES20.glUniform2f(GLES20.glGetUniformLocation(imageCardProgram, "uCrop"), cropX, cropY)
+                GLES20.glUniform1f(GLES20.glGetUniformLocation(imageCardProgram, "uRadius"), CARD_RADIUS)
+                val pos = GLES20.glGetAttribLocation(imageCardProgram, "aPosition")
+                val uv = GLES20.glGetAttribLocation(imageCardProgram, "aTexCoord")
+                bindQuad(imageCardProgram, cardVertices, pos, uv)
+                GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+                unbindQuad(imageCardProgram, pos, uv)
+            }
+        }
+        GLES20.glDisable(GLES20.GL_BLEND)
     }
 
-    private fun drawStill(bitmap: Bitmap) {
-        if (bitmap.isRecycled) return
-        GLES20.glUseProgram(overlayProgram)
+    private fun drawFullscreenFrame() {
+        val frame = softwareFrame
+        if (frame == null || frame.isRecycled) return
+        GLES20.glDisable(GLES20.GL_BLEND)
+        GLES20.glUseProgram(fullscreenProgram)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, overlayTexture)
-        if (overlayUploaded !== bitmap) {
-            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
-            overlayUploaded = bitmap
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, frameTexture)
+        if (softwareFrameDirty) {
+            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, frame, 0)
+            softwareFrameDirty = false
         }
-        GLES20.glUniform1i(overlaySampler, 0)
-        GLES20.glEnableVertexAttribArray(overlayPosition)
-        GLES20.glVertexAttribPointer(overlayPosition, 2, GLES20.GL_FLOAT, false, 0, stillQuad)
-        GLES20.glEnableVertexAttribArray(overlayTexCoord)
-        GLES20.glVertexAttribPointer(overlayTexCoord, 2, GLES20.GL_FLOAT, false, 0, stillTex)
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(fullscreenProgram, "uTexture"), 0)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(fullscreenProgram, "uDim"), 1f)
+        drawFullscreenQuad(fullscreenProgram)
+    }
+
+    private fun drawFullscreenQuad(program: Int) {
+        val pos = GLES20.glGetAttribLocation(program, "aPosition")
+        val uv = GLES20.glGetAttribLocation(program, "aTexCoord")
+        fullscreenVertices.position(0)
+        GLES20.glEnableVertexAttribArray(pos)
+        GLES20.glVertexAttribPointer(pos, 2, GLES20.GL_FLOAT, false, 16, fullscreenVertices)
+        GLES20.glEnableVertexAttribArray(uv)
+        fullscreenVertices.position(2)
+        GLES20.glVertexAttribPointer(uv, 2, GLES20.GL_FLOAT, false, 16, fullscreenVertices)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-        GLES20.glDisableVertexAttribArray(overlayPosition)
-        GLES20.glDisableVertexAttribArray(overlayTexCoord)
+        GLES20.glDisableVertexAttribArray(pos)
+        GLES20.glDisableVertexAttribArray(uv)
+    }
+
+    private fun bindQuad(program: Int, vertices: FloatBuffer, pos: Int, uv: Int) {
+        vertices.position(0)
+        GLES20.glEnableVertexAttribArray(pos)
+        GLES20.glVertexAttribPointer(pos, 2, GLES20.GL_FLOAT, false, 16, vertices)
+        GLES20.glEnableVertexAttribArray(uv)
+        vertices.position(2)
+        GLES20.glVertexAttribPointer(uv, 2, GLES20.GL_FLOAT, false, 16, vertices)
+    }
+
+    private fun unbindQuad(@Suppress("UNUSED_PARAMETER") program: Int, pos: Int, uv: Int) {
+        GLES20.glDisableVertexAttribArray(pos)
+        GLES20.glDisableVertexAttribArray(uv)
     }
 
     /**
-     * The lyric strip, bottom-centre, with alpha over the video. The bitmap the
-     * caller paints is uploaded once per line rather than per frame.
+     * Size of the floating card. It stays below the lock-screen clock and above
+     * the lyrics area, never filling either band.
      */
-    private fun drawOverlay(bitmap: Bitmap) {
-        if (bitmap.isRecycled) return
-        val widthPx = viewWidth * overlayWidthFraction
-        val heightPx = widthPx * bitmap.height / bitmap.width
-        val left = (viewWidth - widthPx) / 2f
-        val right = left + widthPx
-        val centerY = viewHeight * overlayCenterY
-        val top = centerY - heightPx / 2f
-        val bottom = top + heightPx
+    private fun cardSide(): Float = min(viewWidth * 0.64f, viewHeight * 0.46f)
 
-        val x0 = left / viewWidth * 2f - 1f
-        val x1 = right / viewWidth * 2f - 1f
-        val yTop = 1f - top / viewHeight * 2f
-        val yBottom = 1f - bottom / viewHeight * 2f
-        overlayQuad.position(0)
-        overlayQuad.put(x0)
-        overlayQuad.put(yTop)
-        overlayQuad.put(x1)
-        overlayQuad.put(yTop)
-        overlayQuad.put(x0)
-        overlayQuad.put(yBottom)
-        overlayQuad.put(x1)
-        overlayQuad.put(yBottom)
-        overlayQuad.position(0)
+    /**
+     * Projects the card's four corners into clip space after the idle sway and
+     * gravity tilt. The perspective camera sits behind the card, so the nearer
+     * edge grows slightly as the card turns.
+     */
+    private fun projectCard(
+        out: FloatBuffer,
+        side: Float,
+        scale: Float,
+        offsetX: Float,
+        offsetY: Float,
+    ) {
+        val half = side * 0.5f * scale
+        val cx = viewWidth * 0.5f + offsetX * side
+        val cy = viewHeight * 0.56f + offsetY * side
+        val camDist = side * 3.2f
 
-        GLES20.glUseProgram(overlayProgram)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, overlayTexture)
-        if (overlayUploaded !== bitmap) {
-            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bitmap, 0)
-            overlayUploaded = bitmap
+        val cosY = kotlin.math.cos(poseYaw)
+        val sinY = kotlin.math.sin(poseYaw)
+        val cosX = kotlin.math.cos(posePitch)
+        val sinX = kotlin.math.sin(posePitch)
+        val cosZ = kotlin.math.cos(poseRoll)
+        val sinZ = kotlin.math.sin(poseRoll)
+
+        fun projectCorner(lx: Float, ly: Float): Pair<Float, Float> {
+            // Rotate around Y, then X, then Z; local z starts at zero.
+            val x1 = lx * cosY
+            val z1 = -lx * sinY
+            val y2 = ly * cosX - z1 * sinX
+            val z2 = ly * sinX + z1 * cosX
+            val x3 = x1 * cosZ - y2 * sinZ
+            val y3 = x1 * sinZ + y2 * cosZ
+            val persp = camDist / (camDist - z2)
+            val sx = cx + x3 * persp
+            val sy = cy + y3 * persp
+            return (sx / viewWidth * 2f - 1f) to (1f - sy / viewHeight * 2f)
         }
-        GLES20.glUniform1i(overlaySampler, 0)
-        GLES20.glEnable(GLES20.GL_BLEND)
-        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-        GLES20.glEnableVertexAttribArray(overlayPosition)
-        GLES20.glVertexAttribPointer(overlayPosition, 2, GLES20.GL_FLOAT, false, 0, overlayQuad)
-        GLES20.glEnableVertexAttribArray(overlayTexCoord)
-        GLES20.glVertexAttribPointer(overlayTexCoord, 2, GLES20.GL_FLOAT, false, 0, overlayTex)
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-        GLES20.glDisableVertexAttribArray(overlayPosition)
-        GLES20.glDisableVertexAttribArray(overlayTexCoord)
-        GLES20.glDisable(GLES20.GL_BLEND)
+
+        // Bottom-left, bottom-right, top-left, top-right; UV origin is top-left.
+        val bl = projectCorner(-half, half)
+        val br = projectCorner(half, half)
+        val tl = projectCorner(-half, -half)
+        val tr = projectCorner(half, -half)
+
+        out.position(0)
+        out.put(bl.first); out.put(bl.second); out.put(0f); out.put(1f)
+        out.put(br.first); out.put(br.second); out.put(1f); out.put(1f)
+        out.put(tl.first); out.put(tl.second); out.put(0f); out.put(0f)
+        out.put(tr.first); out.put(tr.second); out.put(1f); out.put(0f)
+        out.position(0)
     }
 
     fun release() {
         started = false
-        frameRendered = false
-        overlayUploaded = null
+        depthMode = false
+        videoVisible = false
+        videoFrameAvailable = false
         poster = null
+        backdrop = null
+        softwareFrame = null
+        posterDirty = true
+        backdropDirty = true
+        softwareFrameDirty = true
+        videoWidth = 0
+        videoHeight = 0
         runCatching { surfaceTexture?.setOnFrameAvailableListener(null) }
         videoSurface?.let { runCatching { it.release() } }
         videoSurface = null
@@ -417,19 +532,25 @@ internal class LiveWallpaperVideoRenderer(
         if (eglDisplay != EGL14.EGL_NO_DISPLAY) {
             runCatching { EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT) }
         }
-        if (videoTexture != 0 || overlayTexture != 0) {
-            GLES20.glDeleteTextures(2, intArrayOf(videoTexture, overlayTexture), 0)
+        if (videoTexture != 0 || coverTexture != 0 || frameTexture != 0 || backdropTexture != 0) {
+            GLES20.glDeleteTextures(
+                4,
+                intArrayOf(videoTexture, coverTexture, frameTexture, backdropTexture),
+                0,
+            )
             videoTexture = 0
-            overlayTexture = 0
+            coverTexture = 0
+            frameTexture = 0
+            backdropTexture = 0
         }
-        if (videoProgram != 0) {
-            GLES20.glDeleteProgram(videoProgram)
-            videoProgram = 0
+        for (program in intArrayOf(depthProgram, imageCardProgram, videoCardProgram, fullscreenProgram, shadowProgram)) {
+            if (program != 0) GLES20.glDeleteProgram(program)
         }
-        if (overlayProgram != 0) {
-            GLES20.glDeleteProgram(overlayProgram)
-            overlayProgram = 0
-        }
+        depthProgram = 0
+        imageCardProgram = 0
+        videoCardProgram = 0
+        fullscreenProgram = 0
+        shadowProgram = 0
         if (eglDisplay != EGL14.EGL_NO_DISPLAY && eglSurface != EGL14.EGL_NO_SURFACE) {
             EGL14.eglDestroySurface(eglDisplay, eglSurface)
         }
@@ -489,14 +610,8 @@ internal class LiveWallpaperVideoRenderer(
         private const val EGL_SWAP_BEHAVIOR = 0x3093
         private const val EGL_BUFFER_PRESERVED = 0x3094
 
-        private val QUAD_TEX = buffer(
-            floatArrayOf(
-                0f, 0f,
-                1f, 0f,
-                0f, 1f,
-                1f, 1f,
-            ),
-        )
+        /** Corner radius of the floating card, in half-card units. */
+        private const val CARD_RADIUS = 0.17f
 
         private fun buffer(data: FloatArray): FloatBuffer =
             ByteBuffer.allocateDirect(data.size * 4)
@@ -507,45 +622,113 @@ internal class LiveWallpaperVideoRenderer(
                     position(0)
                 }
 
-        private const val VIDEO_VERTEX_SHADER = """
-            uniform mat4 uTexMatrix;
-            uniform vec2 uCrop;
-            attribute vec4 aPosition;
-            attribute vec4 aTexCoord;
+        private const val FULLSCREEN_VERTEX_SHADER = """
+            attribute vec2 aPosition;
+            attribute vec2 aTexCoord;
             varying vec2 vTexCoord;
             void main() {
-                gl_Position = aPosition;
-                vec2 cropped = (aTexCoord.xy - 0.5) * uCrop + 0.5;
+                gl_Position = vec4(aPosition, 0.0, 1.0);
+                vTexCoord = aTexCoord;
+            }
+        """
+
+        private const val FULLSCREEN_FRAGMENT_SHADER = """
+            precision mediump float;
+            varying vec2 vTexCoord;
+            uniform sampler2D uTexture;
+            uniform float uDim;
+            void main() {
+                vec4 color = texture2D(uTexture, vTexCoord);
+                gl_FragColor = vec4(color.rgb * uDim, 1.0);
+            }
+        """
+
+        private const val SHADOW_VERTEX_SHADER = """
+            attribute vec2 aPosition;
+            attribute vec2 aTexCoord;
+            varying vec2 vUv;
+            void main() {
+                gl_Position = vec4(aPosition, 0.0, 1.0);
+                vUv = aTexCoord;
+            }
+        """
+
+        private const val SHADOW_FRAGMENT_SHADER = """
+            precision mediump float;
+            varying vec2 vUv;
+            uniform float uStrength;
+            void main() {
+                vec2 p = abs(vUv - 0.5) * 2.0;
+                float radius = 0.17;
+                vec2 q = p - (1.0 - radius);
+                float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+                float alpha = (1.0 - smoothstep(-0.35, 0.55, d)) * uStrength;
+                gl_FragColor = vec4(0.0, 0.0, 0.0, alpha);
+            }
+        """
+
+        private const val CARD_VERTEX_SHADER = """
+            attribute vec2 aPosition;
+            attribute vec2 aTexCoord;
+            uniform mat4 uTexMatrix;
+            uniform vec2 uCrop;
+            varying vec2 vUv;
+            varying vec2 vTexCoord;
+            void main() {
+                gl_Position = vec4(aPosition, 0.0, 1.0);
+                vUv = aTexCoord;
+                vec2 cropped = (aTexCoord - 0.5) * uCrop + 0.5;
                 vTexCoord = (uTexMatrix * vec4(cropped, 0.0, 1.0)).xy;
             }
         """
 
-        private const val VIDEO_FRAGMENT_SHADER = """
-            #extension GL_OES_EGL_image_external : require
+        private const val CARD_IMAGE_FRAGMENT_SHADER = """
             precision mediump float;
-            varying vec2 vTexCoord;
-            uniform samplerExternalOES uTexture;
-            void main() {
-                gl_FragColor = texture2D(uTexture, vTexCoord);
-            }
-        """
-
-        private const val OVERLAY_VERTEX_SHADER = """
-            attribute vec4 aPosition;
-            attribute vec4 aTexCoord;
-            varying vec2 vTexCoord;
-            void main() {
-                gl_Position = aPosition;
-                vTexCoord = aTexCoord.xy;
-            }
-        """
-
-        private const val OVERLAY_FRAGMENT_SHADER = """
-            precision mediump float;
+            varying vec2 vUv;
             varying vec2 vTexCoord;
             uniform sampler2D uTexture;
+            uniform float uRadius;
             void main() {
-                gl_FragColor = texture2D(uTexture, vTexCoord);
+                vec2 p = abs(vUv - 0.5) * 2.0;
+                vec2 q = p - (1.0 - uRadius);
+                float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uRadius;
+                float alpha = 1.0 - smoothstep(-0.012, 0.012, d);
+                if (alpha <= 0.001) discard;
+                vec4 color = texture2D(uTexture, vTexCoord);
+                gl_FragColor = vec4(color.rgb, color.a * alpha);
+            }
+        """
+
+        private const val CARD_VIDEO_VERTEX_SHADER = """
+            attribute vec2 aPosition;
+            attribute vec2 aTexCoord;
+            uniform mat4 uTexMatrix;
+            uniform vec2 uCrop;
+            varying vec2 vUv;
+            varying vec2 vTexCoord;
+            void main() {
+                gl_Position = vec4(aPosition, 0.0, 1.0);
+                vUv = aTexCoord;
+                vec2 cropped = (aTexCoord - 0.5) * uCrop + 0.5;
+                vTexCoord = (uTexMatrix * vec4(cropped, 0.0, 1.0)).xy;
+            }
+        """
+
+        private const val CARD_VIDEO_FRAGMENT_SHADER = """
+            #extension GL_OES_EGL_image_external : require
+            precision mediump float;
+            varying vec2 vUv;
+            varying vec2 vTexCoord;
+            uniform samplerExternalOES uTexture;
+            uniform float uRadius;
+            void main() {
+                vec2 p = abs(vUv - 0.5) * 2.0;
+                vec2 q = p - (1.0 - uRadius);
+                float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uRadius;
+                float alpha = 1.0 - smoothstep(-0.012, 0.012, d);
+                if (alpha <= 0.001) discard;
+                vec4 color = texture2D(uTexture, vTexCoord);
+                gl_FragColor = vec4(color.rgb, color.a * alpha);
             }
         """
     }

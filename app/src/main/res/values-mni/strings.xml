@@ -1709,4 +1709,5 @@
     <string name="fetching_offline_covers">ꯐꯦꯆꯤꯡ ꯇꯧꯕꯥ...</string>
     <string name="offline_covers_blocked">ꯍꯧꯖꯤꯛ ꯅꯦꯇꯋꯥꯔꯛ ꯑꯁꯤ ꯀꯦꯅꯚꯥꯁ ꯗꯥꯎꯅꯂꯣꯗ ꯇꯧꯕꯥ ꯌꯥꯍꯜꯂꯣꯏ꯫</string>
     <string name="offline_covers_done">ꯁꯦꯚ ꯇꯧꯔꯕꯥ %1$d ꯀꯚꯔ ꯇꯧꯏ, %2$d ꯍꯥꯟꯅꯅꯥ ꯂꯩꯔꯦ, %3$d ꯁꯣꯌꯗꯅꯥ ꯂꯩꯔꯦ</string>
+    <string name="spotify_sign_in_again">আবার সাইন ইন করুন</string>
 </resources>

@@ -1963,4 +1963,5 @@
     <string name="fetching_offline_covers">लाया जा रहा है...</string>
     <string name="offline_covers_blocked">अब कैनवास डाउनलोड के लिए नेटवर्क की अनुमति नहीं है</string>
     <string name="offline_covers_done">%1$d कवर सहेजे गए, %2$d पहले से मौजूद है, %3$d विफल</string>
+    <string name="spotify_sign_in_again">पुनः साइन इन करें</string>
 </resources>

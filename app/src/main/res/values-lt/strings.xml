@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Gaunama…</string>
     <string name="offline_covers_blocked">Dabar tinklas neleidžiamas drobės atsisiuntimui</string>
     <string name="offline_covers_done">Išsaugoti %1$d viršeliai, %2$d jau yra, %3$d nepavyko</string>
+    <string name="spotify_sign_in_again">Prisijunkite dar kartą</string>
 </resources>

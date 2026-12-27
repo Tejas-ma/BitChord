@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Атрыманне...</string>
     <string name="offline_covers_blocked">Зараз сетка недазволена спампоўваць канвы</string>
     <string name="offline_covers_done">Захавана %1$d вокладкі, %2$d ужо ёсць, %3$d не атрымалася</string>
+    <string name="spotify_sign_in_again">Увайдзіце яшчэ раз</string>
 </resources>

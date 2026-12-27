@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Sækir…</string>
     <string name="offline_covers_blocked">Netkerfi er ekki leyft fyrir niðurhal á striga núna</string>
     <string name="offline_covers_done">Vistað %1$d forsíður, %2$d þegar til staðar, %3$d mistókst</string>
+    <string name="spotify_sign_in_again">Skráðu þig inn aftur</string>
 </resources>

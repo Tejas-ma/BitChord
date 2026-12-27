@@ -76,7 +76,8 @@ internal fun MobileThemeChoicePage() {
     val choose: (String) -> Unit = { id ->
         scope.launch {
             try {
-                val tokens = MobileThemeStore.select(id, MobileThemeStore.networkAllowed())
+                // Tapping a theme is a manual request: allowed on metered data.
+                val tokens = MobileThemeStore.select(id, allowMetered = true)
                 message = when {
                     id.isBlank() -> null
                     else -> tokens?.name ?: context.getString(R.string.mobile_theme_import_failed)
@@ -93,7 +94,8 @@ internal fun MobileThemeChoicePage() {
     val retry: () -> Unit = {
         scope.launch {
             try {
-                MobileThemeStore.refresh(MobileThemeStore.networkAllowed())
+                // "Check for new themes" is manual, so it is allowed on metered data.
+                MobileThemeStore.refresh(allowMetered = true)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Throwable) {

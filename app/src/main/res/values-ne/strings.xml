@@ -1709,4 +1709,5 @@
     <string name="fetching_offline_covers">ल्याउँदै...</string>
     <string name="offline_covers_blocked">क्यानभास डाउनलोडहरूका लागि अहिले नेटवर्कलाई अनुमति छैन</string>
     <string name="offline_covers_done">सुरक्षित %1$d कभरहरू, %2$d पहिले नै अवस्थित, %3$d असफल</string>
+    <string name="spotify_sign_in_again">फेरि साइन इन गर्नुहोस्</string>
 </resources>

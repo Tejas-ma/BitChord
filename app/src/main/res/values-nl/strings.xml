@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Ophalen…</string>
     <string name="offline_covers_blocked">Netwerk is nu niet toegestaan ​​voor canvasdownloads</string>
     <string name="offline_covers_done">%1$d covers opgeslagen, %2$d al aanwezig, %3$d mislukt</string>
+    <string name="spotify_sign_in_again">Meld u opnieuw aan</string>
 </resources>

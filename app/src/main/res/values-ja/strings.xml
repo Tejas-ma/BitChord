@@ -1935,4 +1935,5 @@
     <string name="fetching_offline_covers">取得中…</string>
     <string name="offline_covers_blocked">現在、ネットワークではキャンバスのダウンロードが許可されていません</string>
     <string name="offline_covers_done">%1$d 個のカバーを保存しました、%2$d 個はすでに存在します、%3$d 個は失敗しました</string>
+    <string name="spotify_sign_in_again">再度サインインしてください</string>
 </resources>

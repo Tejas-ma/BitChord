@@ -2007,4 +2007,5 @@
     <string name="fetching_offline_covers">Получение…</string>
     <string name="offline_covers_blocked">Сеть теперь недоступна для загрузки холста.</string>
     <string name="offline_covers_done">Сохранено %1$d обложек, %2$d уже присутствует, %3$d не удалось</string>
+    <string name="spotify_sign_in_again">Войдите снова</string>
 </resources>

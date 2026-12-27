@@ -13,6 +13,9 @@ import com.music.bitchord.data.Http
 import com.music.bitchord.data.settings.AppSettings
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -71,6 +74,13 @@ object SpotifyToken {
     @Volatile private var cachedClientToken: String? = null
     @Volatile private var clientTokenExpiresAtMs = 0L
 
+    /**
+     * True when a saved Spotify session exists but no token could be minted
+     * from it — the listener needs to sign in again (or paste a fresh cookie).
+     */
+    private val _needsSignIn = MutableStateFlow(false)
+    val needsSignIn: StateFlow<Boolean> = _needsSignIn.asStateFlow()
+
     private data class SessionInfo(val clientVersion: String, val deviceId: String)
     private data class HarvestedToken(val token: String, val expiresAt: Long, val clientId: String?)
 
@@ -84,6 +94,7 @@ object SpotifyToken {
         cachedClientId = null
         cachedClientToken = null
         clientTokenExpiresAtMs = 0L
+        _needsSignIn.value = false
     }
 
     /**
@@ -99,30 +110,46 @@ object SpotifyToken {
      */
     suspend fun accessToken(): String? {
         val cookie = AppSettings.spotifySpdcToken.value
-        if (cookie.isBlank()) return null
+        if (cookie.isBlank()) {
+            _needsSignIn.value = false
+            return null
+        }
 
         val now = System.currentTimeMillis()
-        cachedAccessToken?.let { if (now < accessTokenExpiresAtMs - 30_000) return it }
+        cachedAccessToken?.let {
+            if (now < accessTokenExpiresAtMs - 30_000) {
+                _needsSignIn.value = false
+                return it
+            }
+        }
 
         return harvestMutex.withLock {
             val stillNow = System.currentTimeMillis()
-            cachedAccessToken?.let { if (stillNow < accessTokenExpiresAtMs - 30_000) return@withLock it }
+            cachedAccessToken?.let {
+                if (stillNow < accessTokenExpiresAtMs - 30_000) {
+                    _needsSignIn.value = false
+                    return@withLock it
+                }
+            }
 
             val context = appContext
             if (context == null) {
                 Log.w(TAG, "SpotifyToken.init was never called; no context for the harvest")
+                _needsSignIn.value = true
                 return@withLock null
             }
 
             val harvested = withContext(Dispatchers.Main) { harvestViaWebView(context, cookie) }
             if (harvested == null) {
                 Log.w(TAG, "token harvest failed or timed out")
+                _needsSignIn.value = true
                 return@withLock null
             }
 
             cachedAccessToken = harvested.token
             accessTokenExpiresAtMs = harvested.expiresAt
             harvested.clientId?.let { cachedClientId = it }
+            _needsSignIn.value = false
             Log.d(TAG, "harvested access token, good until ${java.util.Date(harvested.expiresAt)}")
             harvested.token
         }

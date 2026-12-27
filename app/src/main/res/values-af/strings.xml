@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Haal tans …</string>
     <string name="offline_covers_blocked">Netwerk word nie nou toegelaat vir skilderdoekaflaaie nie</string>
     <string name="offline_covers_done">%1$d omslae gestoor, %2$d reeds teenwoordig, %3$d het misluk</string>
+    <string name="spotify_sign_in_again">Meld weer aan</string>
 </resources>

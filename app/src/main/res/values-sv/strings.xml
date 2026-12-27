@@ -1784,4 +1784,5 @@
     <string name="fetching_offline_covers">Hämtar...</string>
     <string name="offline_covers_blocked">Nätverk är inte tillåtet för canvas-nedladdningar nu</string>
     <string name="offline_covers_done">Sparade %1$d omslag, %2$d finns redan, %3$d misslyckades</string>
+    <string name="spotify_sign_in_again">Logga in igen</string>
 </resources>

@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Se preia…</string>
     <string name="offline_covers_blocked">Rețeaua nu este permisă pentru descărcări de pânză acum</string>
     <string name="offline_covers_done">Au fost salvate %1$d coperți, %2$d deja prezente, %3$d nu au reușit</string>
+    <string name="spotify_sign_in_again">Conectați-vă din nou</string>
 </resources>

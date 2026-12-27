@@ -1709,4 +1709,5 @@
     <string name="fetching_offline_covers">పొందుతోంది...</string>
     <string name="offline_covers_blocked">ఇప్పుడు కాన్వాస్ డౌన్‌లోడ్‌ల కోసం నెట్‌వర్క్ అనుమతించబడదు</string>
     <string name="offline_covers_done">%1$d కవర్లు సేవ్ చేయబడ్డాయి, %2$d ఇప్పటికే ఉన్నాయి, %3$d విఫలమైంది</string>
+    <string name="spotify_sign_in_again">మళ్లీ సైన్ ఇన్ చేయండి</string>
 </resources>

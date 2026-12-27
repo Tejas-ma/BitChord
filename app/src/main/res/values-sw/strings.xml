@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Inaleta...</string>
     <string name="offline_covers_blocked">Mtandao hauruhusiwi kwa upakuaji wa turubai sasa</string>
     <string name="offline_covers_done">Majalada %1$d yamehifadhiwa, %2$d tayari yapo, %3$d yameshindwa</string>
+    <string name="spotify_sign_in_again">Ingia tena</string>
 </resources>

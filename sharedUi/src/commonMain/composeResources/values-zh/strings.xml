@@ -319,4 +319,5 @@
     <string name="mix_view_seconds">%1$d秒</string>
     <string name="mix_view_bpm">%1$d bpm</string>
     <string name="automix_overview_unavailable">没有Automix混音过渡</string>
+    <string name="video_unavailable">视频不可用</string>
 </resources>

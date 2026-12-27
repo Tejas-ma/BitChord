@@ -2009,4 +2009,5 @@
     <string name="fetching_offline_covers">Abrufen…</string>
     <string name="offline_covers_blocked">Das Netzwerk ist derzeit für Canvas-Downloads nicht zulässig</string>
     <string name="offline_covers_done">%1$d Cover gespeichert, %2$d bereits vorhanden, %3$d fehlgeschlagen</string>
+    <string name="spotify_sign_in_again">Melden Sie sich erneut an</string>
 </resources>

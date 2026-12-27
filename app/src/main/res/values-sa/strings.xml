@@ -1709,4 +1709,5 @@
     <string name="fetching_offline_covers">आनयन्...</string>
     <string name="offline_covers_blocked">इदानीं कैनवास-अवलोकनार्थं संजालस्य अनुमतिः नास्ति</string>
     <string name="offline_covers_done">रक्षितः %1$d आच्छादयति, %2$d पूर्वमेव उपस्थितः, %3$d विफलः</string>
+    <string name="spotify_sign_in_again">पुनः प्रवेशं कुर्वन्तु</string>
 </resources>

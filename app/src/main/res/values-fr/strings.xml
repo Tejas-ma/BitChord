@@ -1969,4 +1969,5 @@
     <string name="fetching_offline_covers">Récupération…</string>
     <string name="offline_covers_blocked">Le réseau n\'est pas autorisé pour les téléchargements de toiles pour le moment</string>
     <string name="offline_covers_done">%1$d couvertures enregistrées, %2$d déjà présentes, %3$d échecs</string>
+    <string name="spotify_sign_in_again">Connectez-vous à nouveau</string>
 </resources>

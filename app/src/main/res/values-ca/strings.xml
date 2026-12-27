@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">S\'està obtenint…</string>
     <string name="offline_covers_blocked">Ara no es permet la baixada de llenços a la xarxa</string>
     <string name="offline_covers_done">S\'han desat %1$d portades, %2$d ja està present, %3$d ha fallat</string>
+    <string name="spotify_sign_in_again">Torna a iniciar la sessió</string>
 </resources>

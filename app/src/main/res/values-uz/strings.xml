@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Yuklanmoqda…</string>
     <string name="offline_covers_blocked">Tarmoqqa endi kanvas yuklab olishga ruxsat berilmagan</string>
     <string name="offline_covers_done">Saqlangan %1$d ta muqova, %2$d allaqachon mavjud, %3$d ta fayl bajarilmadi</string>
+    <string name="spotify_sign_in_again">Qaytadan kiring</string>
 </resources>

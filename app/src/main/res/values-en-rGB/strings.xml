@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Fetching…</string>
     <string name="offline_covers_blocked">Network is not allowed for canvas downloads now</string>
     <string name="offline_covers_done">Saved %1$d covers, %2$d already present, %3$d failed</string>
+    <string name="spotify_sign_in_again">Sign in again</string>
 </resources>

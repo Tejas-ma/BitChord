@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Ilanda...</string>
     <string name="offline_covers_blocked">Inethiwekhi ayivunyelwe ukulandwa kwekhanvasi manje</string>
     <string name="offline_covers_done">Kulondoloziwe amakhava %1$d , %2$d asevele akhona, %3$d ahlulekile</string>
+    <string name="spotify_sign_in_again">Ngena ngemvume futhi</string>
 </resources>

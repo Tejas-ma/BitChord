@@ -289,9 +289,24 @@ object MobileThemeStore {
         return MobileThemes.parse(text)?.let(MobileThemes::enforceReadableText)
     }
 
-    /** One GET, or null when the connection is not allowed to be used. */
+    /**
+     * One GET, or null when the connection is not allowed to be used or the
+     * request failed. Every failure is recorded separately: a blocked
+     * connection, an HTTP status with its code, and an exception each leave
+     * their own readable line in [lastError].
+     *
+     * [allowMetered] is a manual request from the user: it bypasses both the
+     * metered check and Data Saver, so "Check for new themes" works on mobile
+     * data when the user asks for it. Automatic work passes `false`.
+     */
     private fun fetch(url: String, allowMetered: Boolean): String? {
-        if (!allowMetered && !networkAllowed()) return null
+        if (!allowMetered) {
+            val blocked = networkBlockReason()
+            if (blocked != null) {
+                recordError("fetch", java.io.IOException(blocked))
+                return null
+            }
+        }
         return try {
             Http.client.newCall(Request.Builder().url(url).build()).execute().use { response ->
                 if (response.isSuccessful) {
@@ -309,14 +324,21 @@ object MobileThemeStore {
         }
     }
 
+    /** Why automatic downloads may not use this connection, or null when they may. */
+    private fun networkBlockReason(): String? = runCatching {
+        when {
+            AppSettings.dataSaverEnabled.value -> "Data Saver is on; downloads blocked"
+            AppSettings.meteredConnection.value == true -> "metered connection; downloads blocked"
+            else -> null
+        }
+    }.getOrDefault("network settings unavailable")
+
     /**
-     * Whether a download may spend this connection. Reads the same two
-     * settings the rest of the app gates on: a metered connection and Data
-     * Saver. Cached themes never ask.
+     * Whether an automatic download may spend this connection. Reads the same
+     * two settings the rest of the app gates on: a metered connection and Data
+     * Saver. Cached themes never ask, and a manual refresh bypasses this.
      */
-    fun networkAllowed(): Boolean = runCatching {
-        AppSettings.meteredConnection.value != true && !AppSettings.dataSaverEnabled.value
-    }.getOrDefault(false)
+    fun networkAllowed(): Boolean = networkBlockReason() == null
 
     /** True when [id] is already on the device, so it can be used offline. */
     fun isCached(id: String): Boolean = runCatching {

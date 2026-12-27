@@ -1920,4 +1920,5 @@
     <string name="fetching_offline_covers">Getiriliyor…</string>
     <string name="offline_covers_blocked">Artık tuval indirmeleri için ağa izin verilmiyor</string>
     <string name="offline_covers_done">%1$d kapak kaydedildi, %2$d zaten mevcut, %3$d başarısız oldu</string>
+    <string name="spotify_sign_in_again">Tekrar oturum açın</string>
 </resources>

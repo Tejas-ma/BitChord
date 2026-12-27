@@ -109,6 +109,8 @@ fun BrowseActionsMenu(
     modifier: Modifier = Modifier,
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
+    /** Start (or join) a Listen together room and queue this release; null where not offered. */
+    onListenTogether: (() -> Unit)? = null,
     onAddToPlaylists: (() -> Unit)? = null,
     /** Null where the menu was opened from the page it would navigate to. */
     onOpen: (() -> Unit)? = null,
@@ -231,6 +233,15 @@ fun BrowseActionsMenu(
                 stringResource(R.string.add_to_queue),
                 onClick = onAddToQueue,
             )
+            if (target.type == BrowseType.PLAYLIST || target.type == BrowseType.ALBUM) {
+                onListenTogether?.let { listen ->
+                    ActionRow(
+                        icon = SfIcons.Groups,
+                        label = stringResource(R.string.listen_together),
+                        onClick = listen,
+                    )
+                }
+            }
             onDownloadAll?.let { download ->
                 // Saying which of the three it is, rather than offering the same row
                 // whatever the state — this is where a release is asked for now that

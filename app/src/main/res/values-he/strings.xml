@@ -1973,4 +1973,5 @@
     <string name="fetching_offline_covers">מַקסִים…</string>
     <string name="offline_covers_blocked">הרשת אינה מותרת כעת להורדות בד</string>
     <string name="offline_covers_done">שמירת %1$d כיסויים, %2$d כבר קיים, %3$d נכשלו</string>
+    <string name="spotify_sign_in_again">היכנס שוב</string>
 </resources>

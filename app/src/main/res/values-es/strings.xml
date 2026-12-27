@@ -1940,4 +1940,5 @@
     <string name="fetching_offline_covers">Atractivo…</string>
     <string name="offline_covers_blocked">La red no está permitida para descargas de lienzos ahora</string>
     <string name="offline_covers_done">%1$d portadas guardadas, %2$d ya están presentes, %3$d falló</string>
+    <string name="spotify_sign_in_again">Iniciar sesión nuevamente</string>
 </resources>

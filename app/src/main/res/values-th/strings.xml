@@ -1940,4 +1940,5 @@
     <string name="fetching_offline_covers">กำลังดึงข้อมูล...</string>
     <string name="offline_covers_blocked">ไม่อนุญาตให้ใช้เครือข่ายสำหรับการดาวน์โหลด Canvas ในขณะนี้</string>
     <string name="offline_covers_done">บันทึก %1$d ปกแล้ว มี %2$d อยู่แล้ว %3$d ล้มเหลว</string>
+    <string name="spotify_sign_in_again">ลงชื่อเข้าใช้อีกครั้ง</string>
 </resources>

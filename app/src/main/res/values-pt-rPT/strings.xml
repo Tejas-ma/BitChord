@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Procurando…</string>
     <string name="offline_covers_blocked">A rede não é permitida para downloads de ecrãs agora</string>
     <string name="offline_covers_done">%1$d capas guardadas, %2$d já presentes, %3$d falhou</string>
+    <string name="spotify_sign_in_again">Faça login novamente</string>
 </resources>

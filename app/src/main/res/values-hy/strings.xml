@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Բերվում է…</string>
     <string name="offline_covers_blocked">Ցանցն այժմ թույլատրված չէ կտավների ներբեռնման համար</string>
     <string name="offline_covers_done">Պահված է %1$d շապիկ, %2$d արդեն առկա է, %3$d ձախողվեց</string>
+    <string name="spotify_sign_in_again">Նորից մուտք գործեք</string>
 </resources>

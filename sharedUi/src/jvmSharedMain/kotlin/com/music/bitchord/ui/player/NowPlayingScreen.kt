@@ -1085,6 +1085,7 @@ fun NowPlayingScreen(
     }
     // Whether the picture has a frame on screen; the still frame shows until then.
     var videoRendered by remember(song.videoId) { mutableStateOf(false) }
+    val videoUnavailable by PlayerPlatform.host.musicVideoUnavailable.collectAsStateWithLifecycle()
     // The picture's shape, read only at layout (see the sleeve's card rect), so
     // a new aspect re-lays the sleeve out without recomposing the player.
     val videoAspectState = PlayerPlatform.host.musicVideoAspect.collectAsStateWithLifecycle()
@@ -2593,7 +2594,17 @@ fun NowPlayingScreen(
                                             }
                                             .background(Color.Black),
                                     ) {
-                                        if (!videoRendered) VideoLoadingBackdrop(Modifier.fillMaxSize())
+                                        if (!videoRendered) {
+                                            if (videoUnavailable) {
+                                                VideoUnavailableBackdrop(
+                                                    artRequest = art.request,
+                                                    onRetry = { PlayerPlatform.host.retryMusicVideo() },
+                                                    modifier = Modifier.fillMaxSize(),
+                                                )
+                                            } else {
+                                                VideoLoadingBackdrop(Modifier.fillMaxSize())
+                                            }
+                                        }
                                         MusicVideoSurface(
                                             videoId = song.videoId,
                                             fit = !squareVideo,
@@ -4221,14 +4232,25 @@ fun NowPlayingScreen(
                                             translationX = swipeSettle.value * (1f - p())
                                         },
                                 ) {
-                                    // Black with a spinner under the picture until
-                                    // its first frame lands.
+                                    // Cover art with Retry if the picture failed;
+                                    // otherwise black with a spinner until its
+                                    // first frame lands.
                                     if (!videoRendered) {
-                                        VideoLoadingBackdrop(
-                                            Modifier
-                                                .fillMaxSize()
-                                                .clip(RoundedCornerShape(10.dp)),
-                                        )
+                                        if (videoUnavailable) {
+                                            VideoUnavailableBackdrop(
+                                                artRequest = art.request,
+                                                onRetry = { PlayerPlatform.host.retryMusicVideo() },
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .clip(RoundedCornerShape(10.dp)),
+                                            )
+                                        } else {
+                                            VideoLoadingBackdrop(
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .clip(RoundedCornerShape(10.dp)),
+                                            )
+                                        }
                                     }
                                     MusicVideoSurface(
                                         videoId = song.videoId,

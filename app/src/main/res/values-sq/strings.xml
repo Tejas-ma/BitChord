@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Po merr…</string>
     <string name="offline_covers_blocked">Rrjeti nuk lejohet për shkarkime të kanavacës tani</string>
     <string name="offline_covers_done">%1$d kopertina të ruajtura, %2$d tashmë të pranishme, %3$d dështoi</string>
+    <string name="spotify_sign_in_again">Hyni përsëri</string>
 </resources>

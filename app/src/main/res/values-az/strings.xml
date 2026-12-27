@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Alınır...</string>
     <string name="offline_covers_blocked">İndi kətan yükləmələri üçün şəbəkəyə icazə verilmir</string>
     <string name="offline_covers_done">Saxlanılan %1$d örtük, %2$d artıq mövcuddur, %3$d alınmadı</string>
+    <string name="spotify_sign_in_again">Yenidən daxil olun</string>
 </resources>

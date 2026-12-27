@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Notiek ienešana…</string>
     <string name="offline_covers_blocked">Tīkls pašlaik nav atļauts kanvas lejupielādei</string>
     <string name="offline_covers_done">Saglabāti %1$d vāki, %2$d jau ir, %3$d neizdevās</string>
+    <string name="spotify_sign_in_again">Pierakstieties vēlreiz</string>
 </resources>

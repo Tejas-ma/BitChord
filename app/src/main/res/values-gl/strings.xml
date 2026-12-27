@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Buscando…</string>
     <string name="offline_covers_blocked">Agora non se permite a rede para as descargas de lenzos</string>
     <string name="offline_covers_done">Gardáronse %1$d portadas, %2$d xa presentes, %3$d fallou</string>
+    <string name="spotify_sign_in_again">Inicia sesión de novo</string>
 </resources>

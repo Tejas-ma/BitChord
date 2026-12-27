@@ -28,11 +28,15 @@ import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import com.music.bitchord.sharedui.resources.retry
+import com.music.bitchord.sharedui.resources.video_unavailable
 import androidx.compose.material3.MaterialTheme
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.video_quality
@@ -110,6 +114,7 @@ internal fun FullscreenVideoPlayer(
         }
     }
 
+    val unavailable by PlayerPlatform.host.musicVideoUnavailable.collectAsStateWithLifecycle()
     val currentSeekDoubleTap = rememberUpdatedState(onSeekDoubleTap)
     Box(
         modifier = modifier
@@ -124,8 +129,19 @@ internal fun FullscreenVideoPlayer(
                 )
             },
     ) {
-        // Black with a spinner until the picture's first frame lands.
-        if (!rendered) VideoLoadingBackdrop(Modifier.fillMaxSize())
+        // Black with a spinner until the picture's first frame lands; if the
+        // picture failed or timed out, the cover and a Retry button stand in.
+        if (!rendered) {
+            if (unavailable) {
+                VideoUnavailableBackdrop(
+                    artRequest = artRequest,
+                    onRetry = { PlayerPlatform.host.retryMusicVideo() },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                VideoLoadingBackdrop(Modifier.fillMaxSize())
+            }
+        }
         MusicVideoSurface(
             videoId = song.videoId,
             fit = true,
@@ -218,6 +234,43 @@ internal fun FullscreenVideoPlayer(
                 ) {
                     scrubber()
                 }
+            }
+        }
+    }
+}
+
+/**
+ * What stands in for a music video after it failed or timed out: the normal
+ * cover art, with "Video unavailable" and a Retry button. The audio keeps
+ * playing underneath.
+ */
+@Composable
+internal fun VideoUnavailableBackdrop(
+    artRequest: ImageRequest,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+        AsyncImage(
+            model = artRequest,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .background(Color.Black.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.video_unavailable),
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(Modifier.height(6.dp))
+            TextButton(onClick = onRetry) {
+                Text(text = stringResource(Res.string.retry), color = Color.White)
             }
         }
     }

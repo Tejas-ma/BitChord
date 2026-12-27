@@ -184,6 +184,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // Custom PNG/GIF title logos: read before the first album or playlist page
         // draws its header, so a set logo is there on the first frame.
         com.music.bitchord.data.TitleLogoStore.init(this)
+        // Custom looping cover videos for playlists and albums.
+        com.music.bitchord.data.PlaylistCoverVideoStore.init(this)
         // The durable scrobble queue: it has to be open before the first listen
         // can be accepted, and delivery starts from the flush below.
         ScrobbleRetry.install(this)

@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">ලබා ගනිමින්...</string>
     <string name="offline_covers_blocked">දැන් කැන්වස් බාගැනීම් සඳහා ජාලයට අවසර නැත</string>
     <string name="offline_covers_done">සුරකින ලද ආවරණ %1$d , %2$d දැනටමත් පවතී, %3$d අසාර්ථක විය</string>
+    <string name="spotify_sign_in_again">නැවත පුරන්න</string>
 </resources>

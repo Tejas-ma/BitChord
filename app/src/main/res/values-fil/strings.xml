@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Kinukuha…</string>
     <string name="offline_covers_blocked">Hindi pinapayagan ang network para sa mga pag-download ng canvas ngayon</string>
     <string name="offline_covers_done">Nai-save ang %1$d cover, %2$d ang naroroon na, %3$d ang nabigo</string>
+    <string name="spotify_sign_in_again">Mag-sign in muli</string>
 </resources>

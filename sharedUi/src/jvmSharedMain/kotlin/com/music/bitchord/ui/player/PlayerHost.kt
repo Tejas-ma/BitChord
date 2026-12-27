@@ -88,6 +88,12 @@ interface PlayerHost {
     /** Whether [videoId] shows its picture, rather than playing as audio by the listener's choice. */
     fun showsMusicVideoPicture(videoId: String): Boolean = true
 
+    /** True when the playing music video failed or timed out and needs a retry. */
+    val musicVideoUnavailable: StateFlow<Boolean> get() = NeverVideoUnavailable
+
+    /** Refetch the stream and try the music video picture again. */
+    fun retryMusicVideo() = Unit
+
     /** The playing music video's width over its height. */
     val musicVideoAspect: StateFlow<Float> get() = DefaultVideoAspect
 
@@ -201,6 +207,7 @@ private val NoCast = MutableStateFlow(CastUi())
 private val DefaultVideoAspect = MutableStateFlow(16f / 9f)
 
 private val NoVideoQuality = MutableStateFlow(MusicVideoQualityUi())
+private val NeverVideoUnavailable = MutableStateFlow(false)
 
 /** What the video quality box draws — the web player's VideoQuality, by the same rules. */
 data class MusicVideoQualityUi(

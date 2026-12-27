@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">កំពុងទៅយក...</string>
     <string name="offline_covers_blocked">បណ្តាញមិនត្រូវបានអនុញ្ញាតសម្រាប់ការទាញយកផ្ទាំងក្រណាត់ឥឡូវនេះទេ។</string>
     <string name="offline_covers_done">បានរក្សាទុកគម្រប %1$d , %2$d មានវត្តមានរួចហើយ %3$d បានបរាជ័យ</string>
+    <string name="spotify_sign_in_again">ចូលម្តងទៀត</string>
 </resources>

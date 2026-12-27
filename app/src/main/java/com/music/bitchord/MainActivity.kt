@@ -136,6 +136,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.music.bitchord.auth.DiscordLoginScreen
 import com.music.bitchord.auth.SpotifyLoginScreen
@@ -225,6 +227,8 @@ import com.music.bitchord.ui.screens.SpotifyCanvasAuthScreen
 import com.music.bitchord.ui.screens.SpotifyLibraryScreen
 import com.music.bitchord.data.PlaylistCover
 import com.music.bitchord.data.PlaylistCoverStore
+import com.music.bitchord.data.PlaylistCoverVideoStore
+import com.music.bitchord.playback.toPartyTrack
 import com.music.bitchord.data.TitleLogoStore
 import com.music.bitchord.data.spotify.LocalPlaylist
 import java.io.File
@@ -1725,8 +1729,12 @@ private fun BitChordApp(
             // The write itself lives in a helper: this composable is close to
             // the JVM's 64 KB method limit, and every branch left inside it is
             // bytecode spent on something that does not touch composition.
-            if (applyCustomCover(key, source) != null) {
-                Toast.makeText(context, context.getString(R.string.failed), Toast.LENGTH_SHORT).show()
+            applyCustomCover(key, source)?.let { failure ->
+                Toast.makeText(
+                    context,
+                    failure.message ?: context.getString(R.string.failed),
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
         }
     }
@@ -1738,7 +1746,7 @@ private fun BitChordApp(
         if (uri != null && key != null) applyPlaylistCover(key, uri.toString())
     }
     val playlistCoverContentPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent(),
+        ActivityResultContracts.OpenDocument(),
     ) { uri ->
         val key = pendingPlaylistCoverKey
         pendingPlaylistCoverKey = null
@@ -6214,8 +6222,12 @@ private fun BitChordApp(
             val storedCover = remember(coverTargetKey, playlistCovers) {
                 storedCoverFor(coverTargetKey, playlistCovers)
             }
+            val coverVideos by PlaylistCoverVideoStore.videos.collectAsStateWithLifecycle()
+            val storedVideo = remember(coverTargetKey, coverVideos) {
+                coverTargetKey?.let(PlaylistCoverVideoStore::videoFor)
+            }
             val hasCustomCover = localPlaylistForCover?.customCoverPath
-                ?.let { File(it).isFile } == true || storedCover != null
+                ?.let { File(it).isFile } == true || storedCover != null || storedVideo != null
             // A title logo is a second, independent overlay: keyed by the same
             // collection id the release page looks it up with.
             val titleLogoKey = remember(target.browseId, target.type) {
@@ -6255,6 +6267,41 @@ private fun BitChordApp(
                 startRenaming = browseRenameInSheet,
                 onPlayNext = act(playSongsNext),
                 onAddToQueue = act(addSongsToQueue),
+                onListenTogether = {
+                    browseActions = null
+                    if (!signedIn) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.listen_together_sign_in_footer),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                        navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
+                    } else {
+                        withBrowseSongs(target) { songs ->
+                            if (songs.isEmpty()) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.no_tracks_here),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                                return@withBrowseSongs
+                            }
+                            scope.launch {
+                                listenTogetherWithSongs(context, songs)
+                                    .onSuccess {
+                                        navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
+                                    }
+                                    .onFailure { failure ->
+                                        Toast.makeText(
+                                            context,
+                                            failure.message ?: context.getString(R.string.failed),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    }
+                            }
+                        }
+                    }
+                },
                 onPlay = act { songs ->
                     QueueShuffle.disableForNextQueue()
                     play(songs, 0)
@@ -6372,13 +6419,12 @@ private fun BitChordApp(
                             ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context)
                         ) {
                             playlistCoverPicker.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
                             )
                         } else {
                             // The system picker is not on every 13+ device; the
-                            // document picker is the same one-image flow when
-                            // it is missing.
-                            playlistCoverContentPicker.launch("image/*")
+                            // document picker takes images and videos when it is missing.
+                            playlistCoverContentPicker.launch(arrayOf("image/*", "video/*"))
                         }
                     }
                 },
@@ -7742,7 +7788,21 @@ private fun storedCoverFor(key: String?, covers: Map<String, PlaylistCover>): Pl
  * registry under the album namespace, keyed by the same browse id its page
  * reads. A local playlist keeps its own copy of both fields as well.
  */
-private suspend fun applyCustomCover(key: String, source: String): Throwable? =
+private suspend fun applyCustomCover(key: String, source: String): Throwable? {
+    if (PlaylistCoverVideoStore.isVideoSource(source)) {
+        val result = PlaylistCoverVideoStore.setVideo(key, source)
+        if (result.isFailure) return result.exceptionOrNull()
+        // A video replaces any still cover, so home and library cards keep
+        // the normal artwork instead of an old custom image.
+        removeImageCover(key)
+        return null
+    }
+    val imageFailure = applyImageCover(key, source)
+    if (imageFailure == null) PlaylistCoverVideoStore.removeVideo(key)
+    return imageFailure
+}
+
+private suspend fun applyImageCover(key: String, source: String): Throwable? =
     if (PlaylistCoverStore.isAlbumKey(key)) {
         PlaylistCoverStore.setAlbumCover(PlaylistCoverStore.albumIdOf(key), source).exceptionOrNull()
     } else {
@@ -7756,6 +7816,29 @@ private suspend fun applyCustomCover(key: String, source: String): Throwable? =
         }
     }
 
+/**
+ * Starts a Listen together room (when not already in one) and queues every
+ * track of the release, including tracks behind continuation pages — the
+ * caller hands in the complete list from [MainViewModel.collectSongs].
+ *
+ * The socket opens asynchronously after [ListenTogether.createParty], so the
+ * queue is sent only once the connection is live; otherwise the control frame
+ * has no session to go out on.
+ */
+private suspend fun listenTogetherWithSongs(
+    context: Context,
+    songs: List<Song>,
+): Result<Unit> = runCatching {
+    val tracks = songs.map { it.toPartyTrack(0L) }
+    if (!ListenTogether.state.value.inParty) {
+        ListenTogether.createParty().getOrThrow()
+        withTimeoutOrNull(8_000L) {
+            ListenTogether.state.first { it.connection == ListenTogether.Connection.LIVE }
+        }
+    }
+    ListenTogether.setQueue(tracks, 0)
+}
+
 /** Writes a picked PNG or GIF as [key]'s title logo, returning the failure to show or null. */
 private suspend fun applyCustomTitleLogo(key: String, source: String): Throwable? =
     com.music.bitchord.data.TitleLogoStore.setLogo(key, source).exceptionOrNull()
@@ -7764,8 +7847,8 @@ private suspend fun applyCustomTitleLogo(key: String, source: String): Throwable
 private suspend fun removeCustomTitleLogo(key: String): Throwable? =
     com.music.bitchord.data.TitleLogoStore.removeLogo(key).exceptionOrNull()
 
-/** Removes [key]'s cover from wherever it was stored, returning the failure or null. */
-private suspend fun removeCustomCover(key: String): Throwable? =
+/** Removes [key]'s custom cover image, returning the failure or null. */
+private suspend fun removeImageCover(key: String): Throwable? =
     if (PlaylistCoverStore.isAlbumKey(key)) {
         PlaylistCoverStore.removeAlbumCover(PlaylistCoverStore.albumIdOf(key)).exceptionOrNull()
     } else {
@@ -7778,6 +7861,10 @@ private suspend fun removeCustomCover(key: String): Throwable? =
             PlaylistCoverStore.removeCover(key).exceptionOrNull()
         }
     }
+
+/** Removes [key]'s cover image and video, returning the failure or null. */
+private suspend fun removeCustomCover(key: String): Throwable? =
+    removeImageCover(key) ?: PlaylistCoverVideoStore.removeVideo(key).exceptionOrNull()
 
 /**
  * The floating bar's title for whatever is on screen.

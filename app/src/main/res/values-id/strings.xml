@@ -1934,4 +1934,5 @@
     <string name="fetching_offline_covers">Mengambil…</string>
     <string name="offline_covers_blocked">Jaringan tidak diizinkan untuk mengunduh kanvas sekarang</string>
     <string name="offline_covers_done">%1$d sampul tersimpan, %2$d sudah ada, %3$d gagal</string>
+    <string name="spotify_sign_in_again">Masuk lagi</string>
 </resources>

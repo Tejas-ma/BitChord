@@ -170,6 +170,10 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     override val musicVideoAspect: StateFlow<Float> get() = MusicVideoEngine.aspect
 
+    override val musicVideoUnavailable: StateFlow<Boolean> get() = MusicVideoEngine.unavailable
+
+    override fun retryMusicVideo() = MusicVideoEngine.retry()
+
     override val musicVideoQuality: StateFlow<MusicVideoQualityUi> get() = MusicVideoEngine.quality
 
     override fun setMusicVideoQuality(height: Int?) = MusicVideoEngine.setQuality(height)

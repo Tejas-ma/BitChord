@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">Γοητευτικός…</string>
     <string name="offline_covers_blocked">Το δίκτυο δεν επιτρέπεται για λήψεις καμβά τώρα</string>
     <string name="offline_covers_done">Αποθηκεύτηκαν %1$d εξώφυλλα, %2$d ήδη υπάρχουν, %3$d απέτυχε</string>
+    <string name="spotify_sign_in_again">Συνδεθείτε ξανά</string>
 </resources>

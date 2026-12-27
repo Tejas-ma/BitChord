@@ -1709,4 +1709,5 @@
     <string name="fetching_offline_covers">আনা হচ্ছে...</string>
     <string name="offline_covers_blocked">নেটওয়ার্ক এখন ক্যানভাস ডাউনলোডের জন্য অনুমোদিত নয়৷</string>
     <string name="offline_covers_done">সংরক্ষিত %1$d কভার, %2$d ইতিমধ্যেই উপস্থিত, %3$d ব্যর্থ হয়েছে৷</string>
+    <string name="spotify_sign_in_again">আবার সাইন ইন করুন</string>
 </resources>

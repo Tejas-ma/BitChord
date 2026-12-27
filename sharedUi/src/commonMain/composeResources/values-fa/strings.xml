@@ -319,4 +319,5 @@
     <string name="speed_dial">شمارهٔ سریع</string>
     <string name="connect_output_subtitle">BitChord برای دسکتاپ · همان شبکه</string>
     <string name="connect_output_playing_there">پخش %1$s در آنجا</string>
+    <string name="video_unavailable">ویدیو در دسترس نیست</string>
 </resources>

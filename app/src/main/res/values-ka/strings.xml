@@ -1893,4 +1893,5 @@
     <string name="fetching_offline_covers">მიმდინარეობს მიღება…</string>
     <string name="offline_covers_blocked">ქსელი ახლა დაუშვებელია ტილოების ჩამოტვირთვებისთვის</string>
     <string name="offline_covers_done">შენახულია %1$d ყდა, %2$d უკვე იმყოფება, %3$d ვერ მოხერხდა</string>
+    <string name="spotify_sign_in_again">ხელახლა შედით</string>
 </resources>
