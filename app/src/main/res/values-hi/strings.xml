@@ -151,7 +151,7 @@
     <string name="spatial_audio_subtitle">ज़्यादा इमर्सिव अनुभव के लिए स्टीरियो ट्रैक को चौड़ा करता है</string>
     <string name="spatial_audio_atmos_subtitle">इस ट्रैक के लिए रुका हुआ — Dolby Atmos पहले से ही स्पेशियल है</string>
     <string name="animated_cover_cellular">मोबाइल डेटा पर एनिमेटेड कवर चलाएं</string>
-    <string name="replay">Replay</string>
+    <string name="replay">REPLAY</string>
     <string name="replay_subtitle">आपके टॉप गाने, कलाकार, एल्बम और शैलियां</string>
     <string name="work_out_genres">शैलियों का पता लगाएं</string>
     <string name="export_data">डेटा एक्सपोर्ट करें</string>
@@ -216,8 +216,8 @@
     <string name="theme">थीम</string>
     <string name="reduce_animation">एनिमेशन कम करें</string>
     <string name="reduce_animation_subtitle">मुख्य प्लेयर के ग्रेडिएंट को बहने के बजाय स्थिर रखता है</string>
-    <string name="startup_animation">Startup animation</string>
-    <string name="startup_animation_subtitle">Plays the BitChord entrance once each time the app starts</string>
+    <string name="startup_animation">स्टार्टअप एनीमेशन</string>
+    <string name="startup_animation_subtitle">हर बार ऐप शुरू होने पर एक बार BitChord एंट्रेंस बजाता है</string>
     <string name="reduce_dynamic_blur">डायनामिक ब्लर कम करें</string>
     <string name="reduce_dynamic_blur_subtitle">पूरे ऐप में फ्रॉस्टेड ग्लास की जगह ठोस रंग लगाता है</string>
     <string name="disable_blend_effects">ब्लेंड इफ़ेक्ट बंद करें</string>
@@ -331,7 +331,7 @@
     <string name="stereo">स्टीरियो</string>
     <string name="history">इतिहास</string>
     <string name="sources">स्रोत</string>
-    <string name="wifi">Wi-Fi</string>
+    <string name="wifi">वाईफ़ाई</string>
     <string name="mobile_data">मोबाइल डेटा</string>
     <string name="couldnt_load_tracks">ये ट्रैक लोड नहीं हो सके</string>
     <string name="wifi_only_download_refusal">डाउनलोड केवल Wi-Fi तक सीमित हैं। मोबाइल डेटा इस्तेमाल करने के लिए सेटिंग्स में इसे बंद करें।</string>
@@ -536,7 +536,7 @@
     <string name="genres_pending">आपके सुनने का इतिहास बढ़ने पर शैलियां दिखेंगी</string>
     <string name="hour_am">%1$d AM</string>
     <string name="hour_pm">%1$d PM</string>
-    <string name="hours_minutes_short">%1$dh %2$dm</string>
+    <string name="hours_minutes_short">%1$d ज %2$d म</string>
     <string name="listen_most_around">आप सबसे ज़्यादा %1$s के आसपास सुनते हैं।</string>
     <string name="lyrics_share_title">गाने के शब्द साझा करें</string>
     <string name="lyrics_share_description">आपकी चुनी हुई पंक्तियाँ, कवर के साथ एक कार्ड पर।</string>
@@ -650,7 +650,7 @@
     <string name="smb_not_configured">स्रोत में जाकर शेयर कनेक्ट करें</string>
     <string name="smb_empty">SMB शेयर पर कोई ऑडियो फ़ाइल नहीं मिली। स्रोत में सर्वर जाँचें।</string>
     <string name="smb_description">BitChord को किसी शेयर किए गए संगीत फ़ोल्डर से जोड़ें — SMB वाला कोई NAS या Windows शेयर।</string>
-    <string name="smb_server_hint">nas.local or 192.168.1.10:4445</string>
+    <string name="smb_server_hint">nas.local या 192.168.1.10:4445</string>
     <string name="smb_share_hint">शेयर का नाम, जैसे Music</string>
     <string name="smb_folder_hint">फ़ोल्डर (वैकल्पिक)</string>
     <string name="smb_disconnect">डिस्कनेक्ट करें</string>
@@ -807,7 +807,7 @@
     <string name="listen_together_official_server_dialog_message">यह पार्टी BitChord के आधिकारिक सर्वर पर चल रही है।\n\nक्या आप आधिकारिक सर्वर पर लौटकर पार्टी %1$s में शामिल होना चाहते हैं?</string>
     <string name="listen_together_switch_failed_stayed_in_party">पार्टी में शामिल नहीं हो सके: %1$s। आप पार्टी %2$s में बने रहेंगे।</string>
     <string name="listen_together_switch_failed">पार्टी में शामिल नहीं हो सके: %1$s।</string>
-    <string name="listen_together_ping">%1$d ms</string>
+    <string name="listen_together_ping">%1$d एमएस</string>
     <string name="listen_together_server_offline_dash">—</string>
     <string name="listen_together_invalid_server_url">सर्वर URL अमान्य है। कृपया सही पता डालें (जैसे https://your-server.com)</string>
     <string name="listen_together_err_whitespace">सर्वर URL में स्पेस नहीं हो सकते</string>
@@ -955,7 +955,7 @@
     <string name="pipeline_loudness_measured">मापा गया</string>
     <string name="pipeline_bit_exact">बिट-एग्ज़ैक्ट</string>
     <string name="loudness_measuring">माप रहे हैं…</string>
-    <string name="loudness_gain_db">%1$s dB</string>
+    <string name="loudness_gain_db">%1$s डीबी</string>
     <string name="loudness_lufs">%1$s LUFS</string>
 
     <string name="profile_unavailable">इस पृष्ठ पर अभी कोई साइन-इन प्रोफ़ाइल उपलब्ध नहीं है।</string>
@@ -1026,7 +1026,7 @@
 
     <string name="shelf_sad">उदास</string>
 
-    <string name="shelf_shorts">Shorts</string>
+    <string name="shelf_shorts">शॉर्ट्स</string>
 
     <string name="shelf_similar_to">%1$s के समान</string>
 
@@ -1084,7 +1084,7 @@
     <string name="use_this_profile">इस प्रोफ़ाइल का उपयोग करें</string>
 
 
-    <string name="lyrics_offset">Lyrics offset</string>
+    <string name="lyrics_offset">गीत ऑफसेट</string>
 
 
 
@@ -1120,186 +1120,186 @@
 
     <string name="auto_unavailable_subtitle">फ़ोल्डर फिर से खोलें और दोबारा कोशिश करें</string>
 
-    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_hint">सेटिंग खोजें</string>
 
-    <string name="settings_search_empty">No settings match “%1$s”</string>
+    <string name="settings_search_empty">कोई भी सेटिंग \" %1$s \" से मेल नहीं खाती</string>
 
 
-    <string name="content_preferences">Content Preferences</string>
-    <string name="hide_recents">Hide Recents</string>
-    <string name="hide_home_videos">Hide videos from Home</string>
-    <string name="hide_home_videos_subtitle">Shelves of only videos go too. Search, artists and playlists still show them</string>
-    <string name="hide_top_picks">Hide Top Picks for You</string>
+    <string name="content_preferences">सामग्री प्राथमिकताएँ</string>
+    <string name="hide_recents">हाल ही छिपाएँ</string>
+    <string name="hide_home_videos">होम से वीडियो छिपाएँ</string>
+    <string name="hide_home_videos_subtitle">केवल वीडियो की शेल्फ़ भी जाती हैं. खोज, कलाकार और प्लेलिस्ट अभी भी उन्हें दिखाते हैं</string>
+    <string name="hide_top_picks">अपने लिए शीर्ष चयन छिपाएँ</string>
     <string name="speed_dial">स्पीड डायल</string>
     <string name="speed_dial_subtitle">YouTube की \'फिर से सुनें\' को होम के सबसे ऊपर ग्रिड के रूप में दिखाएं</string>
-    <string name="hide_home_chips">Hide Category Chips</string>
-    <string name="hide_home_moods">Hide Find Your Mood</string>
+    <string name="hide_home_chips">श्रेणी चिप्स छिपाएँ</string>
+    <string name="hide_home_moods">अपना मूड ढूँढें छिपाएँ</string>
     <string name="customize_home">होम को अनुकूलित करें</string>
     <string name="customize_home_subtitle">सेक्शन दिखाएँ, छिपाएँ और क्रम बदलें</string>
     <string name="home_section_top_picks">आपके लिए टॉप पिक्स</string>
-    <string name="square_video_thumbnails">Square video thumbnails</string>
-    <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Replace music videos with tracks</string>
-    <string name="prefer_music_only_subtitle">Play the audio track instead of the video. Installed addons are tried first, then the YouTube Music audio version; the next queue track is prepared ahead of time.</string>
+    <string name="square_video_thumbnails">चौकोर वीडियो थंबनेल</string>
+    <string name="square_video_thumbnails_subtitle">संगीत वीडियो को प्लेयर सहित हर जगह वर्गों के रूप में दिखाएं</string>
+    <string name="prefer_music_only">संगीत वीडियो को ट्रैक से बदलें</string>
+    <string name="prefer_music_only_subtitle">वीडियो के बजाय ऑडियो ट्रैक चलाएं. इंस्टॉल किए गए ऐडऑन को पहले आज़माया जाता है, फिर YouTube Music ऑडियो संस्करण; अगला कतार ट्रैक समय से पहले तैयार किया जाता है।</string>
     <string name="smart_version_alignment">स्मार्ट ऑडियो अलाइनमेंट</string>
     <string name="smart_version_alignment_subtitle">ठीक मेल खाने वाला प्लेबैक पल ढूँढने के लिए ऑडियो वेवफ़ॉर्म का विश्लेषण करता है</string>
 
-    <string name="equalizer_footer">Shapes the sound inside BitChord, before it reaches the system.</string>
+    <string name="equalizer_footer">सिस्टम तक पहुंचने से पहले, BitChord के अंदर ध्वनि को आकार देता है।</string>
 
-    <string name="equalizer_dynamic">Dynamic</string>
+    <string name="equalizer_dynamic">गतिशील</string>
 
-    <string name="equalizer_manual">Manual</string>
+    <string name="equalizer_manual">नियमावली</string>
 
-    <string name="equalizer_tone">Tone</string>
+    <string name="equalizer_tone">सुर</string>
 
-    <string name="equalizer_tilt">Tilt</string>
+    <string name="equalizer_tilt">नत</string>
 
-    <string name="equalizer_contour">Contour</string>
+    <string name="equalizer_contour">समोच्च</string>
 
-    <string name="equalizer_broad">Broad</string>
+    <string name="equalizer_broad">चौड़ा</string>
 
-    <string name="equalizer_focused">Focused</string>
+    <string name="equalizer_focused">ध्यान केंद्रित</string>
 
-    <string name="equalizer_broad_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Broad moves wide stretches of the spectrum at once.</string>
+    <string name="equalizer_broad_footer">गर्म ध्वनि के लिए बाएँ खींचें और तेज़ ध्वनि के लिए दाएँ खींचें; नीचे मध्य को पकड़ता है, ऊपर इसे आगे लाता है। ब्रॉड एक ही बार में स्पेक्ट्रम के विस्तृत हिस्सों को चलाता है।</string>
 
-    <string name="equalizer_focused_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Focused works on narrower stretches, so it changes less around what it moves.</string>
+    <string name="equalizer_focused_footer">गर्म ध्वनि के लिए बाएँ खींचें और तेज़ ध्वनि के लिए दाएँ खींचें; नीचे मध्य को पकड़ता है, ऊपर इसे आगे लाता है। फोकस संकरे हिस्सों पर काम करता है, इसलिए यह जहां चलता है उसके आसपास कम बदलता है।</string>
 
-    <string name="equalizer_preset">Preset</string>
+    <string name="equalizer_preset">प्रीसेट</string>
 
-    <string name="equalizer_bands">Bands</string>
+    <string name="equalizer_bands">बैंड</string>
 
-    <string name="equalizer_bands_footer">Moving a band leaves the preset behind and the curve becomes your own.</string>
+    <string name="equalizer_bands_footer">एक बैंड को हिलाने से प्रीसेट पीछे छूट जाता है और कर्व आपका अपना बन जाता है।</string>
 
-    <string name="equalizer_reset">Reset all bands</string>
+    <string name="equalizer_reset">सभी बैंड रीसेट करें</string>
 
-    <string name="equalizer_balance">Balance</string>
+    <string name="equalizer_balance">संतुलन</string>
 
     <string name="equalizer_balance_left">L</string>
 
     <string name="equalizer_balance_right">R</string>
 
-    <string name="equalizer_balance_footer">Shifts the sound towards one ear by quietening the other.</string>
+    <string name="equalizer_balance_footer">दूसरे कान को शांत करके ध्वनि को एक कान की ओर स्थानांतरित करता है।</string>
     <string name="equalizer_bitstream_title">अभी चालू नहीं है</string>
     <string name="equalizer_bitstream_subtitle">यह ट्रैक बिना डीकोड किए आउटपुट पर भेजा जा रहा है</string>
     <string name="equalizer_bitstream_footer">इक्वलाइज़र डीकोड किए गए ऑडियो पर काम करता है। यह ट्रैक बिटस्ट्रीम के रूप में आपके डिवाइस को डीकोड करने के लिए भेजा जाता है, इसलिए यहाँ फ़िल्टर करने के लिए कोई सैंपल नहीं है।</string>
 
-    <string name="system_equalizer">System equalizer</string>
+    <string name="system_equalizer">सिस्टम तुल्यकारक</string>
 
-    <string name="system_equalizer_subtitle">Your device\'s own panel</string>
+    <string name="system_equalizer_subtitle">आपके डिवाइस का अपना पैनल</string>
 
-    <string name="system_equalizer_footer">Runs after BitChord\'s, on the whole audio session. Using both applies both.</string>
+    <string name="system_equalizer_footer">पूरे ऑडियो सत्र में BitChord के बाद चलता है। दोनों का प्रयोग दोनों पर लागू होता है।</string>
 
-    <string name="eq_preset_flat">Flat</string>
+    <string name="eq_preset_flat">समतल</string>
 
-    <string name="eq_preset_acoustic">Acoustic</string>
+    <string name="eq_preset_acoustic">ध्वनिक</string>
 
-    <string name="eq_preset_bass_boost">Bass boost</string>
+    <string name="eq_preset_bass_boost">मंद्र को बढ़ाना</string>
 
-    <string name="eq_preset_bass_cut">Bass cut</string>
+    <string name="eq_preset_bass_cut">बास कट</string>
 
-    <string name="eq_preset_vocal">Vocal</string>
+    <string name="eq_preset_vocal">स्वर</string>
 
-    <string name="eq_preset_treble_boost">Treble boost</string>
+    <string name="eq_preset_treble_boost">तिगुना बढ़ावा</string>
 
-    <string name="eq_preset_treble_cut">Treble cut</string>
+    <string name="eq_preset_treble_cut">तिगुना कट</string>
 
-    <string name="eq_preset_loudness">Loudness</string>
+    <string name="eq_preset_loudness">प्रबलता</string>
 
-    <string name="eq_preset_spoken_word">Spoken word</string>
+    <string name="eq_preset_spoken_word">बोला हुआ शब्द</string>
 
-    <string name="eq_preset_electronic">Electronic</string>
+    <string name="eq_preset_electronic">इलेक्ट्रॉनिक</string>
 
-    <string name="eq_preset_rock">Rock</string>
+    <string name="eq_preset_rock">चट्टान</string>
 
-    <string name="eq_preset_hip_hop">Hip-hop</string>
+    <string name="eq_preset_hip_hop">हिप-हॉप</string>
 
-    <string name="eq_preset_jazz">Jazz</string>
+    <string name="eq_preset_jazz">जाज</string>
 
-    <string name="eq_preset_classical">Classical</string>
+    <string name="eq_preset_classical">क्लासिक</string>
 
-    <string name="eq_preset_small_speakers">Small speakers</string>
+    <string name="eq_preset_small_speakers">छोटे वक्ता</string>
 
-    <string name="eq_preset_late_night">Late night</string>
+    <string name="eq_preset_late_night">देर रात</string>
 
-    <string name="eq_preset_custom">Custom</string>
+    <string name="eq_preset_custom">रिवाज़</string>
 
-    <string name="translation_language">Translation language</string>
+    <string name="translation_language">अनुवाद भाषा</string>
 
-    <string name="translation_language_description">The language the translate button turns lyrics into.</string>
+    <string name="translation_language_description">अनुवाद बटन जिस भाषा में गीत को बदल देता है।</string>
 
-    <string name="translation_language_app_default">App language</string>
+    <string name="translation_language_app_default">ऐप भाषा</string>
 
-    <string name="translation_language_subtitle">Follows the app language</string>
+    <string name="translation_language_subtitle">ऐप भाषा का अनुसरण करता है</string>
 
-    <string name="search_languages">Search languages</string>
+    <string name="search_languages">भाषाएँ खोजें</string>
 
-    <string name="no_languages_match">No languages match</string>
+    <string name="no_languages_match">कोई भाषा मेल नहीं खाती</string>
 
 
 
-    <string name="audio_pipeline">Audio Pipeline</string>
-    <string name="cast_dialog_title">Cast</string>
-    <string name="cast_dialog_subtitle">Play on a Chromecast or Google Cast speaker</string>
-    <string name="cast_searching">Looking for devices…</string>
-    <string name="cast_searching_hint">Your phone and the receiver need to be on the same Wi-Fi network.</string>
-    <string name="cast_device_connecting">Connecting…</string>
-    <string name="cast_device_connected">Casting</string>
-    <string name="cast_stop">Stop casting</string>
-    <string name="cast_track_unsupported">This track can\'t be cast</string>
-    <string name="cast_connect_failed">Couldn\'t connect to the receiver</string>
+    <string name="audio_pipeline">ऑडियो पाइपलाइन</string>
+    <string name="cast_dialog_title">ढालना</string>
+    <string name="cast_dialog_subtitle">Chromecast या Google कास्ट स्पीकर पर चलाएं</string>
+    <string name="cast_searching">डिवाइस ढूंढ रहे हैं...</string>
+    <string name="cast_searching_hint">आपका फ़ोन और रिसीवर एक ही वाई-फ़ाई नेटवर्क पर होने चाहिए.</string>
+    <string name="cast_device_connecting">कनेक्ट हो रहा है...</string>
+    <string name="cast_device_connected">ढलाई</string>
+    <string name="cast_stop">कास्ट करना बंद करो</string>
+    <string name="cast_track_unsupported">यह ट्रैक कास्ट नहीं किया जा सकता</string>
+    <string name="cast_connect_failed">रिसीवर से कनेक्ट नहीं हो सका</string>
     <string name="audio_pipeline_subtitle">डीकोडर से आउटपुट तक लाइव सिग्नल पाथ</string>
 
-    <string name="pipeline_track_info">Track Info</string>
+    <string name="pipeline_track_info">ट्रैक जानकारी</string>
 
-    <string name="pipeline_decoder">Decoder</string>
+    <string name="pipeline_decoder">डिकोडर</string>
 
-    <string name="pipeline_resampler">Resampler</string>
+    <string name="pipeline_resampler">रीसेम्प्लर</string>
 
-    <string name="pipeline_dsp">DSP</string>
+    <string name="pipeline_dsp">डीएसपी</string>
 
-    <string name="pipeline_output_device">Output Device</string>
+    <string name="pipeline_output_device">आउटपुट डिवाइस</string>
 
-    <string name="pipeline_source">Source</string>
+    <string name="pipeline_source">स्रोत</string>
 
-    <string name="pipeline_format">Format</string>
+    <string name="pipeline_format">प्रारूप</string>
 
-    <string name="pipeline_bit_depth">Bit Depth</string>
+    <string name="pipeline_bit_depth">बिट गहराई</string>
 
-    <string name="pipeline_sample_rate">Sample Rate</string>
+    <string name="pipeline_sample_rate">नमूना दर</string>
 
-    <string name="pipeline_bitrate">Bitrate</string>
+    <string name="pipeline_bitrate">बिटरेट</string>
 
-    <string name="pipeline_channels">Channels</string>
+    <string name="pipeline_channels">चैनल</string>
 
-    <string name="pipeline_decoder_name">Decoder Name</string>
+    <string name="pipeline_decoder_name">डिकोडर नाम</string>
 
-    <string name="pipeline_io_rate">I/O Rate</string>
+    <string name="pipeline_io_rate">आई/ओ दर</string>
 
-    <string name="pipeline_type">Type</string>
+    <string name="pipeline_type">प्रकार</string>
 
-    <string name="pipeline_cutoff">Cutoff</string>
+    <string name="pipeline_cutoff">काट दिया</string>
 
-    <string name="pipeline_quality">Quality</string>
+    <string name="pipeline_quality">गुणवत्ता</string>
 
-    <string name="pipeline_pcm_format">PCM Format</string>
+    <string name="pipeline_pcm_format">पीसीएम प्रारूप</string>
 
-    <string name="pipeline_eq_preset">EQ Preset</string>
+    <string name="pipeline_eq_preset">EQ प्रीसेट</string>
 
-    <string name="pipeline_stereo_expand">Stereo Expand</string>
+    <string name="pipeline_stereo_expand">स्टीरियो विस्तार</string>
 
-    <string name="pipeline_buffers">Buffers</string>
+    <string name="pipeline_buffers">बफ़र</string>
 
-    <string name="pipeline_output_api">Output API</string>
+    <string name="pipeline_output_api">आउटपुट एपीआई</string>
 
-    <string name="pipeline_device_name">Device Name</string>
+    <string name="pipeline_device_name">डिवाइस का नाम</string>
 
 
 
-    <string name="shared_link">Shared link</string>
+    <string name="shared_link">साझा किया गया लिंक</string>
 
-    <string name="song_will_play_next">Song will play next</string>
+    <string name="song_will_play_next">आगे गाना बजेगा</string>
 
-    <string name="song_added_to_queue">Song added to queue</string>
+    <string name="song_added_to_queue">गीत कतार में जोड़ा गया</string>
     <string name="song_added_to_playlist">प्लेलिस्ट में जोड़ा गया</string>
     <string name="song_already_in_playlist">पहले से प्लेलिस्ट में है</string>
     <plurals name="add_to_playlists_count">
@@ -1451,9 +1451,9 @@
     <string name="song_info_unavailable">उपलब्ध नहीं</string>
     <string name="song_info_error">कुछ जानकारी लोड नहीं हो सकी।</string>
     <string name="song_info_retry">फिर से कोशिश करें</string>
-    <string name="no_audio_version">No audio version found for this video</string>
-    <string name="no_video_version">No video version found for this song</string>
-    <string name="version_switch_in_party">Everyone in Listen Together hears the same version</string>
+    <string name="no_audio_version">इस वीडियो का कोई ऑडियो संस्करण नहीं मिला</string>
+    <string name="no_video_version">इस गाने का कोई वीडियो संस्करण नहीं मिला</string>
+    <string name="version_switch_in_party">लिसन टुगेदर में हर कोई एक ही संस्करण सुनता है</string>
     <string name="opened_file">खोली गई फ़ाइल</string>
     <string name="folders">फ़ोल्डर</string>
     <string name="folder">फ़ोल्डर</string>
@@ -1486,7 +1486,7 @@
     <string name="bit_perfect_bypassed_footer">बिट-परफ़ेक्ट आउटपुट तैयार है, इसलिए धुंधली सेटिंग्स बायपास हैं और Dolby Atmos वर्शन नहीं माँगे जाते। DAC डिस्कनेक्ट होने या मोड बंद होने पर ये फिर से काम करेंगी।</string>
     <string name="bit_perfect_sheet_warning">ट्रैक को बिना बदलाव DAC पर भेजता है। इक्वलाइज़र, लाउडनेस नॉर्मलाइज़ेशन, क्रॉसफ़ेड, ऑटोमिक्स, प्लेबैक स्पीड और BitChord का वॉल्यूम बायपास हो जाते हैं।</string>
     <string name="bit_perfect_mode_off_subtitle">ऑडियो Android के मिक्सर और BitChord के इफ़ेक्ट से होकर जाता है।</string>
-    <string name="bit_perfect_mode_usb_android">USB DAC</string>
+    <string name="bit_perfect_mode_usb_android">यूएसबी डीएसी</string>
     <string name="bit_perfect_mode_usb_android_subtitle">Android 14 हर ट्रैक के अपने रेट और बिट डेप्थ पर DAC खोलता है, बिना मिक्सिंग या रीसैंपलिंग के।</string>
     <string name="bit_perfect_requires_android_14">Android 14 या उसके बाद का वर्शन चाहिए</string>
     <string name="bit_perfect_mode_dap_exclusive">बिल्ट-इन DAC (AAudio एक्सक्लूसिव)</string>
@@ -1514,34 +1514,34 @@
     <string name="diwali_cta">चलो जश्न मनाएँ</string>
     <string name="lan_sync">LAN पर प्लेबैक और क्यू सिंक</string>
     <string name="lan_sync_subtitle">इस वाई-फ़ाई पर अपने अन्य साइन-इन डिवाइस को फ़ॉलो करें, बिना पेयरिंग</string>
-    <string name="automatic_addon_usage">Automatic addon usage</string>
-    <string name="automatic_addon_usage_subtitle">Use addons automatically for playback and quality upgrades. Off keeps them saved and usable by hand.</string>
+    <string name="automatic_addon_usage">स्वचालित ऐडऑन उपयोग</string>
+    <string name="automatic_addon_usage_subtitle">प्लेबैक और गुणवत्ता उन्नयन के लिए स्वचालित रूप से ऐडऑन का उपयोग करें। बंद उन्हें सहेज कर रखता है और हाथ से उपयोग करने योग्य रखता है।</string>
     <!-- Song recognition and voice search -->
-    <string name="song_recognition">Song recognition</string>
-    <string name="acrcloud">ACRCloud</string>
-    <string name="acrcloud_configured">Connected · %1$s</string>
-    <string name="acrcloud_not_configured">Add ACRCloud API keys in Settings for more reliable hum and singing recognition</string>
-    <string name="acrcloud_description">Recognise hummed or sung lines with your own ACRCloud project.</string>
-    <string name="acrcloud_host">Host</string>
-    <string name="acrcloud_access_key">Access Key</string>
-    <string name="acrcloud_access_secret">Access Secret</string>
-    <string name="acrcloud_clear">Clear / Disconnect</string>
-    <string name="voice_tab">Voice</string>
-    <string name="song_tab">Song</string>
-    <string name="voice_listening">Listening...</string>
-    <string name="song_listening">Listening...</string>
-    <string name="song_matching">Matching...</string>
-    <string name="song_matching_melody">Matching the melody...</string>
-    <string name="song_matching_lyrics">Matching the words...</string>
-    <string name="voice_nothing_heard">Nothing was heard. Try again.</string>
-    <string name="voice_no_recognizer">Voice search is not available on this device.</string>
-    <string name="song_no_match">No match found.</string>
-    <string name="song_silent">That was too quiet to recognise.</string>
-    <string name="song_mic_unavailable">The microphone could not be opened.</string>
-    <string name="set_custom_title_logo">Set custom title logo</string>
-    <string name="remove_custom_title_logo">Remove custom title logo</string>
-    <string name="set_custom_cover">Set custom cover</string>
-    <string name="remove_custom_cover">Remove custom cover</string>
+    <string name="song_recognition">गीत की पहचान</string>
+    <string name="acrcloud">एसीआरक्लाउड</string>
+    <string name="acrcloud_configured">कनेक्टेड · %1$s</string>
+    <string name="acrcloud_not_configured">अधिक विश्वसनीय गुंजन और गायन पहचान के लिए सेटिंग्स में ACRCloud API कुंजियाँ जोड़ें</string>
+    <string name="acrcloud_description">अपने स्वयं के ACRCloud प्रोजेक्ट के साथ गुनगुनाई या गाई गई पंक्तियों को पहचानें।</string>
+    <string name="acrcloud_host">मेज़बान</string>
+    <string name="acrcloud_access_key">प्रवेश की चाबी</string>
+    <string name="acrcloud_access_secret">प्रवेश रहस्य</string>
+    <string name="acrcloud_clear">साफ़/डिस्कनेक्ट करें</string>
+    <string name="voice_tab">आवाज़</string>
+    <string name="song_tab">गाना</string>
+    <string name="voice_listening">सुनना...</string>
+    <string name="song_listening">सुनना...</string>
+    <string name="song_matching">मेल मिलाना...</string>
+    <string name="song_matching_melody">धुन का मिलान...</string>
+    <string name="song_matching_lyrics">शब्दों का मिलान...</string>
+    <string name="voice_nothing_heard">कुछ भी सुनाई नहीं दिया. पुनः प्रयास करें।</string>
+    <string name="voice_no_recognizer">इस डिवाइस पर ध्वनि खोज उपलब्ध नहीं है.</string>
+    <string name="song_no_match">कोई मेल नहीं मिला.</string>
+    <string name="song_silent">वह इतना शांत था कि उसे पहचाना नहीं जा सका।</string>
+    <string name="song_mic_unavailable">माइक्रोफ़ोन खोला नहीं जा सका.</string>
+    <string name="set_custom_title_logo">कस्टम शीर्षक लोगो सेट करें</string>
+    <string name="remove_custom_title_logo">कस्टम शीर्षक लोगो हटाएँ</string>
+    <string name="set_custom_cover">कस्टम कवर सेट करें</string>
+    <string name="remove_custom_cover">कस्टम कवर हटाएँ</string>
     <string name="find_a_playlist">प्लेलिस्ट खोजें</string>
     <string name="no_playlists_match">“%1$s” से कोई प्लेलिस्ट मेल नहीं खाती</string>
     <string name="hide_lyrics_preview">लिरिक्स छिपाएँ</string>
@@ -1691,101 +1691,101 @@
     <string name="replay_year_summary_minutes">सुने गए मिनट</string>
     <string name="replay_year_mute">स्टोरी म्यूट करें</string>
     <string name="replay_year_unmute">स्टोरी अनम्यूट करें</string>
-<string name="lock">Lock</string>
+<string name="lock">ताला</string>
     
-<string name="unlock">Unlock</string>
+<string name="unlock">अनलॉक</string>
     
-<string name="locked_badge">Locked</string>
+<string name="locked_badge">बंद</string>
     
-<string name="set_up_lock_pin">Set up Lock PIN</string>
+<string name="set_up_lock_pin">लॉक पिन सेट करें</string>
     
-<string name="lock_pin_setup_subtitle">This PIN protects the playlists and albums you lock on this device. It is stored only as a salted hash.</string>
+<string name="lock_pin_setup_subtitle">यह पिन आपके द्वारा इस डिवाइस पर लॉक की गई प्लेलिस्ट और एल्बम की सुरक्षा करता है। इसे केवल नमकीन हैश के रूप में संग्रहित किया जाता है।</string>
     
-<string name="lock_pin_enter">Enter PIN</string>
+<string name="lock_pin_enter">पिन दर्ज करें</string>
     
-<string name="lock_pin_confirm">Re-enter PIN</string>
+<string name="lock_pin_confirm">पिन पुनः दर्ज करें</string>
     
-<string name="lock_pin_mismatch">The PINs don’t match. Try again.</string>
+<string name="lock_pin_mismatch">पिन मेल नहीं खाते. पुनः प्रयास करें।</string>
     
-<string name="lock_pin_too_short">Use 4 to 6 digits.</string>
+<string name="lock_pin_too_short">4 से 6 अंकों का प्रयोग करें.</string>
     
-<string name="lock_pin_incorrect">Incorrect PIN.</string>
+<string name="lock_pin_incorrect">ग़लत पिन.</string>
     
-<string name="unlock_collection_title">Unlock “%1$s”</string>
+<string name="unlock_collection_title">“ %1$s ” को अनलॉक करें</string>
     
-<string name="unlock_collection_subtitle">Enter your PIN, or use biometric unlock, to open this.</string>
+<string name="unlock_collection_subtitle">इसे खोलने के लिए अपना पिन दर्ज करें, या बायोमेट्रिक अनलॉक का उपयोग करें।</string>
     
-<string name="use_pin">Use PIN</string>
+<string name="use_pin">पिन का प्रयोग करें</string>
     
-<string name="use_biometric">Use biometric unlock</string>
+<string name="use_biometric">बायोमेट्रिक अनलॉक का प्रयोग करें</string>
     
-<string name="change_pin">Change PIN</string>
+<string name="change_pin">पिन बदलें</string>
     
-<string name="change_pin_verify_subtitle">Confirm your current PIN first.</string>
+<string name="change_pin_verify_subtitle">पहले अपने वर्तमान पिन की पुष्टि करें.</string>
     
-<string name="security_privacy">Security &amp; Privacy</string>
+<string name="security_privacy">सुरक्षा एवं गोपनीयता</string>
     
-<string name="enable_biometric_unlock">Enable Biometric Unlock</string>
+<string name="enable_biometric_unlock">बायोमेट्रिक अनलॉक सक्षम करें</string>
     
-<string name="security_biometric_subtitle">Use your fingerprint or face to open locked playlists and albums.</string>
+<string name="security_biometric_subtitle">लॉक की गई प्लेलिस्ट और एल्बम खोलने के लिए अपने फ़िंगरप्रिंट या चेहरे का उपयोग करें।</string>
     
-<string name="security_biometric_unavailable">This device has no biometric hardware, or no secure lock screen is set up.</string>
+<string name="security_biometric_unavailable">इस डिवाइस में कोई बायोमेट्रिक हार्डवेयर नहीं है, या कोई सुरक्षित लॉक स्क्रीन स्थापित नहीं है।</string>
     
-<string name="security_biometric_needs_pin">Set up a Lock PIN first.</string>
+<string name="security_biometric_needs_pin">सबसे पहले एक लॉक पिन सेट करें.</string>
     
-<string name="change_pin_subtitle">Update the PIN that protects locked playlists and albums.</string>
+<string name="change_pin_subtitle">लॉक की गई प्लेलिस्ट और एल्बम की सुरक्षा करने वाले पिन को अपडेट करें।</string>
     
-<string name="no_pin_set">No PIN set</string>
+<string name="no_pin_set">कोई पिन सेट नहीं</string>
     
-<string name="lock_pin_set">Lock PIN set</string>
+<string name="lock_pin_set">लॉक पिन सेट</string>
 
     
-<string name="backup_encryption_header">Backup encryption</string>
+<string name="backup_encryption_header">बैकअप एन्क्रिप्शन</string>
     
-<string name="backup_passphrase">Passphrase</string>
+<string name="backup_passphrase">पदबंध</string>
     
-<string name="backup_passphrase_subtitle">Backups are encrypted with AES-256-GCM before they are uploaded, once a passphrase is set.</string>
+<string name="backup_passphrase_subtitle">एक बार पासफ़्रेज़ सेट हो जाने पर, अपलोड करने से पहले बैकअप को AES-256-GCM के साथ एन्क्रिप्ट किया जाता है।</string>
     
-<string name="backup_passphrase_on">Encrypted (AES-256-GCM)</string>
+<string name="backup_passphrase_on">एन्क्रिप्टेड (एईएस-256-जीसीएम)</string>
     
-<string name="backup_passphrase_off">Not encrypted</string>
+<string name="backup_passphrase_off">एन्क्रिप्ट नहीं किया गया</string>
     
-<string name="backup_passphrase_change">Change</string>
+<string name="backup_passphrase_change">परिवर्तन</string>
     
-<string name="backup_passphrase_set_title">Backup passphrase</string>
+<string name="backup_passphrase_set_title">बैकअप पासफ़्रेज़</string>
     
-<string name="backup_passphrase_set_body">This passphrase encrypts this phone\'s backups before they are uploaded. It is never sent to Google Drive, so keep it safe: a restore needs it.</string>
+<string name="backup_passphrase_set_body">यह पासफ़्रेज़ अपलोड होने से पहले इस फ़ोन के बैकअप को एन्क्रिप्ट करता है। इसे कभी भी Google Drive पर नहीं भेजा जाता है, इसलिए इसे सुरक्षित रखें: पुनर्स्थापना के लिए इसकी आवश्यकता होती है।</string>
     
-<string name="backup_passphrase_required">This backup is encrypted. Enter its passphrase to continue.</string>
+<string name="backup_passphrase_required">यह बैकअप एन्क्रिप्टेड है. जारी रखने के लिए इसका पासफ़्रेज़ दर्ज करें।</string>
     
-<string name="backup_passphrase_wrong">That passphrase did not unlock the backup, or the file is damaged. Try again.</string>
+<string name="backup_passphrase_wrong">उस पासफ़्रेज़ ने बैकअप को अनलॉक नहीं किया, या फ़ाइल क्षतिग्रस्त हो गई है। पुनः प्रयास करें।</string>
     
-<string name="backup_passphrase_hint">Passphrase</string>
+<string name="backup_passphrase_hint">पदबंध</string>
     
-<string name="locked_timer">Locked Timer</string>
+<string name="locked_timer">बंद टाइमर</string>
     
-<string name="locked_timer_subtitle">How long an unlocked playlist or album stays open after you leave it.</string>
+<string name="locked_timer_subtitle">कोई अनलॉक की गई प्लेलिस्ट या एल्बम आपके छोड़ने के बाद कितने समय तक खुला रहता है।</string>
     
-<string name="locked_timer_immediately">Immediately</string>
+<string name="locked_timer_immediately">तुरंत</string>
     
-<string name="locked_timer_5s">5 seconds</string>
+<string name="locked_timer_5s">5 सेकंड</string>
     
-<string name="locked_timer_10s">10 seconds</string>
+<string name="locked_timer_10s">10 सेकंड</string>
     
-<string name="locked_timer_30s">30 seconds</string>
+<string name="locked_timer_30s">30 सेकंड</string>
     
-<string name="backup_account_encryption">Encrypted with your Google account</string>
+<string name="backup_account_encryption">आपके Google खाते से एन्क्रिप्ट किया गया</string>
     
-<string name="backup_account_encryption_subtitle">Backups are sealed in the hidden app folder of the connected account. Restoring on another device needs the same Google account.</string>
-    <string name="live_media_cover">Live media cover</string>
-    <string name="live_media_cover_subtitle">When off, your wallpaper stays exactly as you set it. When on, the cover breathes and the lock-screen wallpaper follows every track change — manual or automatic.</string>
-    <string name="live_media_cover_animated">Animated live cover</string>
-    <string name="live_media_cover_animated_subtitle">Breathes the cover with playback on the player and wallpaper. Not available while live lyrics is on.</string>
-    <string name="live_media_cover_lyrics">Live lyrics</string>
-    <string name="live_media_cover_lyrics_subtitle">Shows the current synced lyric line under the cover. Not available while the animated cover is on.</string>
-    <string name="live_media_cover_wallpaper">Live wallpaper</string>
-    <string name="live_media_cover_wallpaper_subtitle">Open Android\'s live wallpaper picker: the animated cover and live lyrics then update in place, with no wallpaper prompt on later toggles.</string>
-    <string name="live_media_cover_wallpaper_active_subtitle">BitChord is your live wallpaper. Tap to change it or apply it to another screen.</string>
+<string name="backup_account_encryption_subtitle">बैकअप को कनेक्टेड खाते के छिपे हुए ऐप फ़ोल्डर में सील कर दिया जाता है। किसी अन्य डिवाइस पर पुनर्स्थापित करने के लिए उसी Google खाते की आवश्यकता होती है।</string>
+    <string name="live_media_cover">लाइव मीडिया कवर</string>
+    <string name="live_media_cover_subtitle">बंद होने पर, आपका सामान्य वॉलपेपर बिल्कुल वैसा ही रहता है जैसा आप उसे सेट करते हैं। चालू होने पर, कवर हर ट्रैक परिवर्तन का अनुसरण करता है - मैन्युअल या स्वचालित। Android पर यह केवल लॉक स्क्रीन को छूता है।</string>
+    <string name="live_media_cover_animated">एनिमेटेड लाइव कवर</string>
+    <string name="live_media_cover_animated_subtitle">प्लेयर और वॉलपेपर पर प्लेबैक के साथ कवर को सांस लेता है। लाइव लिरिक्स चालू होने पर उपलब्ध नहीं है।</string>
+    <string name="live_media_cover_lyrics">लाइव गीत</string>
+    <string name="live_media_cover_lyrics_subtitle">कवर के नीचे वर्तमान सिंक की गई गीत पंक्ति दिखाता है। एनिमेटेड कवर चालू होने पर उपलब्ध नहीं है।</string>
+    <string name="live_media_cover_wallpaper">लाइव वॉलपेपर</string>
+    <string name="live_media_cover_wallpaper_subtitle">BitChord लाइव वॉलपेपर के रूप में सक्रिय करें, फिर Android पूछने पर लॉक स्क्रीन चुनें। बाद के टॉगल पर कोई संकेत नहीं दिखता.</string>
+    <string name="live_media_cover_wallpaper_active_subtitle">BitChord आपका लाइव वॉलपेपर है। इसे बदलने या किसी अन्य स्क्रीन पर लागू करने के लिए टैप करें।</string>
     <string name="haptic_feedback">हैप्टिक फ़ीडबैक</string>
     <string name="haptic_feedback_subtitle">नियंत्रणों पर और प्लेबैक रुकने, फिर शुरू होने या ट्रैक बदलने पर इस फ़ोन और जुड़ी घड़ी पर कंपन होता है।</string>
     <string name="network">नेटवर्क</string>
@@ -1810,7 +1810,7 @@
     <string name="proxy_port_required">प्रॉक्सी पोर्ट दर्ज करें।</string>
     <string name="proxy_protocol">प्रोटोकॉल</string>
     <string name="proxy_protocol_http">HTTP</string>
-    <string name="proxy_protocol_https">HTTPS</string>
+    <string name="proxy_protocol_https">HTTPS के</string>
     <string name="proxy_protocol_socks5">SOCKS5</string>
     <string name="proxy_reset">रीसेट करें</string>
     <string name="proxy_save">सहेजें</string>
@@ -1868,90 +1868,90 @@
     <string name="connect_addon_already">%1$s पहले से यहाँ है</string>
     <string name="connect_addon_failed">%1$s नहीं जोड़ा जा सका</string>
     <string name="connect_footer">यह उसी Wi-Fi या Ethernet नेटवर्क पर, इस फ़ोन के हॉटस्पॉट पर और USB टेदरिंग से काम करता है। पेयर किया गया PC रीस्टार्ट या IP पता बदलने के बाद भी अपने-आप दोबारा कनेक्ट हो जाता है।</string>
-    <string name="listen_together_chat_tab">Chat</string>
-    <string name="listen_together_chat_hint">Message</string>
-    <string name="listen_together_chat_send">Send</string>
-    <string name="listen_together_chat_mode_encrypted">Encrypted</string>
-    <string name="listen_together_chat_mode_plain">Plain text</string>
-    <string name="listen_together_chat_locked">Encrypted</string>
-    <string name="listen_together_chat_plain_badge">Plain text</string>
-    <string name="listen_together_chat_unreadable_no_key">Encrypted message - waiting for the key.</string>
-    <string name="listen_together_chat_unreadable_auth_failed">Encrypted message - the key does not match.</string>
-    <string name="listen_together_chat_unreadable_bad_format">Encrypted message could not be read.</string>
-    <string name="listen_together_chat_err_empty">Message is empty.</string>
-    <string name="listen_together_chat_err_too_long">Message is too long.</string>
-    <string name="listen_together_chat_err_rate_limited">Too many chat messages at once.</string>
-    <string name="listen_together_chat_err_invalid">Encrypted chat frame is invalid.</string>
-    <string name="listen_together_chat_err_plaintext_refused">This party only accepts encrypted messages.</string>
-    <string name="listen_together_chat_err_needs_key">Enter the room key to send encrypted messages.</string>
-    <string name="listen_together_chat_err_not_connected">Reconnecting to the party…</string>
-    <string name="listen_together_chat_cap_hint">Only the latest 200 messages are kept.</string>
-    <string name="listen_together_key_banner_title">Room key</string>
-    <string name="listen_together_key_banner_subtitle">Paste the key or invite link to read and send encrypted chat.</string>
-    <string name="listen_together_key_banner_hint">Room key or invite link</string>
-    <string name="listen_together_key_banner_action">Use key</string>
-    <string name="listen_together_key_banner_error">That is not a valid key or invite link.</string>
-    <string name="listen_together_key_accepted">Key accepted.</string>
-    <string name="chat_title">Chat</string>
-    <string name="chat_live">Live</string>
-    <string name="chat_reconnecting">Reconnecting…</string>
-    <string name="chat_listening">· %1$d listening</string>
-    <string name="chat_new_messages">New messages</string>
-    <string name="chat_empty">No messages yet. Say hi.</string>
-    <string name="chat_host_badge">Host</string>
+    <string name="listen_together_chat_tab">बात करना</string>
+    <string name="listen_together_chat_hint">संदेश</string>
+    <string name="listen_together_chat_send">भेजना</string>
+    <string name="listen_together_chat_mode_encrypted">कूट रूप दिया गया</string>
+    <string name="listen_together_chat_mode_plain">सादे पाठ</string>
+    <string name="listen_together_chat_locked">कूट रूप दिया गया</string>
+    <string name="listen_together_chat_plain_badge">सादे पाठ</string>
+    <string name="listen_together_chat_unreadable_no_key">एन्क्रिप्टेड संदेश - कुंजी की प्रतीक्षा कर रहा है।</string>
+    <string name="listen_together_chat_unreadable_auth_failed">एन्क्रिप्टेड संदेश - कुंजी मेल नहीं खाती.</string>
+    <string name="listen_together_chat_unreadable_bad_format">एन्क्रिप्टेड संदेश पढ़ा नहीं जा सका.</string>
+    <string name="listen_together_chat_err_empty">संदेश खाली है.</string>
+    <string name="listen_together_chat_err_too_long">संदेश बहुत लंबा है.</string>
+    <string name="listen_together_chat_err_rate_limited">एक साथ बहुत सारे चैट संदेश.</string>
+    <string name="listen_together_chat_err_invalid">एन्क्रिप्टेड चैट फ़्रेम अमान्य है.</string>
+    <string name="listen_together_chat_err_plaintext_refused">यह पार्टी केवल एन्क्रिप्टेड संदेशों को स्वीकार करती है।</string>
+    <string name="listen_together_chat_err_needs_key">एन्क्रिप्टेड संदेश भेजने के लिए कमरे की कुंजी दर्ज करें।</string>
+    <string name="listen_together_chat_err_not_connected">पार्टी से दोबारा जुड़ रहे हैं...</string>
+    <string name="listen_together_chat_cap_hint">केवल नवीनतम 200 संदेश ही रखे गए हैं।</string>
+    <string name="listen_together_key_banner_title">कमरे की चाबी</string>
+    <string name="listen_together_key_banner_subtitle">एन्क्रिप्टेड चैट को पढ़ने और भेजने के लिए कुंजी या आमंत्रण लिंक चिपकाएँ।</string>
+    <string name="listen_together_key_banner_hint">कमरे की कुंजी या आमंत्रण लिंक</string>
+    <string name="listen_together_key_banner_action">कुंजी का प्रयोग करें</string>
+    <string name="listen_together_key_banner_error">वह वैध कुंजी या आमंत्रण लिंक नहीं है.</string>
+    <string name="listen_together_key_accepted">कुंजी स्वीकार की गई.</string>
+    <string name="chat_title">बात करना</string>
+    <string name="chat_live">रहना</string>
+    <string name="chat_reconnecting">पुनः कनेक्ट हो रहा है...</string>
+    <string name="chat_listening">· %1$d सुनना</string>
+    <string name="chat_new_messages">नए संदेश</string>
+    <string name="chat_empty">अभी तक कोई संदेश नहीं. नमस्ते कहे।</string>
+    <string name="chat_host_badge">मेज़बान</string>
     <string name="chat_message_from">%1$s, %2$s, %3$s</string>
-    <string name="chat_unavailable_closed">Chat isn\'t available on this server.</string>
-    <string name="chat_unread_badge">%1$d unread</string>
-    <string name="listen_together_chat_err_encryption_unavailable">This server does not support encrypted chat.</string>
-    <string name="listen_together_key_waiting">Getting the key…</string>
-    <string name="listen_together_key_waiting_card">Getting the key…</string>
-    <string name="listen_together_key_waiting_approval">Waiting for host approval</string>
-    <string name="listen_together_key_needs_link">This room needs the invite link.</string>
-    <string name="listen_together_key_declined">The host did not let this device in.</string>
-    <string name="listen_together_key_refused_other">The key could not be shared.</string>
-    <string name="listen_together_key_no_key">No key yet. Ask someone in the room for the invite link.</string>
-    <string name="listen_together_key_no_key_card">No key yet</string>
-    <string name="listen_together_key_limit_low">This server\'s message limit is too small for encrypted chat.</string>
-    <string name="listen_together_key_limit_reached">No newer key can be made in this party.</string>
-    <string name="listen_together_key_safety_title">Safety code</string>
-    <string name="listen_together_key_safety_hint">Compare this code in person with the others.</string>
-    <string name="listen_together_key_safety_open">Safety code</string>
-    <string name="listen_together_key_policy_title">Who gets the key</string>
-    <string name="listen_together_key_policy_auto">Everyone in the room</string>
-    <string name="listen_together_key_policy_auto_hint">The key is sent to each member as they join.</string>
-    <string name="listen_together_key_policy_ask">Ask me first</string>
-    <string name="listen_together_key_policy_ask_hint">You approve each member before they get the key.</string>
-    <string name="listen_together_key_policy_private">Invite link only</string>
-    <string name="listen_together_key_policy_private_hint">Only people who open the invite link get the key.</string>
-    <string name="listen_together_key_ask">Allow %1$s to read the chat?</string>
-    <string name="listen_together_key_ask_allow">Allow</string>
-    <string name="listen_together_key_ask_deny">Don\'t allow</string>
-    <string name="listen_together_key_ask_more">%1$d more waiting</string>
-    <string name="listen_together_invite_key_note">Anyone with this link can read the chat. The server cannot.</string>
-    <string name="listen_together_chat_err_rate_limited_send">Slow down a little before sending another message.</string>
-    <string name="listen_together_key_waiting_slow">This can take a few seconds in a busy room.</string>
-    <string name="desktop_sidebar_collapse">Collapse sidebar</string>
-    <string name="desktop_sidebar_expand">Expand sidebar</string>
-    <string name="desktop_layout">Desktop layout</string>
-    <string name="desktop_layout_auto">Auto</string>
-    <string name="desktop_layout_auto_detail">Switch automatically when DeX is active</string>
-    <string name="desktop_layout_always">Always</string>
-    <string name="desktop_layout_always_detail">Always use the desktop layout</string>
-    <string name="desktop_layout_never">Never</string>
-    <string name="desktop_layout_never_detail">Always use the phone layout</string>
-    <string name="desktop_layout_footer">The desktop layout puts the tabs at the side of the page, the way the BitChord computer app does.</string>
-    <string name="mobile_theme">Custom theme</string>
-    <string name="mobile_theme_none">The app\'s own look</string>
-    <string name="mobile_theme_footer">A theme is a .bitlook file. It sets the app\'s colours, its dark or light mode, and the effects the player draws.</string>
-    <string name="mobile_theme_offline_ready">Ready offline</string>
-    <string name="mobile_theme_refresh">Check for new themes</string>
-    <string name="mobile_theme_downloaded">%1$d themes ready</string>
-    <string name="mobile_theme_offline">%1$d themes available offline</string>
-    <string name="mobile_theme_failed">Could not read the theme list</string>
-    <string name="mobile_theme_import">Import a .bitlook file</string>
-    <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
-    <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
-    <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="chat_unavailable_closed">इस सर्वर पर चैट उपलब्ध नहीं है.</string>
+    <string name="chat_unread_badge">%1$d अपठित</string>
+    <string name="listen_together_chat_err_encryption_unavailable">यह सर्वर एन्क्रिप्टेड चैट का समर्थन नहीं करता है.</string>
+    <string name="listen_together_key_waiting">चाबी मिल रही है...</string>
+    <string name="listen_together_key_waiting_card">चाबी मिल रही है...</string>
+    <string name="listen_together_key_waiting_approval">मेज़बान की मंजूरी का इंतजार है</string>
+    <string name="listen_together_key_needs_link">इस कमरे को आमंत्रण लिंक की आवश्यकता है.</string>
+    <string name="listen_together_key_declined">मेज़बान ने इस उपकरण को अंदर नहीं आने दिया.</string>
+    <string name="listen_together_key_refused_other">कुंजी साझा नहीं की जा सकी.</string>
+    <string name="listen_together_key_no_key">अभी तक कोई कुंजी नहीं. कमरे में किसी से आमंत्रण लिंक के लिए पूछें।</string>
+    <string name="listen_together_key_no_key_card">अभी तक कोई कुंजी नहीं</string>
+    <string name="listen_together_key_limit_low">एन्क्रिप्टेड चैट के लिए इस सर्वर की संदेश सीमा बहुत छोटी है।</string>
+    <string name="listen_together_key_limit_reached">इस पार्टी में कोई नई चाबी नहीं बन सकती.</string>
+    <string name="listen_together_key_safety_title">सुरक्षा कोड</string>
+    <string name="listen_together_key_safety_hint">इस कोड की दूसरों से व्यक्तिगत रूप से तुलना करें।</string>
+    <string name="listen_together_key_safety_open">सुरक्षा कोड</string>
+    <string name="listen_together_key_policy_title">चाबी किसे मिलती है</string>
+    <string name="listen_together_key_policy_auto">कमरे में हर कोई</string>
+    <string name="listen_together_key_policy_auto_hint">प्रत्येक सदस्य के शामिल होते ही उसे कुंजी भेज दी जाती है।</string>
+    <string name="listen_together_key_policy_ask">पहले मुझसे पूछो</string>
+    <string name="listen_together_key_policy_ask_hint">कुंजी मिलने से पहले आप प्रत्येक सदस्य को मंजूरी देते हैं।</string>
+    <string name="listen_together_key_policy_private">केवल लिंक आमंत्रित करें</string>
+    <string name="listen_together_key_policy_private_hint">केवल आमंत्रण लिंक खोलने वाले लोगों को ही कुंजी मिलती है।</string>
+    <string name="listen_together_key_ask">%1$s को चैट पढ़ने की अनुमति दें?</string>
+    <string name="listen_together_key_ask_allow">अनुमति दें</string>
+    <string name="listen_together_key_ask_deny">अनुमति न दें</string>
+    <string name="listen_together_key_ask_more">%1$d और इंतज़ार</string>
+    <string name="listen_together_invite_key_note">इस लिंक वाला कोई भी व्यक्ति चैट पढ़ सकता है। सर्वर नहीं कर सकता.</string>
+    <string name="listen_together_chat_err_rate_limited_send">दूसरा संदेश भेजने से पहले थोड़ा धीमा हो जाएं.</string>
+    <string name="listen_together_key_waiting_slow">व्यस्त कमरे में इसमें कुछ सेकंड लग सकते हैं।</string>
+    <string name="desktop_sidebar_collapse">साइडबार को संक्षिप्त करें</string>
+    <string name="desktop_sidebar_expand">साइडबार का विस्तार करें</string>
+    <string name="desktop_layout">डेस्कटॉप लेआउट</string>
+    <string name="desktop_layout_auto">ऑटो</string>
+    <string name="desktop_layout_auto_detail">DeX सक्रिय होने पर स्वचालित रूप से स्विच करें</string>
+    <string name="desktop_layout_always">हमेशा</string>
+    <string name="desktop_layout_always_detail">हमेशा डेस्कटॉप लेआउट का उपयोग करें</string>
+    <string name="desktop_layout_never">कभी नहीं</string>
+    <string name="desktop_layout_never_detail">हमेशा फ़ोन लेआउट का उपयोग करें</string>
+    <string name="desktop_layout_footer">डेस्कटॉप लेआउट टैब को पृष्ठ के किनारे रखता है, जिस तरह BitChord कंप्यूटर ऐप करता है।</string>
+    <string name="mobile_theme">कस्टम थीम</string>
+    <string name="mobile_theme_none">ऐप का अपना लुक</string>
+    <string name="mobile_theme_footer">थीम एक .bitlook फ़ाइल है. यह ऐप के रंग, उसका गहरा या हल्का मोड और प्लेयर द्वारा खींचे जाने वाले प्रभावों को सेट करता है।</string>
+    <string name="mobile_theme_offline_ready">ऑफ़लाइन तैयार</string>
+    <string name="mobile_theme_refresh">नए विषयों की जाँच करें</string>
+    <string name="mobile_theme_downloaded">%1$d थीम तैयार हैं</string>
+    <string name="mobile_theme_offline">%1$d थीम ऑफ़लाइन उपलब्ध हैं</string>
+    <string name="mobile_theme_failed">थीम सूची नहीं पढ़ सका</string>
+    <string name="mobile_theme_import">एक .bitlook फ़ाइल आयात करें</string>
+    <string name="mobile_theme_import_failed">वह फ़ाइल मोबाइल .bitlook थीम नहीं है</string>
+    <string name="mobile_theme_repo_note">थीम github.com/Tejas-ma/BitChordThemes--Mobile से आती हैं।</string>
+    <string name="mobile_theme_copy_error">प्रतिलिपि त्रुटि</string>
     <string name="m8tec_canvas_server">एनिमेटेड कलाकृति सर्वर</string>
     <string name="m8tec_canvas_server_subtitle">Apple Music एनिमेटेड कलाकृति सेवा का उपयोग अतिरिक्त कवर के लिए किया जाता है। सेल्फ-होस्ट करने के लिए इसे अपने सर्वर पर इंगित करें</string>
     <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>

@@ -18,7 +18,7 @@
     <string name="autoplay_off">AutoPlay av</string>
     <string name="autoplay_on">AutoPlay på</string>
     <string name="autoplay_queue_description">Liknande musik, vald att spelas härnäst</string>
-    <string name="bit_depth">%1$d-bit</string>
+    <string name="bit_depth">%1$d -bit</string>
     <string name="cancel">Avbryt</string>
     <string name="cast">Casta</string>
     <string name="cast_casting">Castar</string>
@@ -263,7 +263,7 @@
     <string name="mood_after_hours_line">Sena grooves för när staden tystnar.</string>
     <string name="mood_alone_time">Egentid</string>
     <string name="mood_alone_time_line">Lugna låtar för tid för dig själv.</string>
-    <string name="mood_chill">Chill</string>
+    <string name="mood_chill">Kyla</string>
     <string name="mood_chill_line">Avslappnade ljud för att ta det lugnt.</string>
     <string name="mood_commuting">Pendling</string>
     <string name="mood_commuting_line">Rätt soundtrack för vägen.</string>
@@ -273,13 +273,13 @@
     <string name="mood_evening_line">Milda låtar för att varva ner dagen.</string>
     <string name="mood_fitness">Träning</string>
     <string name="mood_fitness_line">Kraftfulla låtar som pushar dig längre.</string>
-    <string name="mood_gaming">Gaming</string>
+    <string name="mood_gaming">Spelande</string>
     <string name="mood_gaming_line">Soundtracks att levla upp till.</string>
     <string name="mood_home">Hemma</string>
     <string name="mood_home_line">Lättlyssnat för en lugn dag hemma.</string>
     <string name="mood_morning">Morgon</string>
     <string name="mood_morning_line">Ljusa låtar för att starta dagen rätt.</string>
-    <string name="mood_motivation">Motivation</string>
+    <string name="mood_motivation">Motivering</string>
     <string name="mood_motivation_line">Hymner som får dig upp och igång.</string>
     <string name="mood_outdoors">Utomhus</string>
     <string name="mood_outdoors_line">Musik för frisk luft och öppna vägar.</string>
@@ -302,7 +302,7 @@
     <string name="mood_work">Arbete</string>
     <string name="mood_work_line">Jämna instrumentala låtar för att få saker gjorda.</string>
     <string name="video_quality">Videokvalitet</string>
-    <string name="video_quality_auto">Auto</string>
+    <string name="video_quality_auto">Bil</string>
     <string name="mix_view_bars">%1$d takter</string>
     <string name="mix_view_one_bar">1 takt</string>
     <string name="mix_view_seconds">%1$d s</string>
@@ -317,4 +317,6 @@
     <string name="queue_selection_remove">Ta bort</string>
     <string name="queue_add_all_to_playlist">Lägg till alla i spellista</string>
     <string name="home_chip_empty">Inget här för den här just nu.</string>
+    <string name="connect_output_subtitle">BitChord för skrivbordet · Samma nätverk</string>
+    <string name="connect_output_playing_there">Spelar %1$s där</string>
 </resources>

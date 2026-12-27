@@ -99,7 +99,7 @@
     <string name="youtube_premium_audio_subtitle">Premium\'um var: standart 160 kbps yerine daha yüksek kaliteli ~256 kbps Opus akışı</string>
     <string name="account_scrobbling">Hesap ve scrobbling</string>
     <string name="rich_presence">Zengin varlık</string>
-    <string name="scrobbling">Scrobbling</string>
+    <string name="scrobbling">Skrobling</string>
     <string name="now_playing">Şu an çalıyor</string>
     <string name="selected">Seçildi</string>
     <string name="select_all">Tümünü seç</string>
@@ -164,7 +164,7 @@
     <string name="spatial_audio_subtitle">Daha sürükleyici bir dinleme için stereo parçaları genişletir</string>
     <string name="spatial_audio_atmos_subtitle">Bu parça için duraklatıldı — Dolby Atmos zaten uzamsal</string>
     <string name="animated_cover_cellular">Mobil veri ile hareketli kapağı oynat</string>
-    <string name="replay">Replay</string>
+    <string name="replay">Tekrar oynat</string>
     <string name="replay_subtitle">En çok dinlediğin şarkılar, sanatçılar, albümler ve türler</string>
     <string name="work_out_genres">Türleri belirle</string>
     <string name="export_data">Verileri dışa aktar</string>
@@ -238,13 +238,13 @@
     <string name="theme">Tema</string>
     <string name="reduce_animation">Animasyonu azalt</string>
     <string name="reduce_animation_subtitle">Ana oynatıcının gradyanını kaymak yerine dondurur</string>
-    <string name="startup_animation">Startup animation</string>
-    <string name="startup_animation_subtitle">Plays the BitChord entrance once each time the app starts</string>
+    <string name="startup_animation">Başlangıç ​​animasyonu</string>
+    <string name="startup_animation_subtitle">Uygulama her başlatıldığında BitChord girişini bir kez oynatır</string>
     <string name="reduce_dynamic_blur">Dinamik bulanıklığı azalt</string>
     <string name="reduce_dynamic_blur_subtitle">Uygulama genelinde buzlu camı düz dolgularla değiştirir</string>
     <string name="disable_blend_effects">Karışım efektlerini kapat</string>
     <string name="disable_blend_effects_subtitle">Oynatıcı simgelerini, metni ve koyu menüleri kapak rengiyle boyamak yerine düz beyaz gösterir</string>
-    <string name="liquid_glass">Liquid Glass</string>
+    <string name="liquid_glass">Sıvı Cam</string>
     <string name="liquid_glass_subtitle">Yüzen gezinme çubuğunda gerçek kırılan cam. Yalnızca Android 12+; daha fazla GPU kullanır.</string>
     <string name="liquid_glass_unavailable">Android 12 veya daha yenisini gerektirir</string>
     <string name="full_screen_cover_art">Tam ekran kapak resmi</string>
@@ -356,7 +356,7 @@
     <string name="stereo">Stereo</string>
     <string name="history">Geçmiş</string>
     <string name="sources">Kaynaklar</string>
-    <string name="wifi">Wi-Fi</string>
+    <string name="wifi">Wifi</string>
     <string name="mobile_data">Mobil veri</string>
     <string name="couldnt_load_tracks">Bu parçalar yüklenemedi</string>
     <string name="wifi_only_download_refusal">İndirmeler yalnızca Wi-Fi ile sınırlıdır. Mobil veri kullanmak için Ayarlar\'dan bunu kapatın.</string>
@@ -936,7 +936,7 @@
     <string name="pipeline_loudness_measured">Ölçülen</string>
     <string name="pipeline_bit_exact">Bit düzeyinde birebir</string>
     <string name="loudness_measuring">Ölçülüyor…</string>
-    <string name="loudness_gain_db">%1$s dB</string>
+    <string name="loudness_gain_db">%1$s sdB</string>
     <string name="loudness_lufs">%1$s LUFS</string>
 
     <string name="shelf_100_on_repeat">Sürekli tekrarda</string>
@@ -991,7 +991,7 @@
 
     <string name="shelf_sad">Hüzünlü</string>
 
-    <string name="shelf_shorts">Shorts</string>
+    <string name="shelf_shorts">Şort</string>
 
     <string name="shelf_similar_to">%1$s benzeri</string>
 
@@ -1080,22 +1080,22 @@
     <string name="settings_search_empty">“%1$s” ile eşleşen ayar yok</string>
 
 
-    <string name="content_preferences">Content Preferences</string>
-    <string name="hide_recents">Hide Recents</string>
-    <string name="hide_home_videos">Hide videos from Home</string>
-    <string name="hide_home_videos_subtitle">Shelves of only videos go too. Search, artists and playlists still show them</string>
-    <string name="hide_top_picks">Hide Top Picks for You</string>
+    <string name="content_preferences">İçerik Tercihleri</string>
+    <string name="hide_recents">Son Kullanılanları Gizle</string>
+    <string name="hide_home_videos">Videoları Ana Sayfadan gizle</string>
+    <string name="hide_home_videos_subtitle">Yalnızca videoların bulunduğu raflar da gider. Arama, sanatçılar ve çalma listeleri hâlâ bunları gösteriyor</string>
+    <string name="hide_top_picks">Sizin İçin En Çok Tercih Edilenleri Gizle</string>
     <string name="speed_dial">Hızlı arama</string>
     <string name="speed_dial_subtitle">YouTube\'un Tekrar dinle bölümünü Ana sayfanın en üstünde ızgara olarak göster</string>
-    <string name="hide_home_chips">Hide Category Chips</string>
-    <string name="hide_home_moods">Hide Find Your Mood</string>
+    <string name="hide_home_chips">Kategori Çiplerini Gizle</string>
+    <string name="hide_home_moods">Gizle Ruh Halinizi Bulun</string>
     <string name="customize_home">Ana sayfayı özelleştir</string>
     <string name="customize_home_subtitle">Bölümleri göster, gizle ve yeniden sırala</string>
     <string name="home_section_top_picks">Sizin için öne çıkanlar</string>
-    <string name="square_video_thumbnails">Square video thumbnails</string>
-    <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Replace music videos with tracks</string>
-    <string name="prefer_music_only_subtitle">Play the audio track instead of the video. Installed addons are tried first, then the YouTube Music audio version; the next queue track is prepared ahead of time.</string>
+    <string name="square_video_thumbnails">Kare video küçük resimleri</string>
+    <string name="square_video_thumbnails_subtitle">Müzik videolarını oynatıcı dahil her yerde kareler halinde göster</string>
+    <string name="prefer_music_only">Müzik videolarını parçalarla değiştirin</string>
+    <string name="prefer_music_only_subtitle">Video yerine ses parçasını oynatın. Yüklenen eklentiler önce denenir, ardından YouTube Music ses sürümü denenir; bir sonraki kuyruk yolu önceden hazırlanır.</string>
     <string name="smart_version_alignment">Akıllı ses hizalama</string>
     <string name="smart_version_alignment_subtitle">Tam karşılık gelen çalma anını bulmak için ses dalga biçimlerini analiz eder</string>
 
@@ -1158,13 +1158,13 @@
 
     <string name="eq_preset_treble_cut">Tiz kısma</string>
 
-    <string name="eq_preset_loudness">Loudness</string>
+    <string name="eq_preset_loudness">Ses yüksekliği</string>
 
     <string name="eq_preset_spoken_word">Konuşma</string>
 
     <string name="eq_preset_electronic">Elektronik</string>
 
-    <string name="eq_preset_rock">Rock</string>
+    <string name="eq_preset_rock">Kaynak</string>
 
     <string name="eq_preset_hip_hop">Hip-hop</string>
 
@@ -1195,15 +1195,15 @@
 
 
     <string name="audio_pipeline">Ses Hattı</string>
-    <string name="cast_dialog_title">Cast</string>
-    <string name="cast_dialog_subtitle">Play on a Chromecast or Google Cast speaker</string>
-    <string name="cast_searching">Looking for devices…</string>
-    <string name="cast_searching_hint">Your phone and the receiver need to be on the same Wi-Fi network.</string>
-    <string name="cast_device_connecting">Connecting…</string>
-    <string name="cast_device_connected">Casting</string>
-    <string name="cast_stop">Stop casting</string>
-    <string name="cast_track_unsupported">This track can\'t be cast</string>
-    <string name="cast_connect_failed">Couldn\'t connect to the receiver</string>
+    <string name="cast_dialog_title">Döküm</string>
+    <string name="cast_dialog_subtitle">Chromecast veya Google Cast hoparlöründe oynayın</string>
+    <string name="cast_searching">Cihazlar aranıyor…</string>
+    <string name="cast_searching_hint">Telefonunuzun ve alıcınızın aynı Wi-Fi ağında olması gerekir.</string>
+    <string name="cast_device_connecting">Bağlanıyor…</string>
+    <string name="cast_device_connected">Döküm</string>
+    <string name="cast_stop">Yayınlamayı durdur</string>
+    <string name="cast_track_unsupported">Bu parça yayınlanamıyor</string>
+    <string name="cast_connect_failed">Alıcıya bağlanılamadı</string>
     <string name="audio_pipeline_subtitle">Kod çözücüden çıkışa canlı sinyal yolu</string>
 
     <string name="pipeline_track_info">Parça Bilgisi</string>
@@ -1408,9 +1408,9 @@
     <string name="wear_os_code_hint">Eşleme kodu</string>
     <string name="wear_os_done">Bitti</string>
     <string name="signed_by">%1$s tarafından imzalandı</string>
-    <string name="no_audio_version">No audio version found for this video</string>
-    <string name="no_video_version">No video version found for this song</string>
-    <string name="version_switch_in_party">Everyone in Listen Together hears the same version</string>
+    <string name="no_audio_version">Bu video için ses sürümü bulunamadı</string>
+    <string name="no_video_version">Bu şarkının video versiyonu bulunamadı</string>
+    <string name="version_switch_in_party">Birlikte Dinle\'deki herkes aynı versiyonu duyar</string>
     <string name="opened_file">Açılan dosya</string>
     <string name="folders">Klasörler</string>
     <string name="folder">Klasör</string>
@@ -1443,7 +1443,7 @@
     <string name="bit_perfect_bypassed_footer">Bit-perfect çıkış hazır, bu nedenle soluk ayarlar atlanır ve Dolby Atmos sürümleri istenmez. DAC çıkarıldığında veya mod kapatıldığında yeniden çalışırlar.</string>
     <string name="bit_perfect_sheet_warning">Parçayı DAC\'a değiştirmeden gönderir. Ekolayzır, ses yüksekliği normalleştirme, çapraz geçiş, Automix, çalma hızı ve BitChord\'un ses düzeyi atlanır.</string>
     <string name="bit_perfect_mode_off_subtitle">Ses, Android\'in mikseri ve BitChord\'un efektlerinden geçer.</string>
-    <string name="bit_perfect_mode_usb_android">USB DAC</string>
+    <string name="bit_perfect_mode_usb_android">USB DAC\'ı</string>
     <string name="bit_perfect_mode_usb_android_subtitle">Android 14, DAC\'ı her parçanın kendi hızında ve bit derinliğinde, miksleme veya yeniden örnekleme olmadan açar.</string>
     <string name="bit_perfect_requires_android_14">Android 14 veya üstü gerekir</string>
     <string name="bit_perfect_mode_dap_exclusive">Dahili DAC (AAudio özel)</string>
@@ -1471,34 +1471,34 @@
     <string name="diwali_title">BitChord mutlu Diwali diler</string>
     <string name="diwali_subtitle">Bu ışık festivali evinizi neşeyle, günlerinizi müzikle doldursun.</string>
     <string name="diwali_cta">Hadi kutlayalım</string>
-    <string name="automatic_addon_usage">Automatic addon usage</string>
-    <string name="automatic_addon_usage_subtitle">Use addons automatically for playback and quality upgrades. Off keeps them saved and usable by hand.</string>
+    <string name="automatic_addon_usage">Otomatik eklenti kullanımı</string>
+    <string name="automatic_addon_usage_subtitle">Oynatma ve kalite yükseltmeleri için eklentileri otomatik olarak kullanın. Kapalı, bunların kaydedilmesini ve elle kullanılmasını sağlar.</string>
     <!-- Song recognition and voice search -->
-    <string name="song_recognition">Song recognition</string>
-    <string name="acrcloud">ACRCloud</string>
-    <string name="acrcloud_configured">Connected · %1$s</string>
-    <string name="acrcloud_not_configured">Add ACRCloud API keys in Settings for more reliable hum and singing recognition</string>
-    <string name="acrcloud_description">Recognise hummed or sung lines with your own ACRCloud project.</string>
-    <string name="acrcloud_host">Host</string>
-    <string name="acrcloud_access_key">Access Key</string>
-    <string name="acrcloud_access_secret">Access Secret</string>
-    <string name="acrcloud_clear">Clear / Disconnect</string>
-    <string name="voice_tab">Voice</string>
-    <string name="song_tab">Song</string>
-    <string name="voice_listening">Listening...</string>
-    <string name="song_listening">Listening...</string>
-    <string name="song_matching">Matching...</string>
-    <string name="song_matching_melody">Matching the melody...</string>
-    <string name="song_matching_lyrics">Matching the words...</string>
-    <string name="voice_nothing_heard">Nothing was heard. Try again.</string>
-    <string name="voice_no_recognizer">Voice search is not available on this device.</string>
-    <string name="song_no_match">No match found.</string>
-    <string name="song_silent">That was too quiet to recognise.</string>
-    <string name="song_mic_unavailable">The microphone could not be opened.</string>
-    <string name="set_custom_title_logo">Set custom title logo</string>
-    <string name="remove_custom_title_logo">Remove custom title logo</string>
-    <string name="set_custom_cover">Set custom cover</string>
-    <string name="remove_custom_cover">Remove custom cover</string>
+    <string name="song_recognition">Şarkı tanıma</string>
+    <string name="acrcloud">ACR Bulutu</string>
+    <string name="acrcloud_configured">Bağlandı · %1$s</string>
+    <string name="acrcloud_not_configured">Daha güvenilir uğultu ve şarkı tanıma için Ayarlar\'a ACRCloud API anahtarlarını ekleyin</string>
+    <string name="acrcloud_description">Kendi ACRCloud projenizle mırıldanılan veya söylenen dizeleri tanıyın.</string>
+    <string name="acrcloud_host">Ev sahibi</string>
+    <string name="acrcloud_access_key">Erişim Anahtarı</string>
+    <string name="acrcloud_access_secret">Erişim Sırrı</string>
+    <string name="acrcloud_clear">Temizle / Bağlantıyı Kes</string>
+    <string name="voice_tab">Ses</string>
+    <string name="song_tab">Şarkı</string>
+    <string name="voice_listening">Dinleme...</string>
+    <string name="song_listening">Dinleme...</string>
+    <string name="song_matching">Eşleşiyor...</string>
+    <string name="song_matching_melody">Melodiye uyum...</string>
+    <string name="song_matching_lyrics">Kelimelerin uyumu...</string>
+    <string name="voice_nothing_heard">Hiçbir şey duyulmadı. Tekrar deneyin.</string>
+    <string name="voice_no_recognizer">Bu cihazda sesli arama kullanılamıyor.</string>
+    <string name="song_no_match">Eşleşme bulunamadı.</string>
+    <string name="song_silent">Bu tanınamayacak kadar sessizdi.</string>
+    <string name="song_mic_unavailable">Mikrofon açılamadı.</string>
+    <string name="set_custom_title_logo">Özel başlık logosunu ayarla</string>
+    <string name="remove_custom_title_logo">Özel başlık logosunu kaldır</string>
+    <string name="set_custom_cover">Özel kapak ayarla</string>
+    <string name="remove_custom_cover">Özel kapağı kaldır</string>
     <string name="find_a_playlist">Çalma listesi bul</string>
     <string name="no_playlists_match">“%1$s” ile eşleşen çalma listesi yok</string>
     <string name="hide_lyrics_preview">Şarkı sözlerini gizle</string>
@@ -1648,105 +1648,105 @@
     <string name="replay_year_summary_minutes">Dinlenen dakika</string>
     <string name="replay_year_mute">Hikâyenin sesini kapat</string>
     <string name="replay_year_unmute">Hikâyenin sesini aç</string>
-<string name="lock">Lock</string>
+<string name="lock">Kilit</string>
     
-<string name="unlock">Unlock</string>
+<string name="unlock">Kilidi aç</string>
     
-<string name="locked_badge">Locked</string>
+<string name="locked_badge">Kilitli</string>
     
-<string name="set_up_lock_pin">Set up Lock PIN</string>
+<string name="set_up_lock_pin">Kilit PIN\'ini ayarlama</string>
     
-<string name="lock_pin_setup_subtitle">This PIN protects the playlists and albums you lock on this device. It is stored only as a salted hash.</string>
+<string name="lock_pin_setup_subtitle">Bu PIN, bu cihaza kilitlediğiniz şarkı listelerini ve albümleri korur. Yalnızca tuzlanmış karma olarak depolanır.</string>
     
-<string name="lock_pin_enter">Enter PIN</string>
+<string name="lock_pin_enter">PIN\'i girin</string>
     
-<string name="lock_pin_confirm">Re-enter PIN</string>
+<string name="lock_pin_confirm">PIN\'i yeniden girin</string>
     
-<string name="lock_pin_mismatch">The PINs don’t match. Try again.</string>
+<string name="lock_pin_mismatch">PIN\'ler eşleşmiyor. Tekrar deneyin.</string>
     
-<string name="lock_pin_too_short">Use 4 to 6 digits.</string>
+<string name="lock_pin_too_short">4 ila 6 rakam kullanın.</string>
     
-<string name="lock_pin_incorrect">Incorrect PIN.</string>
+<string name="lock_pin_incorrect">Yanlış PIN.</string>
     
-<string name="unlock_collection_title">Unlock “%1$s”</string>
+<string name="unlock_collection_title">“ %1$s ”ın kilidini açın</string>
     
-<string name="unlock_collection_subtitle">Enter your PIN, or use biometric unlock, to open this.</string>
+<string name="unlock_collection_subtitle">Bunu açmak için PIN\'inizi girin veya biyometrik kilit açmayı kullanın.</string>
     
-<string name="use_pin">Use PIN</string>
+<string name="use_pin">PIN\'i kullan</string>
     
-<string name="use_biometric">Use biometric unlock</string>
+<string name="use_biometric">Biyometrik kilit açmayı kullan</string>
     
-<string name="change_pin">Change PIN</string>
+<string name="change_pin">PIN\'i değiştir</string>
     
-<string name="change_pin_verify_subtitle">Confirm your current PIN first.</string>
+<string name="change_pin_verify_subtitle">Önce mevcut PIN\'inizi onaylayın.</string>
     
-<string name="security_privacy">Security &amp; Privacy</string>
+<string name="security_privacy">Güvenlik ve Gizlilik</string>
     
-<string name="enable_biometric_unlock">Enable Biometric Unlock</string>
+<string name="enable_biometric_unlock">Biyometrik Kilit Açmayı Etkinleştir</string>
     
-<string name="security_biometric_subtitle">Use your fingerprint or face to open locked playlists and albums.</string>
+<string name="security_biometric_subtitle">Kilitli çalma listelerini ve albümleri açmak için parmak izinizi veya yüzünüzü kullanın.</string>
     
-<string name="security_biometric_unavailable">This device has no biometric hardware, or no secure lock screen is set up.</string>
+<string name="security_biometric_unavailable">Bu cihazın biyometrik donanımı yok veya güvenli bir kilit ekranı kurulmamış.</string>
     
-<string name="security_biometric_needs_pin">Set up a Lock PIN first.</string>
+<string name="security_biometric_needs_pin">Önce bir Kilit PIN\'i ayarlayın.</string>
     
-<string name="change_pin_subtitle">Update the PIN that protects locked playlists and albums.</string>
+<string name="change_pin_subtitle">Kilitli çalma listelerini ve albümleri koruyan PIN\'i güncelleyin.</string>
     
-<string name="no_pin_set">No PIN set</string>
+<string name="no_pin_set">PIN ayarlanmadı</string>
     
-<string name="lock_pin_set">Lock PIN set</string>
+<string name="lock_pin_set">PIN setini kilitle</string>
 
     
-<string name="backup_encryption_header">Backup encryption</string>
+<string name="backup_encryption_header">Yedekleme şifrelemesi</string>
     
-<string name="backup_passphrase">Passphrase</string>
+<string name="backup_passphrase">Parola</string>
     
-<string name="backup_passphrase_subtitle">Backups are encrypted with AES-256-GCM before they are uploaded, once a passphrase is set.</string>
+<string name="backup_passphrase_subtitle">Yedeklemeler, bir parola ayarlandıktan sonra yüklenmeden önce AES-256-GCM ile şifrelenir.</string>
     
-<string name="backup_passphrase_on">Encrypted (AES-256-GCM)</string>
+<string name="backup_passphrase_on">Şifreli (AES-256-GCM)</string>
     
-<string name="backup_passphrase_off">Not encrypted</string>
+<string name="backup_passphrase_off">Şifrelenmemiş</string>
     
-<string name="backup_passphrase_change">Change</string>
+<string name="backup_passphrase_change">Değiştirmek</string>
     
-<string name="backup_passphrase_set_title">Backup passphrase</string>
+<string name="backup_passphrase_set_title">Yedekleme parolası</string>
     
-<string name="backup_passphrase_set_body">This passphrase encrypts this phone\'s backups before they are uploaded. It is never sent to Google Drive, so keep it safe: a restore needs it.</string>
+<string name="backup_passphrase_set_body">Bu parola, bu telefonun yedeklerini yüklenmeden önce şifreler. Hiçbir zaman Google Drive\'a gönderilmez, bu nedenle onu güvende tutun: geri yükleme için buna ihtiyaç vardır.</string>
     
-<string name="backup_passphrase_required">This backup is encrypted. Enter its passphrase to continue.</string>
+<string name="backup_passphrase_required">Bu yedekleme şifrelenmiştir. Devam etmek için parolayı girin.</string>
     
-<string name="backup_passphrase_wrong">That passphrase did not unlock the backup, or the file is damaged. Try again.</string>
+<string name="backup_passphrase_wrong">Bu parola yedeğin kilidini açmadı veya dosya zarar görmüş. Tekrar deneyin.</string>
     
-<string name="backup_passphrase_hint">Passphrase</string>
+<string name="backup_passphrase_hint">Parola</string>
     
-<string name="locked_timer">Locked Timer</string>
+<string name="locked_timer">Kilitli Zamanlayıcı</string>
     
-<string name="locked_timer_subtitle">How long an unlocked playlist or album stays open after you leave it.</string>
+<string name="locked_timer_subtitle">Kilidi açılmış bir çalma listesi veya albümün siz ayrıldıktan sonra ne kadar süre açık kalacağı.</string>
     
-<string name="locked_timer_immediately">Immediately</string>
+<string name="locked_timer_immediately">Hemen</string>
     
-<string name="locked_timer_5s">5 seconds</string>
+<string name="locked_timer_5s">5 saniye</string>
     
-<string name="locked_timer_10s">10 seconds</string>
+<string name="locked_timer_10s">10 saniye</string>
     
-<string name="locked_timer_30s">30 seconds</string>
+<string name="locked_timer_30s">30 saniye</string>
     
-<string name="backup_account_encryption">Encrypted with your Google account</string>
+<string name="backup_account_encryption">Google hesabınızla şifrelendi</string>
     
-<string name="backup_account_encryption_subtitle">Backups are sealed in the hidden app folder of the connected account. Restoring on another device needs the same Google account.</string>
-    <string name="live_media_cover">Live media cover</string>
-    <string name="live_media_cover_subtitle">When off, your wallpaper stays exactly as you set it. When on, the cover breathes and the lock-screen wallpaper follows every track change — manual or automatic.</string>
-    <string name="live_media_cover_animated">Animated live cover</string>
-    <string name="live_media_cover_animated_subtitle">Breathes the cover with playback on the player and wallpaper. Not available while live lyrics is on.</string>
-    <string name="live_media_cover_lyrics">Live lyrics</string>
-    <string name="live_media_cover_lyrics_subtitle">Shows the current synced lyric line under the cover. Not available while the animated cover is on.</string>
-    <string name="live_media_cover_wallpaper">Live wallpaper</string>
-    <string name="live_media_cover_wallpaper_subtitle">Open Android\'s live wallpaper picker: the animated cover and live lyrics then update in place, with no wallpaper prompt on later toggles.</string>
-    <string name="live_media_cover_wallpaper_active_subtitle">BitChord is your live wallpaper. Tap to change it or apply it to another screen.</string>
+<string name="backup_account_encryption_subtitle">Yedeklemeler, bağlı hesabın gizli uygulama klasöründe mühürlenir. Başka bir cihaza geri yükleme yapmak için aynı Google hesabının kullanılması gerekir.</string>
+    <string name="live_media_cover">Canlı medya kapağı</string>
+    <string name="live_media_cover_subtitle">Kapalıyken normal duvar kağıdınız tam olarak ayarladığınız gibi kalır. Kapak açıkken, manuel veya otomatik olarak her parça değişikliğini takip eder. Android bu yalnızca kilit ekranına dokunur.</string>
+    <string name="live_media_cover_animated">Animasyonlu canlı kapak</string>
+    <string name="live_media_cover_animated_subtitle">Oynatıcıda ve duvar kağıdında oynatma ile kapağı nefeslendirir. Canlı şarkı sözleri açıkken kullanılamaz.</string>
+    <string name="live_media_cover_lyrics">Canlı şarkı sözleri</string>
+    <string name="live_media_cover_lyrics_subtitle">Geçerli senkronize şarkı sözü satırını kapağın altında gösterir. Animasyonlu kapak açıkken kullanılamaz.</string>
+    <string name="live_media_cover_wallpaper">Canlı duvar kağıdı</string>
+    <string name="live_media_cover_wallpaper_subtitle">BitChord canlı duvar kağıdı olarak etkinleştirin, ardından Android sorduğunda Ekranı kilitle\'yi seçin. Daha sonraki geçişlerde herhangi bir bilgi istemi görünmüyor.</string>
+    <string name="live_media_cover_wallpaper_active_subtitle">BitChord canlı duvar kağıdınızdır. Değiştirmek veya başka bir ekrana uygulamak için dokunun.</string>
     <string name="haptic_feedback">Dokunsal geri bildirim</string>
     <string name="haptic_feedback_subtitle">Bu telefonda ve eşleştirilmiş bir saatte, kontrollerde ve oynatma duraklatıldığında, devam ettiğinde veya parça değiştiğinde titretir.</string>
     <string name="network">Ağ</string>
-    <string name="proxy">Proxy</string>
+    <string name="proxy">vekil</string>
     <string name="proxy_auth_failed">Proxy kullanıcı adını veya parolayı reddetti.</string>
     <string name="proxy_credentials_hint">Yalnızca proxy isterse girin. Parola bu cihazda şifrelenmiş olarak saklanır.</string>
     <string name="proxy_enable">Proxy kullan</string>
@@ -1768,7 +1768,7 @@
     <string name="proxy_protocol">Protokol</string>
     <string name="proxy_protocol_http">HTTP</string>
     <string name="proxy_protocol_https">HTTPS</string>
-    <string name="proxy_protocol_socks5">SOCKS5</string>
+    <string name="proxy_protocol_socks5">ÇORAP5</string>
     <string name="proxy_reset">Sıfırla</string>
     <string name="proxy_save">Kaydet</string>
     <string name="proxy_subtitle">BitChord\'u bir HTTP, HTTPS veya SOCKS5 proxy üzerinden yönlendir.</string>
@@ -1778,7 +1778,7 @@
     <string name="proxy_testing">Test ediliyor...</string>
     <string name="proxy_unavailable">Proxy\'ye ulaşılamadı.</string>
     <string name="proxy_username">Kullanıcı adı (isteğe bağlı)</string>
-    <string name="source_proxy">Proxy</string>
+    <string name="source_proxy">vekil</string>
     <string name="source_proxy_custom">Özel proxy</string>
     <string name="source_proxy_custom_detail">Yalnızca bu kaynak için farklı bir proxy kullan.</string>
     <string name="source_proxy_direct">Doğrudan bağlantı</string>
@@ -1825,90 +1825,90 @@
     <string name="connect_addon_already">%1$s zaten burada</string>
     <string name="connect_addon_failed">%1$s eklenemedi</string>
     <string name="connect_footer">Aynı Wi-Fi veya Ethernet ağında, bu telefonun erişim noktasında ve USB üzerinden internet paylaşımında çalışır. Eşleştirilen bilgisayar, yeniden başlatma veya IP adresi değişikliğinden sonra bile kendiliğinden yeniden bağlanır.</string>
-    <string name="listen_together_chat_tab">Chat</string>
-    <string name="listen_together_chat_hint">Message</string>
-    <string name="listen_together_chat_send">Send</string>
-    <string name="listen_together_chat_mode_encrypted">Encrypted</string>
-    <string name="listen_together_chat_mode_plain">Plain text</string>
-    <string name="listen_together_chat_locked">Encrypted</string>
-    <string name="listen_together_chat_plain_badge">Plain text</string>
-    <string name="listen_together_chat_unreadable_no_key">Encrypted message - waiting for the key.</string>
-    <string name="listen_together_chat_unreadable_auth_failed">Encrypted message - the key does not match.</string>
-    <string name="listen_together_chat_unreadable_bad_format">Encrypted message could not be read.</string>
-    <string name="listen_together_chat_err_empty">Message is empty.</string>
-    <string name="listen_together_chat_err_too_long">Message is too long.</string>
-    <string name="listen_together_chat_err_rate_limited">Too many chat messages at once.</string>
-    <string name="listen_together_chat_err_invalid">Encrypted chat frame is invalid.</string>
-    <string name="listen_together_chat_err_plaintext_refused">This party only accepts encrypted messages.</string>
-    <string name="listen_together_chat_err_needs_key">Enter the room key to send encrypted messages.</string>
-    <string name="listen_together_chat_err_not_connected">Reconnecting to the party…</string>
-    <string name="listen_together_chat_cap_hint">Only the latest 200 messages are kept.</string>
-    <string name="listen_together_key_banner_title">Room key</string>
-    <string name="listen_together_key_banner_subtitle">Paste the key or invite link to read and send encrypted chat.</string>
-    <string name="listen_together_key_banner_hint">Room key or invite link</string>
-    <string name="listen_together_key_banner_action">Use key</string>
-    <string name="listen_together_key_banner_error">That is not a valid key or invite link.</string>
-    <string name="listen_together_key_accepted">Key accepted.</string>
-    <string name="chat_title">Chat</string>
-    <string name="chat_live">Live</string>
-    <string name="chat_reconnecting">Reconnecting…</string>
-    <string name="chat_listening">· %1$d listening</string>
-    <string name="chat_new_messages">New messages</string>
-    <string name="chat_empty">No messages yet. Say hi.</string>
-    <string name="chat_host_badge">Host</string>
+    <string name="listen_together_chat_tab">Sohbet</string>
+    <string name="listen_together_chat_hint">Mesaj</string>
+    <string name="listen_together_chat_send">Göndermek</string>
+    <string name="listen_together_chat_mode_encrypted">Şifreli</string>
+    <string name="listen_together_chat_mode_plain">Düz metin</string>
+    <string name="listen_together_chat_locked">Şifreli</string>
+    <string name="listen_together_chat_plain_badge">Düz metin</string>
+    <string name="listen_together_chat_unreadable_no_key">Şifreli mesaj - anahtarı bekliyor.</string>
+    <string name="listen_together_chat_unreadable_auth_failed">Şifreli mesaj - anahtar eşleşmiyor.</string>
+    <string name="listen_together_chat_unreadable_bad_format">Şifreli mesaj okunamadı.</string>
+    <string name="listen_together_chat_err_empty">Mesaj boş.</string>
+    <string name="listen_together_chat_err_too_long">Mesaj çok uzun.</string>
+    <string name="listen_together_chat_err_rate_limited">Aynı anda çok fazla sohbet mesajı var.</string>
+    <string name="listen_together_chat_err_invalid">Şifrelenmiş sohbet çerçevesi geçersiz.</string>
+    <string name="listen_together_chat_err_plaintext_refused">Bu taraf yalnızca şifrelenmiş mesajları kabul etmektedir.</string>
+    <string name="listen_together_chat_err_needs_key">Şifreli mesaj göndermek için oda anahtarını girin.</string>
+    <string name="listen_together_chat_err_not_connected">Partiye yeniden bağlanılıyor…</string>
+    <string name="listen_together_chat_cap_hint">Yalnızca en son 200 mesaj saklanır.</string>
+    <string name="listen_together_key_banner_title">Oda anahtarı</string>
+    <string name="listen_together_key_banner_subtitle">Şifreli sohbeti okumak ve göndermek için anahtarı veya davet bağlantısını yapıştırın.</string>
+    <string name="listen_together_key_banner_hint">Oda anahtarı veya davet bağlantısı</string>
+    <string name="listen_together_key_banner_action">Anahtarı kullan</string>
+    <string name="listen_together_key_banner_error">Bu geçerli bir anahtar veya davet bağlantısı değil.</string>
+    <string name="listen_together_key_accepted">Anahtar kabul edildi.</string>
+    <string name="chat_title">Sohbet</string>
+    <string name="chat_live">Canlı</string>
+    <string name="chat_reconnecting">Yeniden bağlanılıyor…</string>
+    <string name="chat_listening">· %1$d dinliyorum</string>
+    <string name="chat_new_messages">Yeni mesajlar</string>
+    <string name="chat_empty">Henüz mesaj yok. Merhaba de.</string>
+    <string name="chat_host_badge">Ev sahibi</string>
     <string name="chat_message_from">%1$s, %2$s, %3$s</string>
-    <string name="chat_unavailable_closed">Chat isn\'t available on this server.</string>
-    <string name="chat_unread_badge">%1$d unread</string>
-    <string name="listen_together_chat_err_encryption_unavailable">This server does not support encrypted chat.</string>
-    <string name="listen_together_key_waiting">Getting the key…</string>
-    <string name="listen_together_key_waiting_card">Getting the key…</string>
-    <string name="listen_together_key_waiting_approval">Waiting for host approval</string>
-    <string name="listen_together_key_needs_link">This room needs the invite link.</string>
-    <string name="listen_together_key_declined">The host did not let this device in.</string>
-    <string name="listen_together_key_refused_other">The key could not be shared.</string>
-    <string name="listen_together_key_no_key">No key yet. Ask someone in the room for the invite link.</string>
-    <string name="listen_together_key_no_key_card">No key yet</string>
-    <string name="listen_together_key_limit_low">This server\'s message limit is too small for encrypted chat.</string>
-    <string name="listen_together_key_limit_reached">No newer key can be made in this party.</string>
-    <string name="listen_together_key_safety_title">Safety code</string>
-    <string name="listen_together_key_safety_hint">Compare this code in person with the others.</string>
-    <string name="listen_together_key_safety_open">Safety code</string>
-    <string name="listen_together_key_policy_title">Who gets the key</string>
-    <string name="listen_together_key_policy_auto">Everyone in the room</string>
-    <string name="listen_together_key_policy_auto_hint">The key is sent to each member as they join.</string>
-    <string name="listen_together_key_policy_ask">Ask me first</string>
-    <string name="listen_together_key_policy_ask_hint">You approve each member before they get the key.</string>
-    <string name="listen_together_key_policy_private">Invite link only</string>
-    <string name="listen_together_key_policy_private_hint">Only people who open the invite link get the key.</string>
-    <string name="listen_together_key_ask">Allow %1$s to read the chat?</string>
-    <string name="listen_together_key_ask_allow">Allow</string>
-    <string name="listen_together_key_ask_deny">Don\'t allow</string>
-    <string name="listen_together_key_ask_more">%1$d more waiting</string>
-    <string name="listen_together_invite_key_note">Anyone with this link can read the chat. The server cannot.</string>
-    <string name="listen_together_chat_err_rate_limited_send">Slow down a little before sending another message.</string>
-    <string name="listen_together_key_waiting_slow">This can take a few seconds in a busy room.</string>
-    <string name="desktop_sidebar_collapse">Collapse sidebar</string>
-    <string name="desktop_sidebar_expand">Expand sidebar</string>
-    <string name="desktop_layout">Desktop layout</string>
-    <string name="desktop_layout_auto">Auto</string>
-    <string name="desktop_layout_auto_detail">Switch automatically when DeX is active</string>
-    <string name="desktop_layout_always">Always</string>
-    <string name="desktop_layout_always_detail">Always use the desktop layout</string>
-    <string name="desktop_layout_never">Never</string>
-    <string name="desktop_layout_never_detail">Always use the phone layout</string>
-    <string name="desktop_layout_footer">The desktop layout puts the tabs at the side of the page, the way the BitChord computer app does.</string>
-    <string name="mobile_theme">Custom theme</string>
-    <string name="mobile_theme_none">The app\'s own look</string>
-    <string name="mobile_theme_footer">A theme is a .bitlook file. It sets the app\'s colours, its dark or light mode, and the effects the player draws.</string>
-    <string name="mobile_theme_offline_ready">Ready offline</string>
-    <string name="mobile_theme_refresh">Check for new themes</string>
-    <string name="mobile_theme_downloaded">%1$d themes ready</string>
-    <string name="mobile_theme_offline">%1$d themes available offline</string>
-    <string name="mobile_theme_failed">Could not read the theme list</string>
-    <string name="mobile_theme_import">Import a .bitlook file</string>
-    <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
-    <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
-    <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="chat_unavailable_closed">Bu sunucuda sohbet kullanılamıyor.</string>
+    <string name="chat_unread_badge">%1$d okunmadı</string>
+    <string name="listen_together_chat_err_encryption_unavailable">Bu sunucu şifreli sohbeti desteklemiyor.</string>
+    <string name="listen_together_key_waiting">Anahtarı almak…</string>
+    <string name="listen_together_key_waiting_card">Anahtarı almak…</string>
+    <string name="listen_together_key_waiting_approval">Toplantı sahibinin onayı bekleniyor</string>
+    <string name="listen_together_key_needs_link">Bu odanın davet bağlantısına ihtiyacı var.</string>
+    <string name="listen_together_key_declined">Ev sahibi bu cihazın içeri girmesine izin vermedi.</string>
+    <string name="listen_together_key_refused_other">Anahtar paylaşılamadı.</string>
+    <string name="listen_together_key_no_key">Henüz anahtar yok. Odadaki birinden davet bağlantısını isteyin.</string>
+    <string name="listen_together_key_no_key_card">Henüz anahtar yok</string>
+    <string name="listen_together_key_limit_low">Bu sunucunun mesaj limiti şifreli sohbet için çok küçük.</string>
+    <string name="listen_together_key_limit_reached">Bu partide daha yeni anahtar yapılamaz.</string>
+    <string name="listen_together_key_safety_title">Güvenlik kodu</string>
+    <string name="listen_together_key_safety_hint">Bu kodu şahsen diğerleriyle karşılaştırın.</string>
+    <string name="listen_together_key_safety_open">Güvenlik kodu</string>
+    <string name="listen_together_key_policy_title">Anahtarı kim alacak</string>
+    <string name="listen_together_key_policy_auto">Odadaki herkes</string>
+    <string name="listen_together_key_policy_auto_hint">Anahtar, katılan her üyeye gönderilir.</string>
+    <string name="listen_together_key_policy_ask">Önce bana sor</string>
+    <string name="listen_together_key_policy_ask_hint">Anahtarı almadan önce her üyeyi onaylıyorsunuz.</string>
+    <string name="listen_together_key_policy_private">Yalnızca davet bağlantısı</string>
+    <string name="listen_together_key_policy_private_hint">Yalnızca davet bağlantısını açan kişiler anahtarı alır.</string>
+    <string name="listen_together_key_ask">%1$s sohbeti okumasına izin verilsin mi?</string>
+    <string name="listen_together_key_ask_allow">İzin vermek</string>
+    <string name="listen_together_key_ask_deny">İzin verme</string>
+    <string name="listen_together_key_ask_more">%1$d daha bekleniyor</string>
+    <string name="listen_together_invite_key_note">Bu bağlantıya sahip olan herkes sohbeti okuyabilir. Sunucu yapamaz.</string>
+    <string name="listen_together_chat_err_rate_limited_send">Başka bir mesaj göndermeden önce biraz yavaşlayın.</string>
+    <string name="listen_together_key_waiting_slow">Yoğun bir odada bu işlem birkaç saniye sürebilir.</string>
+    <string name="desktop_sidebar_collapse">Kenar çubuğunu daralt</string>
+    <string name="desktop_sidebar_expand">Kenar çubuğunu genişlet</string>
+    <string name="desktop_layout">Masaüstü düzeni</string>
+    <string name="desktop_layout_auto">Otomatik</string>
+    <string name="desktop_layout_auto_detail">DeX aktif olduğunda otomatik olarak geçiş yapın</string>
+    <string name="desktop_layout_always">Her zaman</string>
+    <string name="desktop_layout_always_detail">Her zaman masaüstü düzenini kullan</string>
+    <string name="desktop_layout_never">Asla</string>
+    <string name="desktop_layout_never_detail">Her zaman telefon düzenini kullan</string>
+    <string name="desktop_layout_footer">Masaüstü düzeni, BitChord bilgisayar uygulamasının yaptığı gibi sekmeleri sayfanın yan tarafına yerleştirir.</string>
+    <string name="mobile_theme">Özel tema</string>
+    <string name="mobile_theme_none">Uygulamanın kendi görünümü</string>
+    <string name="mobile_theme_footer">Tema bir .bitlook dosyasıdır. Uygulamanın renklerini, koyu veya açık modunu ve oynatıcının çizdiği efektleri ayarlar.</string>
+    <string name="mobile_theme_offline_ready">Çevrimdışı hazır</string>
+    <string name="mobile_theme_refresh">Yeni temaları kontrol edin</string>
+    <string name="mobile_theme_downloaded">%1$d tema hazır</string>
+    <string name="mobile_theme_offline">%1$d tema çevrimdışı kullanılabilir</string>
+    <string name="mobile_theme_failed">Tema listesi okunamadı</string>
+    <string name="mobile_theme_import">Bir .bitlook dosyasını içe aktarın</string>
+    <string name="mobile_theme_import_failed">Bu dosya bir mobil .bitlook teması değil</string>
+    <string name="mobile_theme_repo_note">Temalar github.com/Tejas-ma/BitChordThemes--Mobile adresinden gelmektedir.</string>
+    <string name="mobile_theme_copy_error">Kopyalama hatası</string>
     <string name="m8tec_canvas_server">Animasyonlu sanat sunucusu</string>
     <string name="m8tec_canvas_server_subtitle">Ekstra coverlar için kullanılan Apple Music animasyonlu sanat eseri hizmeti. Kendi kendine barındırmak için onu kendi sunucunuza yönlendirin</string>
     <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>

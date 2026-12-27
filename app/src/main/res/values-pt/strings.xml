@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">BitChord</string>
     <string name="playback_channel_name">Tocando agora</string>
-    <string name="download_channel_name">Downloads</string>
+    <string name="download_channel_name">Transferências</string>
     <string name="download_channel_description">Músicas sendo salvas na sua pasta de Música</string>
     <string name="download_notification_title">Baixando</string>
     <string name="download_notification_starting">Iniciando</string>
@@ -29,12 +29,12 @@
     <string name="play">Tocar</string>
     <string name="explore">Explorar</string>
     <string name="listen_now">Ouvir agora</string>
-    <string name="downloads">Downloads</string>
+    <string name="downloads">Transferências</string>
     <string name="downloaded_songs">Músicas baixadas</string>
     <string name="local_music">Música local</string>
     <string name="audio_files_on_device">Arquivos de áudio no dispositivo</string>
     <string name="on_device">No dispositivo</string>
-    <string name="playlists">Playlists</string>
+    <string name="playlists">Listas de reprodução</string>
     <string name="new_playlist">Nova playlist</string>
     <string name="saved_to_youtube_music">Salva no YouTube Music</string>
     <string name="sign_in">Entrar</string>
@@ -97,7 +97,7 @@
     <string name="youtube_premium_audio_subtitle">Tenho Premium: transmitir o Opus de maior qualidade a ~256 kbps em vez dos 160 kbps padrão</string>
     <string name="account_scrobbling">Conta e scrobbling</string>
     <string name="rich_presence">Presença avançada</string>
-    <string name="scrobbling">Scrobbling</string>
+    <string name="scrobbling">Rabiscando</string>
     <string name="now_playing">Tocando agora</string>
     <string name="selected">Selecionado</string>
     <string name="password">Senha</string>
@@ -153,7 +153,7 @@
     <string name="spatial_audio_subtitle">Amplia as faixas estéreo para uma experiência mais imersiva</string>
     <string name="spatial_audio_atmos_subtitle">Pausado nesta faixa: o Dolby Atmos já é espacial</string>
     <string name="animated_cover_cellular">Reproduzir capa animada com dados móveis</string>
-    <string name="replay">Replay</string>
+    <string name="replay">Repetir</string>
     <string name="replay_subtitle">Suas músicas, artistas, álbuns e gêneros mais ouvidos</string>
     <string name="work_out_genres">Calcular gêneros</string>
     <string name="export_data">Exportar dados</string>
@@ -218,8 +218,8 @@
     <string name="theme">Tema</string>
     <string name="reduce_animation">Reduzir animação</string>
     <string name="reduce_animation_subtitle">Congela o gradiente do player principal em vez de mover</string>
-    <string name="startup_animation">Startup animation</string>
-    <string name="startup_animation_subtitle">Plays the BitChord entrance once each time the app starts</string>
+    <string name="startup_animation">Animação de arranque</string>
+    <string name="startup_animation_subtitle">Reproduz a entrada BitChord uma vez cada vez que a aplicação é iniciada</string>
     <string name="reduce_dynamic_blur">Reduzir desfoque dinâmico</string>
     <string name="reduce_dynamic_blur_subtitle">Troca o vidro fosco por preenchimentos sólidos em todo o app</string>
     <string name="disable_blend_effects">Desativar efeitos de mesclagem</string>
@@ -333,14 +333,14 @@
     <string name="stereo">Estéreo</string>
     <string name="history">Histórico</string>
     <string name="sources">Fontes</string>
-    <string name="wifi">Wi-Fi</string>
+    <string name="wifi">Wi-fi</string>
     <string name="mobile_data">Dados móveis</string>
     <string name="couldnt_load_tracks">Não foi possível carregar essas faixas</string>
     <string name="wifi_only_download_refusal">Os downloads são limitados ao Wi-Fi. Desligue isso nas Configurações para usar dados móveis.</string>
     <string name="pinned_playlist_limit">Apenas %1$d playlists podem ser fixadas</string>
     <string name="downloaded_playlist">Playlist baixada</string>
     <string name="library_sign_in_description">Faça login em sua conta do Google para ver suas músicas curtidas, playlists e histórico do YouTube Music.</string>
-    <string name="downloads_progress">Downloads · %1$d%%</string>
+    <string name="downloads_progress">Downloads · %1$d %%</string>
     <string name="downloads_finished">Downloads · concluídos</string>
     <string name="downloading_progress">Baixando · %1$d%%</string>
     <string name="starting">Iniciando</string>
@@ -462,7 +462,7 @@
     <string name="upgrade_length_slack">Tolerância de duração</string>
     <string name="upgrade_length_slack_subtitle">Diferença máxima de duração permitida para um stream substituto</string>
     <string name="upgrade_length_slack_footer">Uma tolerância maior aceita mais correspondências; uma menor é mais rigorosa. O padrão é 5 segundos.</string>
-    <string name="seconds_short">%1$d s</string>
+    <string name="seconds_short">%1$d</string>
     <string name="spdc_token">Token sp_dc</string>
     <string name="spotify_canvas_setup">Configurar Spotify</string>
     <string name="spotify_canvas_setup_description">Para usar o Spotify Canvas, forneça seu cookie sp_dc do Spotify.</string>
@@ -474,7 +474,7 @@
     <string name="spotify_canvas_auto_hide_subtitle">Recolhe o meio player após 5 segundos enquanto o Spotify Canvas está tocando</string>
     <string name="prioritize_spotify_canvas">Priorizar Spotify Canvas</string>
     <string name="prioritize_spotify_canvas_subtitle">Tentar o Spotify antes do Apple Music e de outros provedores de capas animadas</string>
-    <string name="status">Status</string>
+    <string name="status">Estatuto</string>
     <string name="status_dialog_message">O que sua conta mostra enquanto a presença está ativa.</string>
     <string name="status_dnd">Não perturbe</string>
     <string name="status_dnd_detail">Traço vermelho. Também suprime notificações.</string>
@@ -486,7 +486,7 @@
     <string name="tap_to_connect">Toque para conectar</string>
     <string name="tap_to_sign_in">Toque para fazer login</string>
     <string name="tap_to_sign_in_discord">Toque para fazer login com o Discord</string>
-    <string name="token">Token</string>
+    <string name="token">Símbolo</string>
     <string name="turn_off_timer">Desligar temporizador</string>
     <string name="undo_dislike">Desfazer Não Curtir</string>
     <string name="verb_competing">Competindo em</string>
@@ -501,7 +501,7 @@
     <string name="genres_pending">Gêneros aparecerão conforme seu histórico cresce</string>
     <string name="hour_am">%1$d AM</string>
     <string name="hour_pm">%1$d PM</string>
-    <string name="hours_minutes_short">%1$dh %2$dm</string>
+    <string name="hours_minutes_short">%1$d h %2$d m</string>
     <string name="listen_most_around">Você ouve mais por volta das %1$s.</string>
     <string name="lyrics_share_title">Partilhar a letra</string>
     <string name="lyrics_share_description">Os versos que escolheste, compostos num cartão com a capa.</string>
@@ -603,12 +603,12 @@
     <string name="smb_not_configured">Conecte um compartilhamento em Fontes</string>
     <string name="smb_empty">Nenhum arquivo de áudio encontrado no compartilhamento SMB. Verifique o servidor em Fontes.</string>
     <string name="smb_description">Conecte o BitChord a uma pasta de música compartilhada: um NAS ou compartilhamento do Windows via SMB.</string>
-    <string name="smb_server_hint">nas.local or 192.168.1.10:4445</string>
+    <string name="smb_server_hint">nas.local ou 192.168.1.10:4445</string>
     <string name="smb_share_hint">Nome do compartilhamento, ex. Music</string>
     <string name="smb_folder_hint">Pasta (opcional)</string>
     <string name="smb_disconnect">Desconectar</string>
     <string name="smb_test_failed">Não foi possível acessar: %1$s</string>
-    <string name="playlist">playlist</string>
+    <string name="playlist">lista de reprodução</string>
     <string name="open">Abrir</string>
     <string name="open_playlist">Abrir playlist</string>
     <string name="pin">Fixar</string>
@@ -728,7 +728,7 @@
     <string name="listen_together_in_party">Em uma festa · %1$s</string>
     <string name="listen_together_sign_in_footer">Ouvir junto precisa de uma conta, para que todos na festa vejam quem mais está ouvindo.</string>
     <string name="listen_together_server">Servidor da festa</string>
-    <string name="listen_together_server_online">Online · %1$d ms</string>
+    <string name="listen_together_server_online">On-line · %1$d mês</string>
     <string name="listen_together_server_online_fallback">Online (reserva padrão) · %1$d ms</string>
     <string name="listen_together_server_offline">Não está acessível agora</string>
     <string name="listen_together_server_checking">Verificando…</string>
@@ -946,7 +946,7 @@
     <string name="personal">Pessoal</string>
 
 
-    <string name="playlist_action">Playlist</string>
+    <string name="playlist_action">Lista de reprodução</string>
 
     <string name="prefer_usb_dac">Preferir DAC USB</string>
     <string name="loudness_normalization">Normalização de volume</string>
@@ -958,9 +958,9 @@
     <string name="pipeline_loudness">Intensidade</string>
     <string name="pipeline_loudness_gain">Ganho</string>
     <string name="pipeline_loudness_measured">Medida</string>
-    <string name="pipeline_bit_exact">Bit-exact</string>
+    <string name="pipeline_bit_exact">Bit exato</string>
     <string name="loudness_measuring">Medindo…</string>
-    <string name="loudness_gain_db">%1$s dB</string>
+    <string name="loudness_gain_db">%1$s sdB</string>
     <string name="loudness_lufs">%1$s LUFS</string>
 
     <string name="profile_unavailable">Nenhum perfil conectado disponível nesta página ainda.</string>
@@ -1035,7 +1035,7 @@
 
     <string name="shelf_similar_to">Semelhante a %1$s</string>
 
-    <string name="shelf_single">Single</string>
+    <string name="shelf_single">Solteiro</string>
 
     <string name="shelf_sleep">Dormir</string>
 
@@ -1089,7 +1089,7 @@
     <string name="use_this_profile">Usar este perfil</string>
 
 
-    <string name="lyrics_offset">Lyrics offset</string>
+    <string name="lyrics_offset">Deslocamento da letra</string>
 
 
 
@@ -1125,186 +1125,186 @@
 
     <string name="auto_unavailable_subtitle">Abra a pasta novamente e tente de novo</string>
 
-    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_hint">Configurações de pesquisa</string>
 
-    <string name="settings_search_empty">No settings match “%1$s”</string>
+    <string name="settings_search_empty">Nenhuma configuração corresponde a “ %1$s ”</string>
 
 
-    <string name="content_preferences">Content Preferences</string>
-    <string name="hide_recents">Hide Recents</string>
-    <string name="hide_home_videos">Hide videos from Home</string>
-    <string name="hide_home_videos_subtitle">Shelves of only videos go too. Search, artists and playlists still show them</string>
-    <string name="hide_top_picks">Hide Top Picks for You</string>
+    <string name="content_preferences">Preferências de conteúdo</string>
+    <string name="hide_recents">Ocultar recentes</string>
+    <string name="hide_home_videos">Ocultar vídeos da página inicial</string>
+    <string name="hide_home_videos_subtitle">Prateleiras apenas de vídeos também vão. A pesquisa, os artistas e as playlists ainda os mostram</string>
+    <string name="hide_top_picks">Ocultar as principais escolhas para si</string>
     <string name="speed_dial">Discagem rápida</string>
     <string name="speed_dial_subtitle">Mostra o \"Ouvir novamente\" do YouTube como grade no topo do Início</string>
-    <string name="hide_home_chips">Hide Category Chips</string>
-    <string name="hide_home_moods">Hide Find Your Mood</string>
+    <string name="hide_home_chips">Ocultar fichas de categoria</string>
+    <string name="hide_home_moods">Ocultar Encontre o seu humor</string>
     <string name="customize_home">Personalizar Início</string>
     <string name="customize_home_subtitle">Mostrar, ocultar e reordenar secções</string>
     <string name="home_section_top_picks">As melhores para ti</string>
-    <string name="square_video_thumbnails">Square video thumbnails</string>
-    <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Replace music videos with tracks</string>
-    <string name="prefer_music_only_subtitle">Play the audio track instead of the video. Installed addons are tried first, then the YouTube Music audio version; the next queue track is prepared ahead of time.</string>
+    <string name="square_video_thumbnails">Miniaturas de vídeo quadradas</string>
+    <string name="square_video_thumbnails_subtitle">Mostrar clips de vídeo como quadrados em todos os lugares, incluindo o leitor</string>
+    <string name="prefer_music_only">Substitua os videoclipes por faixas</string>
+    <string name="prefer_music_only_subtitle">Reproduza a faixa de áudio em vez do vídeo. Os add-ons instalados são testados primeiro e depois a versão áudio YouTube Music ; a faixa seguinte da fila é preparada com antecedência.</string>
     <string name="smart_version_alignment">Alinhamento de áudio inteligente</string>
     <string name="smart_version_alignment_subtitle">Analisa as formas de onda para encontrar o momento exato de reprodução correspondente</string>
 
-    <string name="equalizer_footer">Shapes the sound inside BitChord, before it reaches the system.</string>
+    <string name="equalizer_footer">Molda o som dentro BitChord , antes de chegar ao sistema.</string>
 
-    <string name="equalizer_dynamic">Dynamic</string>
+    <string name="equalizer_dynamic">Dinâmico</string>
 
     <string name="equalizer_manual">Manual</string>
 
-    <string name="equalizer_tone">Tone</string>
+    <string name="equalizer_tone">Tom</string>
 
-    <string name="equalizer_tilt">Tilt</string>
+    <string name="equalizer_tilt">Inclinar</string>
 
-    <string name="equalizer_contour">Contour</string>
+    <string name="equalizer_contour">Contorno</string>
 
-    <string name="equalizer_broad">Broad</string>
+    <string name="equalizer_broad">Abrangente</string>
 
-    <string name="equalizer_focused">Focused</string>
+    <string name="equalizer_focused">Focado</string>
 
-    <string name="equalizer_broad_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Broad moves wide stretches of the spectrum at once.</string>
+    <string name="equalizer_broad_footer">Arraste para a esquerda para um som mais quente e para a direita para um som mais brilhante; para baixo apanha o meio, para cima traz para a frente. Amplo move amplas extensões do espectro de uma só vez.</string>
 
-    <string name="equalizer_focused_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Focused works on narrower stretches, so it changes less around what it moves.</string>
+    <string name="equalizer_focused_footer">Arraste para a esquerda para um som mais quente e para a direita para um som mais brilhante; para baixo apanha o meio, para cima traz para a frente. O Focused funciona em troços mais estreitos, pelo que muda menos em torno do que se move.</string>
 
-    <string name="equalizer_preset">Preset</string>
+    <string name="equalizer_preset">Predefinido</string>
 
-    <string name="equalizer_bands">Bands</string>
+    <string name="equalizer_bands">Bandas</string>
 
-    <string name="equalizer_bands_footer">Moving a band leaves the preset behind and the curve becomes your own.</string>
+    <string name="equalizer_bands_footer">Mover uma banda deixa a predefinição para trás e a curva torna-se sua.</string>
 
-    <string name="equalizer_reset">Reset all bands</string>
+    <string name="equalizer_reset">Repor todas as bandas</string>
 
-    <string name="equalizer_balance">Balance</string>
+    <string name="equalizer_balance">Equilíbrio</string>
 
     <string name="equalizer_balance_left">L</string>
 
     <string name="equalizer_balance_right">R</string>
 
-    <string name="equalizer_balance_footer">Shifts the sound towards one ear by quietening the other.</string>
+    <string name="equalizer_balance_footer">Desloca o som para um ouvido, silenciando o outro.</string>
     <string name="equalizer_bitstream_title">Inativo no momento</string>
     <string name="equalizer_bitstream_subtitle">Esta faixa é enviada à saída sem decodificação</string>
     <string name="equalizer_bitstream_footer">O equalizador trabalha com áudio decodificado. Esta faixa passa como bitstream para o seu dispositivo decodificar, então não há amostras aqui para filtrar.</string>
 
-    <string name="system_equalizer">System equalizer</string>
+    <string name="system_equalizer">Equalizador do sistema</string>
 
-    <string name="system_equalizer_subtitle">Your device\'s own panel</string>
+    <string name="system_equalizer_subtitle">O próprio painel do seu dispositivo</string>
 
-    <string name="system_equalizer_footer">Runs after BitChord\'s, on the whole audio session. Using both applies both.</string>
+    <string name="system_equalizer_footer">É executado após BitChord em toda a sessão de áudio. Usar ambos aplica ambos.</string>
 
-    <string name="eq_preset_flat">Flat</string>
+    <string name="eq_preset_flat">Plano</string>
 
-    <string name="eq_preset_acoustic">Acoustic</string>
+    <string name="eq_preset_acoustic">Acústico</string>
 
-    <string name="eq_preset_bass_boost">Bass boost</string>
+    <string name="eq_preset_bass_boost">Aumento de graves</string>
 
-    <string name="eq_preset_bass_cut">Bass cut</string>
+    <string name="eq_preset_bass_cut">Corte de baixo</string>
 
     <string name="eq_preset_vocal">Vocal</string>
 
-    <string name="eq_preset_treble_boost">Treble boost</string>
+    <string name="eq_preset_treble_boost">Aumento de agudos</string>
 
-    <string name="eq_preset_treble_cut">Treble cut</string>
+    <string name="eq_preset_treble_cut">Corte agudo</string>
 
-    <string name="eq_preset_loudness">Loudness</string>
+    <string name="eq_preset_loudness">Volume</string>
 
-    <string name="eq_preset_spoken_word">Spoken word</string>
+    <string name="eq_preset_spoken_word">Palavra falada</string>
 
-    <string name="eq_preset_electronic">Electronic</string>
+    <string name="eq_preset_electronic">Eletrónico</string>
 
-    <string name="eq_preset_rock">Rock</string>
+    <string name="eq_preset_rock">Pedra</string>
 
     <string name="eq_preset_hip_hop">Hip-hop</string>
 
     <string name="eq_preset_jazz">Jazz</string>
 
-    <string name="eq_preset_classical">Classical</string>
+    <string name="eq_preset_classical">Clássico</string>
 
-    <string name="eq_preset_small_speakers">Small speakers</string>
+    <string name="eq_preset_small_speakers">Altifalantes pequenos</string>
 
-    <string name="eq_preset_late_night">Late night</string>
+    <string name="eq_preset_late_night">Tarde da noite</string>
 
-    <string name="eq_preset_custom">Custom</string>
+    <string name="eq_preset_custom">Personalizado</string>
 
-    <string name="translation_language">Translation language</string>
+    <string name="translation_language">Idioma de tradução</string>
 
-    <string name="translation_language_description">The language the translate button turns lyrics into.</string>
+    <string name="translation_language_description">O idioma para o qual o botão de tradução transforma as letras.</string>
 
-    <string name="translation_language_app_default">App language</string>
+    <string name="translation_language_app_default">Idioma do aplicativo</string>
 
-    <string name="translation_language_subtitle">Follows the app language</string>
+    <string name="translation_language_subtitle">Segue o idioma da aplicação</string>
 
-    <string name="search_languages">Search languages</string>
+    <string name="search_languages">Idiomas de pesquisa</string>
 
-    <string name="no_languages_match">No languages match</string>
+    <string name="no_languages_match">Nenhum idioma corresponde</string>
 
 
 
-    <string name="audio_pipeline">Audio Pipeline</string>
-    <string name="cast_dialog_title">Cast</string>
-    <string name="cast_dialog_subtitle">Play on a Chromecast or Google Cast speaker</string>
-    <string name="cast_searching">Looking for devices…</string>
-    <string name="cast_searching_hint">Your phone and the receiver need to be on the same Wi-Fi network.</string>
-    <string name="cast_device_connecting">Connecting…</string>
-    <string name="cast_device_connected">Casting</string>
-    <string name="cast_stop">Stop casting</string>
-    <string name="cast_track_unsupported">This track can\'t be cast</string>
-    <string name="cast_connect_failed">Couldn\'t connect to the receiver</string>
+    <string name="audio_pipeline">Pipeline de áudio</string>
+    <string name="cast_dialog_title">Elenco</string>
+    <string name="cast_dialog_subtitle">Jogue num altifalante Chromecast ou Google Cast</string>
+    <string name="cast_searching">Procurando dispositivos…</string>
+    <string name="cast_searching_hint">O seu telefone e o recetor precisam de estar na mesma rede Wi-Fi.</string>
+    <string name="cast_device_connecting">Conectando…</string>
+    <string name="cast_device_connected">Fundição</string>
+    <string name="cast_stop">Pare de transmitir</string>
+    <string name="cast_track_unsupported">Esta faixa não pode ser transmitida</string>
+    <string name="cast_connect_failed">Não foi possível ligar ao recetor</string>
     <string name="audio_pipeline_subtitle">Caminho do sinal ao vivo, do decodificador à saída</string>
 
-    <string name="pipeline_track_info">Track Info</string>
+    <string name="pipeline_track_info">Informações da trilha</string>
 
-    <string name="pipeline_decoder">Decoder</string>
+    <string name="pipeline_decoder">Decodificador</string>
 
-    <string name="pipeline_resampler">Resampler</string>
+    <string name="pipeline_resampler">Reamostrador</string>
 
     <string name="pipeline_dsp">DSP</string>
 
-    <string name="pipeline_output_device">Output Device</string>
+    <string name="pipeline_output_device">Dispositivo de saída</string>
 
-    <string name="pipeline_source">Source</string>
+    <string name="pipeline_source">Fonte</string>
 
-    <string name="pipeline_format">Format</string>
+    <string name="pipeline_format">Formatar</string>
 
-    <string name="pipeline_bit_depth">Bit Depth</string>
+    <string name="pipeline_bit_depth">Profundidade de bits</string>
 
-    <string name="pipeline_sample_rate">Sample Rate</string>
+    <string name="pipeline_sample_rate">Taxa de amostragem</string>
 
-    <string name="pipeline_bitrate">Bitrate</string>
+    <string name="pipeline_bitrate">Taxa de bits</string>
 
-    <string name="pipeline_channels">Channels</string>
+    <string name="pipeline_channels">Canais</string>
 
-    <string name="pipeline_decoder_name">Decoder Name</string>
+    <string name="pipeline_decoder_name">Nome do descodificador</string>
 
-    <string name="pipeline_io_rate">I/O Rate</string>
+    <string name="pipeline_io_rate">Taxa de E/S</string>
 
-    <string name="pipeline_type">Type</string>
+    <string name="pipeline_type">Tipo</string>
 
-    <string name="pipeline_cutoff">Cutoff</string>
+    <string name="pipeline_cutoff">Cortar</string>
 
-    <string name="pipeline_quality">Quality</string>
+    <string name="pipeline_quality">Qualidade</string>
 
-    <string name="pipeline_pcm_format">PCM Format</string>
+    <string name="pipeline_pcm_format">Formato PCM</string>
 
-    <string name="pipeline_eq_preset">EQ Preset</string>
+    <string name="pipeline_eq_preset">Predefinição EQ</string>
 
-    <string name="pipeline_stereo_expand">Stereo Expand</string>
+    <string name="pipeline_stereo_expand">Expansão estéreo</string>
 
     <string name="pipeline_buffers">Buffers</string>
 
-    <string name="pipeline_output_api">Output API</string>
+    <string name="pipeline_output_api">API de saída</string>
 
-    <string name="pipeline_device_name">Device Name</string>
+    <string name="pipeline_device_name">Nome do dispositivo</string>
 
 
 
-    <string name="shared_link">Shared link</string>
+    <string name="shared_link">Link partilhado</string>
 
-    <string name="song_will_play_next">Song will play next</string>
+    <string name="song_will_play_next">A próxima música será reproduzida</string>
 
-    <string name="song_added_to_queue">Song added to queue</string>
+    <string name="song_added_to_queue">Música adicionada à fila</string>
     <string name="song_added_to_playlist">Adicionada à playlist</string>
     <string name="song_already_in_playlist">Já está na playlist</string>
     <plurals name="add_to_playlists_count">
@@ -1388,7 +1388,7 @@
     <string name="artist_signatures_url_hint">https://signatures.example.com</string>
     <string name="artist_signatures_unconfigured">Não configurado — toque para definir a URL da API</string>
     <string name="artist_signatures_test_failed">Não foi possível alcançar a API nesse URL</string>
-    <string name="search_source_addons">Addons</string>
+    <string name="search_source_addons">Complementos</string>
     <string name="search_addons_none">Nenhum addon ativado. Adicione um em Configurações → Fontes.</string>
     <string name="app_icon">Ícone do app</string>
     <string name="app_icon_default">Padrão</string>
@@ -1456,9 +1456,9 @@
     <string name="song_info_unavailable">Não disponível</string>
     <string name="song_info_error">Não foi possível carregar algumas informações.</string>
     <string name="song_info_retry">Tentar novamente</string>
-    <string name="no_audio_version">No audio version found for this video</string>
-    <string name="no_video_version">No video version found for this song</string>
-    <string name="version_switch_in_party">Everyone in Listen Together hears the same version</string>
+    <string name="no_audio_version">Não foi encontrada nenhuma versão de áudio para este vídeo</string>
+    <string name="no_video_version">Não foi encontrada nenhuma versão de vídeo para esta música</string>
+    <string name="version_switch_in_party">Todos no Listen Together ouvem a mesma versão</string>
     <string name="opened_file">Arquivo aberto</string>
     <string name="folders">Pastas</string>
     <string name="folder">Pasta</string>
@@ -1519,34 +1519,34 @@
     <string name="diwali_title">O BitChord deseja um feliz Diwali</string>
     <string name="diwali_subtitle">Que este festival de luzes encha sua casa de alegria e seus dias de música.</string>
     <string name="diwali_cta">Vamos celebrar</string>
-    <string name="automatic_addon_usage">Automatic addon usage</string>
-    <string name="automatic_addon_usage_subtitle">Use addons automatically for playback and quality upgrades. Off keeps them saved and usable by hand.</string>
+    <string name="automatic_addon_usage">Utilização automática de complementos</string>
+    <string name="automatic_addon_usage_subtitle">Utilize automaticamente os add-ons para reprodução e atualizações de qualidade. Desligado mantém-nos guardados e utilizáveis ​​manualmente.</string>
     <!-- Song recognition and voice search -->
-    <string name="song_recognition">Song recognition</string>
+    <string name="song_recognition">Reconhecimento de música</string>
     <string name="acrcloud">ACRCloud</string>
-    <string name="acrcloud_configured">Connected · %1$s</string>
-    <string name="acrcloud_not_configured">Add ACRCloud API keys in Settings for more reliable hum and singing recognition</string>
-    <string name="acrcloud_description">Recognise hummed or sung lines with your own ACRCloud project.</string>
-    <string name="acrcloud_host">Host</string>
-    <string name="acrcloud_access_key">Access Key</string>
-    <string name="acrcloud_access_secret">Access Secret</string>
-    <string name="acrcloud_clear">Clear / Disconnect</string>
-    <string name="voice_tab">Voice</string>
-    <string name="song_tab">Song</string>
-    <string name="voice_listening">Listening...</string>
-    <string name="song_listening">Listening...</string>
-    <string name="song_matching">Matching...</string>
-    <string name="song_matching_melody">Matching the melody...</string>
-    <string name="song_matching_lyrics">Matching the words...</string>
-    <string name="voice_nothing_heard">Nothing was heard. Try again.</string>
-    <string name="voice_no_recognizer">Voice search is not available on this device.</string>
-    <string name="song_no_match">No match found.</string>
-    <string name="song_silent">That was too quiet to recognise.</string>
-    <string name="song_mic_unavailable">The microphone could not be opened.</string>
-    <string name="set_custom_title_logo">Set custom title logo</string>
-    <string name="remove_custom_title_logo">Remove custom title logo</string>
-    <string name="set_custom_cover">Set custom cover</string>
-    <string name="remove_custom_cover">Remove custom cover</string>
+    <string name="acrcloud_configured">Ligado · %1$s</string>
+    <string name="acrcloud_not_configured">Adicione chaves API ACRCloud em Definições para um reconhecimento mais fiável de zumbidos e cantos</string>
+    <string name="acrcloud_description">Reconheça linhas cantaroladas ou cantadas com o seu próprio projeto ACRCloud.</string>
+    <string name="acrcloud_host">Anfitrião</string>
+    <string name="acrcloud_access_key">Chave de acesso</string>
+    <string name="acrcloud_access_secret">Segredo de acesso</string>
+    <string name="acrcloud_clear">Limpar/Desligar</string>
+    <string name="voice_tab">Voz</string>
+    <string name="song_tab">Canção</string>
+    <string name="voice_listening">Escuta...</string>
+    <string name="song_listening">Escuta...</string>
+    <string name="song_matching">Correspondente...</string>
+    <string name="song_matching_melody">A combinar com a melodia...</string>
+    <string name="song_matching_lyrics">Combinando as palavras...</string>
+    <string name="voice_nothing_heard">Nada foi ouvido. Tente novamente.</string>
+    <string name="voice_no_recognizer">A pesquisa por voz não está disponível neste dispositivo.</string>
+    <string name="song_no_match">Nenhuma correspondência encontrada.</string>
+    <string name="song_silent">Isso foi demasiado silencioso para reconhecer.</string>
+    <string name="song_mic_unavailable">O microfone não pôde ser aberto.</string>
+    <string name="set_custom_title_logo">Definir logotipo de título personalizado</string>
+    <string name="remove_custom_title_logo">Remover logotipo de título personalizado</string>
+    <string name="set_custom_cover">Definir capa personalizada</string>
+    <string name="remove_custom_cover">Remover capa personalizada</string>
     <string name="find_a_playlist">Buscar playlist</string>
     <string name="no_playlists_match">Nenhuma playlist corresponde a “%1$s”</string>
     <string name="hide_lyrics_preview">Ocultar letra</string>
@@ -1701,110 +1701,110 @@
     <string name="replay_year_summary_minutes">Minutos ouvidos</string>
     <string name="replay_year_mute">Silenciar a história</string>
     <string name="replay_year_unmute">Ativar o som da história</string>
-<string name="lock">Lock</string>
+<string name="lock">Bloquear</string>
     
-<string name="unlock">Unlock</string>
+<string name="unlock">Desbloquear</string>
     
-<string name="locked_badge">Locked</string>
+<string name="locked_badge">Bloqueado</string>
     
-<string name="set_up_lock_pin">Set up Lock PIN</string>
+<string name="set_up_lock_pin">Configurar PIN de bloqueio</string>
     
-<string name="lock_pin_setup_subtitle">This PIN protects the playlists and albums you lock on this device. It is stored only as a salted hash.</string>
+<string name="lock_pin_setup_subtitle">Este PIN protege as listas de reprodução e os álbuns que bloqueia neste dispositivo. É armazenado apenas como hash salgado.</string>
     
-<string name="lock_pin_enter">Enter PIN</string>
+<string name="lock_pin_enter">Insira o PIN</string>
     
-<string name="lock_pin_confirm">Re-enter PIN</string>
+<string name="lock_pin_confirm">Introduza novamente o PIN</string>
     
-<string name="lock_pin_mismatch">The PINs don’t match. Try again.</string>
+<string name="lock_pin_mismatch">Os PIN não correspondem. Tente novamente.</string>
     
-<string name="lock_pin_too_short">Use 4 to 6 digits.</string>
+<string name="lock_pin_too_short">Utilize 4 a 6 dígitos.</string>
     
-<string name="lock_pin_incorrect">Incorrect PIN.</string>
+<string name="lock_pin_incorrect">PIN incorreto.</string>
     
-<string name="unlock_collection_title">Unlock “%1$s”</string>
+<string name="unlock_collection_title">Desbloqueie “ %1$s ”</string>
     
-<string name="unlock_collection_subtitle">Enter your PIN, or use biometric unlock, to open this.</string>
+<string name="unlock_collection_subtitle">Introduza o seu PIN ou utilize o desbloqueio biométrico para abri-lo.</string>
     
-<string name="use_pin">Use PIN</string>
+<string name="use_pin">Usar PIN</string>
     
-<string name="use_biometric">Use biometric unlock</string>
+<string name="use_biometric">Usar desbloqueio biométrico</string>
     
-<string name="change_pin">Change PIN</string>
+<string name="change_pin">Alterar PIN</string>
     
-<string name="change_pin_verify_subtitle">Confirm your current PIN first.</string>
+<string name="change_pin_verify_subtitle">Confirme primeiro o seu PIN atual.</string>
     
-<string name="security_privacy">Security &amp; Privacy</string>
+<string name="security_privacy">Segurança e privacidade</string>
     
-<string name="enable_biometric_unlock">Enable Biometric Unlock</string>
+<string name="enable_biometric_unlock">Ativar desbloqueio biométrico</string>
     
-<string name="security_biometric_subtitle">Use your fingerprint or face to open locked playlists and albums.</string>
+<string name="security_biometric_subtitle">Utilize a sua impressão digital ou rosto para abrir listas de reprodução e álbuns bloqueados.</string>
     
-<string name="security_biometric_unavailable">This device has no biometric hardware, or no secure lock screen is set up.</string>
+<string name="security_biometric_unavailable">Este dispositivo não possui hardware biométrico ou não está configurado nenhum ecrã de bloqueio seguro.</string>
     
-<string name="security_biometric_needs_pin">Set up a Lock PIN first.</string>
+<string name="security_biometric_needs_pin">Configure primeiro um PIN de bloqueio.</string>
     
-<string name="change_pin_subtitle">Update the PIN that protects locked playlists and albums.</string>
+<string name="change_pin_subtitle">Atualize o PIN que protege as listas de reprodução e os álbuns bloqueados.</string>
     
-<string name="no_pin_set">No PIN set</string>
+<string name="no_pin_set">Nenhum PIN definido</string>
     
-<string name="lock_pin_set">Lock PIN set</string>
+<string name="lock_pin_set">Conjunto de PIN de bloqueio</string>
 
     
-<string name="backup_encryption_header">Backup encryption</string>
+<string name="backup_encryption_header">Encriptação de backup</string>
     
-<string name="backup_passphrase">Passphrase</string>
+<string name="backup_passphrase">Senha</string>
     
-<string name="backup_passphrase_subtitle">Backups are encrypted with AES-256-GCM before they are uploaded, once a passphrase is set.</string>
+<string name="backup_passphrase_subtitle">Os backups são encriptados com AES-256-GCM antes de serem carregados, assim que uma palavra-passe é definida.</string>
     
-<string name="backup_passphrase_on">Encrypted (AES-256-GCM)</string>
+<string name="backup_passphrase_on">Encriptado (AES-256-GCM)</string>
     
-<string name="backup_passphrase_off">Not encrypted</string>
+<string name="backup_passphrase_off">Não encriptado</string>
     
-<string name="backup_passphrase_change">Change</string>
+<string name="backup_passphrase_change">Mudar</string>
     
-<string name="backup_passphrase_set_title">Backup passphrase</string>
+<string name="backup_passphrase_set_title">Senha de backup</string>
     
-<string name="backup_passphrase_set_body">This passphrase encrypts this phone\'s backups before they are uploaded. It is never sent to Google Drive, so keep it safe: a restore needs it.</string>
+<string name="backup_passphrase_set_body">Esta palavra-passe encripta os backups deste telefone antes de serem carregados. Nunca é enviado para o Google Drive, por isso mantenha-o seguro: uma restauração precisa do mesmo.</string>
     
-<string name="backup_passphrase_required">This backup is encrypted. Enter its passphrase to continue.</string>
+<string name="backup_passphrase_required">Este backup é encriptado. Introduza a sua senha para continuar.</string>
     
-<string name="backup_passphrase_wrong">That passphrase did not unlock the backup, or the file is damaged. Try again.</string>
+<string name="backup_passphrase_wrong">Esta palavra-passe não desbloqueou o backup ou o ficheiro está danificado. Tente novamente.</string>
     
-<string name="backup_passphrase_hint">Passphrase</string>
+<string name="backup_passphrase_hint">Senha</string>
     
-<string name="locked_timer">Locked Timer</string>
+<string name="locked_timer">Temporizador bloqueado</string>
     
-<string name="locked_timer_subtitle">How long an unlocked playlist or album stays open after you leave it.</string>
+<string name="locked_timer_subtitle">Quanto tempo uma playlist ou um álbum desbloqueado permanece aberto depois de sair dele.</string>
     
-<string name="locked_timer_immediately">Immediately</string>
+<string name="locked_timer_immediately">Imediatamente</string>
     
-<string name="locked_timer_5s">5 seconds</string>
+<string name="locked_timer_5s">5 segundos</string>
     
-<string name="locked_timer_10s">10 seconds</string>
+<string name="locked_timer_10s">10 segundos</string>
     
-<string name="locked_timer_30s">30 seconds</string>
+<string name="locked_timer_30s">30 segundos</string>
     
-<string name="backup_account_encryption">Encrypted with your Google account</string>
+<string name="backup_account_encryption">Encriptado com a sua conta do Google</string>
     
-<string name="backup_account_encryption_subtitle">Backups are sealed in the hidden app folder of the connected account. Restoring on another device needs the same Google account.</string>
-    <string name="live_media_cover">Live media cover</string>
-    <string name="live_media_cover_subtitle">When off, your wallpaper stays exactly as you set it. When on, the cover breathes and the lock-screen wallpaper follows every track change — manual or automatic.</string>
-    <string name="live_media_cover_animated">Animated live cover</string>
-    <string name="live_media_cover_animated_subtitle">Breathes the cover with playback on the player and wallpaper. Not available while live lyrics is on.</string>
-    <string name="live_media_cover_lyrics">Live lyrics</string>
-    <string name="live_media_cover_lyrics_subtitle">Shows the current synced lyric line under the cover. Not available while the animated cover is on.</string>
-    <string name="live_media_cover_wallpaper">Live wallpaper</string>
-    <string name="live_media_cover_wallpaper_subtitle">Open Android\'s live wallpaper picker: the animated cover and live lyrics then update in place, with no wallpaper prompt on later toggles.</string>
-    <string name="live_media_cover_wallpaper_active_subtitle">BitChord is your live wallpaper. Tap to change it or apply it to another screen.</string>
+<string name="backup_account_encryption_subtitle">Os backups são selados na pasta oculta da aplicação da conta conectada. A restauração noutro dispositivo precisa da mesma conta Google.</string>
+    <string name="live_media_cover">Capa de media ao vivo</string>
+    <string name="live_media_cover_subtitle">Quando desativado, o papel de parede normal permanece exatamente como o definiu. Quando ativado, a capa acompanha cada mudança de faixa – manual ou automática. No Android isto afeta apenas o ecrã de bloqueio.</string>
+    <string name="live_media_cover_animated">Capa animada ao vivo</string>
+    <string name="live_media_cover_animated_subtitle">Respira a capa com reprodução no leitor e papel de parede. Não disponível enquanto a letra ao vivo estiver ativada.</string>
+    <string name="live_media_cover_lyrics">Letras ao vivo</string>
+    <string name="live_media_cover_lyrics_subtitle">Mostra a linha da letra sincronizada atual sob a capa. Não disponível enquanto a capa animada estiver ativada.</string>
+    <string name="live_media_cover_wallpaper">Papel de parede animado</string>
+    <string name="live_media_cover_wallpaper_subtitle">Ative BitChord como papel de parede animado e escolha Bloqueio de ecrã quando Android o solicitar. Nenhum prompt aparece nas alternâncias posteriores.</string>
+    <string name="live_media_cover_wallpaper_active_subtitle">BitChord é o seu papel de parede animado. Toque para o alterar ou aplicá-lo a outro ecrã.</string>
     <string name="haptic_feedback">Feedback tátil</string>
     <string name="haptic_feedback_subtitle">Vibra nos controles e quando a reprodução pausa, retoma ou muda de faixa, neste telefone e num relógio emparelhado.</string>
     <string name="network">Rede</string>
-    <string name="proxy">Proxy</string>
+    <string name="proxy">Procurador</string>
     <string name="proxy_auth_failed">O proxy recusou o nome de usuário ou a senha.</string>
     <string name="proxy_credentials_hint">Somente se o proxy solicitar. A senha é armazenada criptografada neste dispositivo.</string>
     <string name="proxy_enable">Usar um proxy</string>
     <string name="proxy_enable_subtitle">Enviar as solicitações de rede do BitChord pelo proxy abaixo.</string>
-    <string name="proxy_host">Host</string>
+    <string name="proxy_host">Anfitrião</string>
     <string name="proxy_host_hint">proxy.example.com ou 192.0.2.10</string>
     <string name="proxy_host_required">Insira o host do proxy.</string>
     <string name="proxy_https_note">O Android não consegue abrir uma conexão TLS com o próprio proxy. Use HTTP para destinos HTTPS; eles são tunelados com CONNECT.</string>
@@ -1821,7 +1821,7 @@
     <string name="proxy_protocol">Protocolo</string>
     <string name="proxy_protocol_http">HTTP</string>
     <string name="proxy_protocol_https">HTTPS</string>
-    <string name="proxy_protocol_socks5">SOCKS5</string>
+    <string name="proxy_protocol_socks5">MEIAS5</string>
     <string name="proxy_reset">Redefinir</string>
     <string name="proxy_save">Salvar</string>
     <string name="proxy_subtitle">Roteie o BitChord por um proxy HTTP, HTTPS ou SOCKS5.</string>
@@ -1831,7 +1831,7 @@
     <string name="proxy_testing">Testando...</string>
     <string name="proxy_unavailable">Não foi possível acessar o proxy.</string>
     <string name="proxy_username">Nome de usuário (opcional)</string>
-    <string name="source_proxy">Proxy</string>
+    <string name="source_proxy">Procurador</string>
     <string name="source_proxy_custom">Proxy personalizado</string>
     <string name="source_proxy_custom_detail">Usar um proxy diferente apenas para esta fonte.</string>
     <string name="source_proxy_direct">Conexão direta</string>
@@ -1878,90 +1878,90 @@
     <string name="connect_addon_already">%1$s já está aqui</string>
     <string name="connect_addon_failed">Não foi possível adicionar %1$s</string>
     <string name="connect_footer">Funciona na mesma rede Wi-Fi ou Ethernet, no hotspot deste celular e por ancoragem USB. Um PC pareado se reconecta sozinho, mesmo após reiniciar ou mudar de endereço IP.</string>
-    <string name="listen_together_chat_tab">Chat</string>
-    <string name="listen_together_chat_hint">Message</string>
-    <string name="listen_together_chat_send">Send</string>
-    <string name="listen_together_chat_mode_encrypted">Encrypted</string>
-    <string name="listen_together_chat_mode_plain">Plain text</string>
-    <string name="listen_together_chat_locked">Encrypted</string>
-    <string name="listen_together_chat_plain_badge">Plain text</string>
-    <string name="listen_together_chat_unreadable_no_key">Encrypted message - waiting for the key.</string>
-    <string name="listen_together_chat_unreadable_auth_failed">Encrypted message - the key does not match.</string>
-    <string name="listen_together_chat_unreadable_bad_format">Encrypted message could not be read.</string>
-    <string name="listen_together_chat_err_empty">Message is empty.</string>
-    <string name="listen_together_chat_err_too_long">Message is too long.</string>
-    <string name="listen_together_chat_err_rate_limited">Too many chat messages at once.</string>
-    <string name="listen_together_chat_err_invalid">Encrypted chat frame is invalid.</string>
-    <string name="listen_together_chat_err_plaintext_refused">This party only accepts encrypted messages.</string>
-    <string name="listen_together_chat_err_needs_key">Enter the room key to send encrypted messages.</string>
-    <string name="listen_together_chat_err_not_connected">Reconnecting to the party…</string>
-    <string name="listen_together_chat_cap_hint">Only the latest 200 messages are kept.</string>
-    <string name="listen_together_key_banner_title">Room key</string>
-    <string name="listen_together_key_banner_subtitle">Paste the key or invite link to read and send encrypted chat.</string>
-    <string name="listen_together_key_banner_hint">Room key or invite link</string>
-    <string name="listen_together_key_banner_action">Use key</string>
-    <string name="listen_together_key_banner_error">That is not a valid key or invite link.</string>
-    <string name="listen_together_key_accepted">Key accepted.</string>
-    <string name="chat_title">Chat</string>
-    <string name="chat_live">Live</string>
-    <string name="chat_reconnecting">Reconnecting…</string>
-    <string name="chat_listening">· %1$d listening</string>
-    <string name="chat_new_messages">New messages</string>
-    <string name="chat_empty">No messages yet. Say hi.</string>
-    <string name="chat_host_badge">Host</string>
+    <string name="listen_together_chat_tab">Conversa</string>
+    <string name="listen_together_chat_hint">Mensagem</string>
+    <string name="listen_together_chat_send">Enviar</string>
+    <string name="listen_together_chat_mode_encrypted">Criptografado</string>
+    <string name="listen_together_chat_mode_plain">Texto simples</string>
+    <string name="listen_together_chat_locked">Criptografado</string>
+    <string name="listen_together_chat_plain_badge">Texto simples</string>
+    <string name="listen_together_chat_unreadable_no_key">Mensagem encriptada - aguardando a chave.</string>
+    <string name="listen_together_chat_unreadable_auth_failed">Mensagem encriptada - a chave não corresponde.</string>
+    <string name="listen_together_chat_unreadable_bad_format">A mensagem encriptada não pôde ser lida.</string>
+    <string name="listen_together_chat_err_empty">A mensagem está vazia.</string>
+    <string name="listen_together_chat_err_too_long">A mensagem é demasiado longa.</string>
+    <string name="listen_together_chat_err_rate_limited">Muitas mensagens de chat ao mesmo tempo.</string>
+    <string name="listen_together_chat_err_invalid">O quadro de chat encriptado é inválido.</string>
+    <string name="listen_together_chat_err_plaintext_refused">Esta parte apenas aceita mensagens encriptadas.</string>
+    <string name="listen_together_chat_err_needs_key">Introduza a chave do quarto para enviar mensagens encriptadas.</string>
+    <string name="listen_together_chat_err_not_connected">Reconectar-se à festa…</string>
+    <string name="listen_together_chat_cap_hint">Apenas as últimas 200 mensagens são guardadas.</string>
+    <string name="listen_together_key_banner_title">Chave do quarto</string>
+    <string name="listen_together_key_banner_subtitle">Cole a chave ou o link do convite para ler e enviar o chat encriptado.</string>
+    <string name="listen_together_key_banner_hint">Chave do quarto ou link de convite</string>
+    <string name="listen_together_key_banner_action">Usar chave</string>
+    <string name="listen_together_key_banner_error">Esta não é uma chave válida ou um link de convite.</string>
+    <string name="listen_together_key_accepted">Chave aceite.</string>
+    <string name="chat_title">Conversa</string>
+    <string name="chat_live">Vivo</string>
+    <string name="chat_reconnecting">Reconectando…</string>
+    <string name="chat_listening">· %1$d ouvindo</string>
+    <string name="chat_new_messages">Novas mensagens</string>
+    <string name="chat_empty">Nenhuma mensagem ainda. Diga oi.</string>
+    <string name="chat_host_badge">Anfitrião</string>
     <string name="chat_message_from">%1$s, %2$s, %3$s</string>
-    <string name="chat_unavailable_closed">Chat isn\'t available on this server.</string>
-    <string name="chat_unread_badge">%1$d unread</string>
-    <string name="listen_together_chat_err_encryption_unavailable">This server does not support encrypted chat.</string>
-    <string name="listen_together_key_waiting">Getting the key…</string>
-    <string name="listen_together_key_waiting_card">Getting the key…</string>
-    <string name="listen_together_key_waiting_approval">Waiting for host approval</string>
-    <string name="listen_together_key_needs_link">This room needs the invite link.</string>
-    <string name="listen_together_key_declined">The host did not let this device in.</string>
-    <string name="listen_together_key_refused_other">The key could not be shared.</string>
-    <string name="listen_together_key_no_key">No key yet. Ask someone in the room for the invite link.</string>
-    <string name="listen_together_key_no_key_card">No key yet</string>
-    <string name="listen_together_key_limit_low">This server\'s message limit is too small for encrypted chat.</string>
-    <string name="listen_together_key_limit_reached">No newer key can be made in this party.</string>
-    <string name="listen_together_key_safety_title">Safety code</string>
-    <string name="listen_together_key_safety_hint">Compare this code in person with the others.</string>
-    <string name="listen_together_key_safety_open">Safety code</string>
-    <string name="listen_together_key_policy_title">Who gets the key</string>
-    <string name="listen_together_key_policy_auto">Everyone in the room</string>
-    <string name="listen_together_key_policy_auto_hint">The key is sent to each member as they join.</string>
-    <string name="listen_together_key_policy_ask">Ask me first</string>
-    <string name="listen_together_key_policy_ask_hint">You approve each member before they get the key.</string>
-    <string name="listen_together_key_policy_private">Invite link only</string>
-    <string name="listen_together_key_policy_private_hint">Only people who open the invite link get the key.</string>
-    <string name="listen_together_key_ask">Allow %1$s to read the chat?</string>
-    <string name="listen_together_key_ask_allow">Allow</string>
-    <string name="listen_together_key_ask_deny">Don\'t allow</string>
-    <string name="listen_together_key_ask_more">%1$d more waiting</string>
-    <string name="listen_together_invite_key_note">Anyone with this link can read the chat. The server cannot.</string>
-    <string name="listen_together_chat_err_rate_limited_send">Slow down a little before sending another message.</string>
-    <string name="listen_together_key_waiting_slow">This can take a few seconds in a busy room.</string>
-    <string name="desktop_sidebar_collapse">Collapse sidebar</string>
-    <string name="desktop_sidebar_expand">Expand sidebar</string>
-    <string name="desktop_layout">Desktop layout</string>
+    <string name="chat_unavailable_closed">O chat não está disponível neste servidor.</string>
+    <string name="chat_unread_badge">%1$d não lido</string>
+    <string name="listen_together_chat_err_encryption_unavailable">Este servidor não suporta chat encriptado.</string>
+    <string name="listen_together_key_waiting">Obtendo a chave…</string>
+    <string name="listen_together_key_waiting_card">Obtendo a chave…</string>
+    <string name="listen_together_key_waiting_approval">Aguarda aprovação do anfitrião</string>
+    <string name="listen_together_key_needs_link">Esta sala necessita do link de convite.</string>
+    <string name="listen_together_key_declined">O anfitrião não deixou este dispositivo entrar.</string>
+    <string name="listen_together_key_refused_other">A chave não pôde ser partilhada.</string>
+    <string name="listen_together_key_no_key">Nenhuma chave ainda. Peça a alguém na sala o link do convite.</string>
+    <string name="listen_together_key_no_key_card">Nenhuma chave ainda</string>
+    <string name="listen_together_key_limit_low">O limite de mensagens deste servidor é demasiado pequeno para o chat encriptado.</string>
+    <string name="listen_together_key_limit_reached">Nenhuma chave mais recente pode ser feita neste grupo.</string>
+    <string name="listen_together_key_safety_title">Código de segurança</string>
+    <string name="listen_together_key_safety_hint">Compare este código pessoalmente com os outros.</string>
+    <string name="listen_together_key_safety_open">Código de segurança</string>
+    <string name="listen_together_key_policy_title">Quem fica com a chave</string>
+    <string name="listen_together_key_policy_auto">Todos na sala</string>
+    <string name="listen_together_key_policy_auto_hint">A chave é enviada a cada membro à medida que este vai ingressando.</string>
+    <string name="listen_together_key_policy_ask">Pergunte-me primeiro</string>
+    <string name="listen_together_key_policy_ask_hint">Aprovas cada membro antes que recebam a chave.</string>
+    <string name="listen_together_key_policy_private">Apenas link de convite</string>
+    <string name="listen_together_key_policy_private_hint">Apenas as pessoas que abrirem o link de convite receberão a chave.</string>
+    <string name="listen_together_key_ask">Permitir que %1$s leia o chat?</string>
+    <string name="listen_together_key_ask_allow">Permitir</string>
+    <string name="listen_together_key_ask_deny">Não permita</string>
+    <string name="listen_together_key_ask_more">Mais %1$d espera</string>
+    <string name="listen_together_invite_key_note">Qualquer pessoa com este link pode ler o chat. O servidor não pode.</string>
+    <string name="listen_together_chat_err_rate_limited_send">Diminua um pouco a velocidade antes de enviar outra mensagem.</string>
+    <string name="listen_together_key_waiting_slow">Isto pode levar alguns segundos numa sala movimentada.</string>
+    <string name="desktop_sidebar_collapse">Recolher barra lateral</string>
+    <string name="desktop_sidebar_expand">Expandir barra lateral</string>
+    <string name="desktop_layout">Layout da área de trabalho</string>
     <string name="desktop_layout_auto">Auto</string>
-    <string name="desktop_layout_auto_detail">Switch automatically when DeX is active</string>
-    <string name="desktop_layout_always">Always</string>
-    <string name="desktop_layout_always_detail">Always use the desktop layout</string>
-    <string name="desktop_layout_never">Never</string>
-    <string name="desktop_layout_never_detail">Always use the phone layout</string>
-    <string name="desktop_layout_footer">The desktop layout puts the tabs at the side of the page, the way the BitChord computer app does.</string>
-    <string name="mobile_theme">Custom theme</string>
-    <string name="mobile_theme_none">The app\'s own look</string>
-    <string name="mobile_theme_footer">A theme is a .bitlook file. It sets the app\'s colours, its dark or light mode, and the effects the player draws.</string>
-    <string name="mobile_theme_offline_ready">Ready offline</string>
-    <string name="mobile_theme_refresh">Check for new themes</string>
-    <string name="mobile_theme_downloaded">%1$d themes ready</string>
-    <string name="mobile_theme_offline">%1$d themes available offline</string>
-    <string name="mobile_theme_failed">Could not read the theme list</string>
-    <string name="mobile_theme_import">Import a .bitlook file</string>
-    <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
-    <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
-    <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="desktop_layout_auto_detail">Alternar automaticamente quando o DeX está ativo</string>
+    <string name="desktop_layout_always">Sempre</string>
+    <string name="desktop_layout_always_detail">Utilize sempre o layout da área de trabalho</string>
+    <string name="desktop_layout_never">Nunca</string>
+    <string name="desktop_layout_never_detail">Utilize sempre o layout do telefone</string>
+    <string name="desktop_layout_footer">O layout do ambiente de trabalho coloca os separadores na lateral da página, da mesma forma que a aplicação de computador BitChord faz.</string>
+    <string name="mobile_theme">Tema personalizado</string>
+    <string name="mobile_theme_none">A aparência do próprio aplicativo</string>
+    <string name="mobile_theme_footer">Um tema é um ficheiro . bitlook. Define as cores da aplicação, o seu modo claro ou escuro e os efeitos que o leitor desenha.</string>
+    <string name="mobile_theme_offline_ready">Pronto off-line</string>
+    <string name="mobile_theme_refresh">Verifique se existem novos temas</string>
+    <string name="mobile_theme_downloaded">%1$d temas prontos</string>
+    <string name="mobile_theme_offline">%1$d temas disponíveis offline</string>
+    <string name="mobile_theme_failed">Não foi possível ler a lista de temas</string>
+    <string name="mobile_theme_import">Importe um ficheiro . bitlook</string>
+    <string name="mobile_theme_import_failed">Este ficheiro não é um tema móvel . bitlook</string>
+    <string name="mobile_theme_repo_note">Os temas vêm de github.com/Tejas-ma/BitChordThemes--Mobile.</string>
+    <string name="mobile_theme_copy_error">Erro de cópia</string>
     <string name="m8tec_canvas_server">Servidor de arte animada</string>
     <string name="m8tec_canvas_server_subtitle">Serviço de arte animada da Apple Music utilizado para capas extra. Aponte-o para o seu próprio servidor para auto-hospedar</string>
     <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>

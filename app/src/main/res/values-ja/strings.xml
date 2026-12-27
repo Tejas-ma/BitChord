@@ -146,7 +146,7 @@
     <string name="spatial_audio_subtitle">よりイマーシブな体験のためにステレオトラックを広げます</string>
     <string name="spatial_audio_atmos_subtitle">この曲では一時停止中 — Dolby Atmosはすでに空間オーディオです</string>
     <string name="animated_cover_cellular">モバイルデータでアニメーションカバーを再生</string>
-    <string name="replay">Replay</string>
+    <string name="replay">リプレイ</string>
     <string name="replay_subtitle">よく聴いた曲、アーティスト、アルバム、ジャンル</string>
     <string name="work_out_genres">ジャンルを推定</string>
     <string name="export_data">データをエクスポート</string>
@@ -211,8 +211,8 @@
     <string name="theme">テーマ</string>
     <string name="reduce_animation">アニメーションを減らす</string>
     <string name="reduce_animation_subtitle">メインプレイヤーのグラデーションを動かさず固定します</string>
-    <string name="startup_animation">Startup animation</string>
-    <string name="startup_animation_subtitle">Plays the BitChord entrance once each time the app starts</string>
+    <string name="startup_animation">起動アニメーション</string>
+    <string name="startup_animation_subtitle">アプリが起動するたびにBitChordエントランスを 1 回再生します</string>
     <string name="reduce_dynamic_blur">動的なぼかしを減らす</string>
     <string name="reduce_dynamic_blur_subtitle">アプリ全体ですりガラス効果を単色の塗りつぶしに置き換えます</string>
     <string name="disable_blend_effects">ブレンド効果をオフ</string>
@@ -631,7 +631,7 @@
     <string name="smb_not_configured">「ソース」で共有フォルダーを接続してください</string>
     <string name="smb_empty">SMB共有に音声ファイルが見つかりません。「ソース」でサーバーを確認してください。</string>
     <string name="smb_description">BitChordを共有の音楽フォルダーに接続します — SMB対応のNASやWindows共有を使えます。</string>
-    <string name="smb_server_hint">nas.local or 192.168.1.10:4445</string>
+    <string name="smb_server_hint">nas.local または 192.168.1.10:4445</string>
     <string name="smb_share_hint">共有名（例: Music）</string>
     <string name="smb_folder_hint">フォルダー（任意）</string>
     <string name="smb_disconnect">接続を解除</string>
@@ -787,7 +787,7 @@
     <string name="listen_together_official_server_dialog_message">このパーティーはBitChord公式サーバーでホストされています。\n\n公式サーバーに戻して、パーティー %1$s に参加しますか？</string>
     <string name="listen_together_switch_failed_stayed_in_party">パーティーに参加できませんでした: %1$s。パーティー %2$s に残ります。</string>
     <string name="listen_together_switch_failed">パーティーに参加できませんでした: %1$s。</string>
-    <string name="listen_together_ping">%1$d ms</string>
+    <string name="listen_together_ping">%1$dミリ秒</string>
     <string name="listen_together_server_offline_dash">—</string>
     <string name="listen_together_invalid_server_url">サーバーURLが無効です。有効なアドレスを入力してください（例: https://your-server.com）</string>
     <string name="listen_together_err_whitespace">サーバーURLに空白は使えません</string>
@@ -867,7 +867,7 @@
     <string name="pipeline_loudness_measured">測定値</string>
     <string name="pipeline_bit_exact">ビットパーフェクト</string>
     <string name="loudness_measuring">測定中…</string>
-    <string name="loudness_gain_db">%1$s dB</string>
+    <string name="loudness_gain_db">%1$sデシベル</string>
     <string name="loudness_lufs">%1$s LUFS</string>
 
     <string name="blur_unfocused_lyrics">フォーカスされていない歌詞をぼかす</string>
@@ -1064,7 +1064,7 @@
     <string name="use_this_channel">このチャンネルを使用</string>
 
 
-    <string name="lyrics_offset">Lyrics offset</string>
+    <string name="lyrics_offset">歌詞のオフセット</string>
 
 
 
@@ -1100,186 +1100,186 @@
 
     <string name="auto_unavailable_subtitle">フォルダを開き直して、もう一度お試しください</string>
 
-    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_hint">検索設定</string>
 
-    <string name="settings_search_empty">No settings match “%1$s”</string>
+    <string name="settings_search_empty">「 %1$s 」に一致する設定はありません</string>
 
 
-    <string name="content_preferences">Content Preferences</string>
-    <string name="hide_recents">Hide Recents</string>
-    <string name="hide_home_videos">Hide videos from Home</string>
-    <string name="hide_home_videos_subtitle">Shelves of only videos go too. Search, artists and playlists still show them</string>
-    <string name="hide_top_picks">Hide Top Picks for You</string>
+    <string name="content_preferences">コンテンツの設定</string>
+    <string name="hide_recents">最近を隠す</string>
+    <string name="hide_home_videos">ホームからビデオを非表示にする</string>
+    <string name="hide_home_videos_subtitle">ビデオだけの棚も行きます。検索、アーティスト、プレイリストには引き続き表示されます</string>
+    <string name="hide_top_picks">あなたへのおすすめを非表示にする</string>
     <string name="speed_dial">スピードダイヤル</string>
     <string name="speed_dial_subtitle">YouTube の「もう一度聴く」をホームの一番上にグリッドで表示します</string>
-    <string name="hide_home_chips">Hide Category Chips</string>
-    <string name="hide_home_moods">Hide Find Your Mood</string>
+    <string name="hide_home_chips">カテゴリチップを非表示にする</string>
+    <string name="hide_home_moods">隠す 気分を見つけよう</string>
     <string name="customize_home">ホームをカスタマイズ</string>
     <string name="customize_home_subtitle">セクションの表示・非表示・並べ替え</string>
     <string name="home_section_top_picks">あなたへのトップピック</string>
-    <string name="square_video_thumbnails">Square video thumbnails</string>
-    <string name="square_video_thumbnails_subtitle">Show music videos as squares everywhere, including the player</string>
-    <string name="prefer_music_only">Replace music videos with tracks</string>
-    <string name="prefer_music_only_subtitle">Play the audio track instead of the video. Installed addons are tried first, then the YouTube Music audio version; the next queue track is prepared ahead of time.</string>
+    <string name="square_video_thumbnails">正方形のビデオサムネイル</string>
+    <string name="square_video_thumbnails_subtitle">プレーヤーを含むあらゆる場所でミュージック ビデオを四角形で表示します</string>
+    <string name="prefer_music_only">ミュージックビデオをトラックに置き換える</string>
+    <string name="prefer_music_only_subtitle">ビデオの代わりにオーディオ トラックを再生します。インストールされたアドオンが最初に試行され、次にYouTube Musicオーディオ バージョンが試行されます。次のキュートラックは事前に準備されています。</string>
     <string name="smart_version_alignment">スマート音声同期</string>
     <string name="smart_version_alignment_subtitle">波形を解析して、対応する再生位置を正確に合わせます</string>
 
     <string name="equalizer_footer">Shapes the sound inside BitChord， before it reaches the system.</string>
 
-    <string name="equalizer_dynamic">Dynamic</string>
+    <string name="equalizer_dynamic">動的</string>
 
-    <string name="equalizer_manual">Manual</string>
+    <string name="equalizer_manual">マニュアル</string>
 
-    <string name="equalizer_tone">Tone</string>
+    <string name="equalizer_tone">トーン</string>
 
-    <string name="equalizer_tilt">Tilt</string>
+    <string name="equalizer_tilt">傾ける</string>
 
-    <string name="equalizer_contour">Contour</string>
+    <string name="equalizer_contour">輪郭</string>
 
-    <string name="equalizer_broad">Broad</string>
+    <string name="equalizer_broad">広い</string>
 
-    <string name="equalizer_focused">Focused</string>
+    <string name="equalizer_focused">集中した</string>
 
     <string name="equalizer_broad_footer">Drag left for a warmer sound and right for a brighter one； down scoops the middle， up brings it forward. Broad moves wide stretches of the spectrum at once.</string>
 
     <string name="equalizer_focused_footer">Drag left for a warmer sound and right for a brighter one； down scoops the middle， up brings it forward. Focused works on narrower stretches， so it changes less around what it moves.</string>
 
-    <string name="equalizer_preset">Preset</string>
+    <string name="equalizer_preset">プリセット</string>
 
-    <string name="equalizer_bands">Bands</string>
+    <string name="equalizer_bands">バンド</string>
 
-    <string name="equalizer_bands_footer">Moving a band leaves the preset behind and the curve becomes your own.</string>
+    <string name="equalizer_bands_footer">バンドを移動するとプリセットは残り、カーブが独自のものになります。</string>
 
-    <string name="equalizer_reset">Reset all bands</string>
+    <string name="equalizer_reset">すべてのバンドをリセット</string>
 
-    <string name="equalizer_balance">Balance</string>
+    <string name="equalizer_balance">バランス</string>
 
     <string name="equalizer_balance_left">L</string>
 
     <string name="equalizer_balance_right">R</string>
 
-    <string name="equalizer_balance_footer">Shifts the sound towards one ear by quietening the other.</string>
+    <string name="equalizer_balance_footer">もう一方の耳を静かにして、音を一方の耳に向けて移動します。</string>
     <string name="equalizer_bitstream_title">現在は動作していません</string>
     <string name="equalizer_bitstream_subtitle">この曲はデコードされずに出力へ送られます</string>
     <string name="equalizer_bitstream_footer">イコライザーはデコード済みの音声に作用します。この曲はデバイス側でデコードするビットストリームとしてそのまま渡されるため、ここには処理できるサンプルがありません。</string>
 
-    <string name="system_equalizer">System equalizer</string>
+    <string name="system_equalizer">システムイコライザー</string>
 
-    <string name="system_equalizer_subtitle">Your device\'s own panel</string>
+    <string name="system_equalizer_subtitle">デバイス独自のパネル</string>
 
     <string name="system_equalizer_footer">Runs after BitChord\'s， on the whole audio session. Using both applies both.</string>
 
-    <string name="eq_preset_flat">Flat</string>
+    <string name="eq_preset_flat">フラット</string>
 
-    <string name="eq_preset_acoustic">Acoustic</string>
+    <string name="eq_preset_acoustic">音響</string>
 
-    <string name="eq_preset_bass_boost">Bass boost</string>
+    <string name="eq_preset_bass_boost">低音ブースト</string>
 
-    <string name="eq_preset_bass_cut">Bass cut</string>
+    <string name="eq_preset_bass_cut">低音カット</string>
 
-    <string name="eq_preset_vocal">Vocal</string>
+    <string name="eq_preset_vocal">ボーカル</string>
 
-    <string name="eq_preset_treble_boost">Treble boost</string>
+    <string name="eq_preset_treble_boost">トレブルブースト</string>
 
-    <string name="eq_preset_treble_cut">Treble cut</string>
+    <string name="eq_preset_treble_cut">トレブルカット</string>
 
-    <string name="eq_preset_loudness">Loudness</string>
+    <string name="eq_preset_loudness">ラウドネス</string>
 
-    <string name="eq_preset_spoken_word">Spoken word</string>
+    <string name="eq_preset_spoken_word">話し言葉</string>
 
-    <string name="eq_preset_electronic">Electronic</string>
+    <string name="eq_preset_electronic">電子</string>
 
-    <string name="eq_preset_rock">Rock</string>
+    <string name="eq_preset_rock">ロック</string>
 
-    <string name="eq_preset_hip_hop">Hip-hop</string>
+    <string name="eq_preset_hip_hop">ヒップホップ</string>
 
-    <string name="eq_preset_jazz">Jazz</string>
+    <string name="eq_preset_jazz">ジャズ</string>
 
-    <string name="eq_preset_classical">Classical</string>
+    <string name="eq_preset_classical">クラシック</string>
 
-    <string name="eq_preset_small_speakers">Small speakers</string>
+    <string name="eq_preset_small_speakers">小型スピーカー</string>
 
-    <string name="eq_preset_late_night">Late night</string>
+    <string name="eq_preset_late_night">深夜</string>
 
-    <string name="eq_preset_custom">Custom</string>
+    <string name="eq_preset_custom">カスタム</string>
 
-    <string name="translation_language">Translation language</string>
+    <string name="translation_language">翻訳言語</string>
 
-    <string name="translation_language_description">The language the translate button turns lyrics into.</string>
+    <string name="translation_language_description">翻訳ボタンで歌詞を変換する言語。</string>
 
-    <string name="translation_language_app_default">App language</string>
+    <string name="translation_language_app_default">アプリ言語</string>
 
-    <string name="translation_language_subtitle">Follows the app language</string>
+    <string name="translation_language_subtitle">アプリの言語に従う</string>
 
-    <string name="search_languages">Search languages</string>
+    <string name="search_languages">検索言語</string>
 
-    <string name="no_languages_match">No languages match</string>
+    <string name="no_languages_match">一致する言語がありません</string>
 
 
 
-    <string name="audio_pipeline">Audio Pipeline</string>
-    <string name="cast_dialog_title">Cast</string>
-    <string name="cast_dialog_subtitle">Play on a Chromecast or Google Cast speaker</string>
-    <string name="cast_searching">Looking for devices…</string>
-    <string name="cast_searching_hint">Your phone and the receiver need to be on the same Wi-Fi network.</string>
-    <string name="cast_device_connecting">Connecting…</string>
-    <string name="cast_device_connected">Casting</string>
-    <string name="cast_stop">Stop casting</string>
-    <string name="cast_track_unsupported">This track can\'t be cast</string>
-    <string name="cast_connect_failed">Couldn\'t connect to the receiver</string>
+    <string name="audio_pipeline">オーディオパイプライン</string>
+    <string name="cast_dialog_title">キャスト</string>
+    <string name="cast_dialog_subtitle">Chromecastまたは Google Cast スピーカーで再生する</string>
+    <string name="cast_searching">デバイスを探しています…</string>
+    <string name="cast_searching_hint">携帯電話と受信機は同じ Wi-Fi ネットワーク上にある必要があります。</string>
+    <string name="cast_device_connecting">接続中…</string>
+    <string name="cast_device_connected">鋳造</string>
+    <string name="cast_stop">キャストを停止する</string>
+    <string name="cast_track_unsupported">このトラックはキャストできません</string>
+    <string name="cast_connect_failed">受信機に接続できませんでした</string>
     <string name="audio_pipeline_subtitle">デコーダーから出力までのリアルタイム信号経路</string>
 
-    <string name="pipeline_track_info">Track Info</string>
+    <string name="pipeline_track_info">トラック情報</string>
 
-    <string name="pipeline_decoder">Decoder</string>
+    <string name="pipeline_decoder">デコーダ</string>
 
-    <string name="pipeline_resampler">Resampler</string>
+    <string name="pipeline_resampler">リサンプラー</string>
 
     <string name="pipeline_dsp">DSP</string>
 
-    <string name="pipeline_output_device">Output Device</string>
+    <string name="pipeline_output_device">出力デバイス</string>
 
-    <string name="pipeline_source">Source</string>
+    <string name="pipeline_source">ソース</string>
 
-    <string name="pipeline_format">Format</string>
+    <string name="pipeline_format">形式</string>
 
-    <string name="pipeline_bit_depth">Bit Depth</string>
+    <string name="pipeline_bit_depth">ビット深度</string>
 
-    <string name="pipeline_sample_rate">Sample Rate</string>
+    <string name="pipeline_sample_rate">サンプルレート</string>
 
-    <string name="pipeline_bitrate">Bitrate</string>
+    <string name="pipeline_bitrate">ビットレート</string>
 
-    <string name="pipeline_channels">Channels</string>
+    <string name="pipeline_channels">チャンネル</string>
 
-    <string name="pipeline_decoder_name">Decoder Name</string>
+    <string name="pipeline_decoder_name">デコーダ名</string>
 
-    <string name="pipeline_io_rate">I/O Rate</string>
+    <string name="pipeline_io_rate">I/O速度</string>
 
-    <string name="pipeline_type">Type</string>
+    <string name="pipeline_type">タイプ</string>
 
-    <string name="pipeline_cutoff">Cutoff</string>
+    <string name="pipeline_cutoff">切り落とす</string>
 
-    <string name="pipeline_quality">Quality</string>
+    <string name="pipeline_quality">品質</string>
 
-    <string name="pipeline_pcm_format">PCM Format</string>
+    <string name="pipeline_pcm_format">PCMフォーマット</string>
 
-    <string name="pipeline_eq_preset">EQ Preset</string>
+    <string name="pipeline_eq_preset">EQプリセット</string>
 
-    <string name="pipeline_stereo_expand">Stereo Expand</string>
+    <string name="pipeline_stereo_expand">ステレオエキスパンド</string>
 
-    <string name="pipeline_buffers">Buffers</string>
+    <string name="pipeline_buffers">バッファー</string>
 
-    <string name="pipeline_output_api">Output API</string>
+    <string name="pipeline_output_api">出力API</string>
 
-    <string name="pipeline_device_name">Device Name</string>
+    <string name="pipeline_device_name">デバイス名</string>
 
 
 
-    <string name="shared_link">Shared link</string>
+    <string name="shared_link">共有リンク</string>
 
-    <string name="song_will_play_next">Song will play next</string>
+    <string name="song_will_play_next">次に曲が再生されます</string>
 
-    <string name="song_added_to_queue">Song added to queue</string>
+    <string name="song_added_to_queue">曲がキューに追加されました</string>
     <string name="song_added_to_playlist">プレイリストに追加しました</string>
     <string name="song_already_in_playlist">すでにプレイリストにあります</string>
     <plurals name="add_to_playlists_count">
@@ -1429,9 +1429,9 @@
     <string name="song_info_unavailable">情報なし</string>
     <string name="song_info_error">一部の情報を読み込めませんでした。</string>
     <string name="song_info_retry">再試行</string>
-    <string name="no_audio_version">No audio version found for this video</string>
-    <string name="no_video_version">No video version found for this song</string>
-    <string name="version_switch_in_party">Everyone in Listen Together hears the same version</string>
+    <string name="no_audio_version">このビデオの音声バージョンは見つかりませんでした</string>
+    <string name="no_video_version">この曲のビデオ バージョンは見つかりませんでした</string>
+    <string name="version_switch_in_party">Listen Together の全員が同じバージョンを聞くことができます</string>
     <string name="opened_file">開いたファイル</string>
     <string name="folders">フォルダ</string>
     <string name="folder">フォルダ</string>
@@ -1492,34 +1492,34 @@
     <string name="diwali_title">BitChord はハッピー・ディワーリーをお祝いします</string>
     <string name="diwali_subtitle">この光の祭典が、あなたの家を喜びで、日々を音楽で満たしますように。</string>
     <string name="diwali_cta">お祝いしましょう</string>
-    <string name="automatic_addon_usage">Automatic addon usage</string>
-    <string name="automatic_addon_usage_subtitle">Use addons automatically for playback and quality upgrades. Off keeps them saved and usable by hand.</string>
+    <string name="automatic_addon_usage">アドオンの自動使用</string>
+    <string name="automatic_addon_usage_subtitle">再生と品質のアップグレードにアドオンを自動的に使用します。オフにすると、保存され、手動で使用できるようになります。</string>
     <!-- Song recognition and voice search -->
-    <string name="song_recognition">Song recognition</string>
-    <string name="acrcloud">ACRCloud</string>
-    <string name="acrcloud_configured">Connected · %1$s</string>
-    <string name="acrcloud_not_configured">Add ACRCloud API keys in Settings for more reliable hum and singing recognition</string>
-    <string name="acrcloud_description">Recognise hummed or sung lines with your own ACRCloud project.</string>
-    <string name="acrcloud_host">Host</string>
-    <string name="acrcloud_access_key">Access Key</string>
-    <string name="acrcloud_access_secret">Access Secret</string>
-    <string name="acrcloud_clear">Clear / Disconnect</string>
-    <string name="voice_tab">Voice</string>
-    <string name="song_tab">Song</string>
-    <string name="voice_listening">Listening...</string>
-    <string name="song_listening">Listening...</string>
-    <string name="song_matching">Matching...</string>
-    <string name="song_matching_melody">Matching the melody...</string>
-    <string name="song_matching_lyrics">Matching the words...</string>
-    <string name="voice_nothing_heard">Nothing was heard. Try again.</string>
-    <string name="voice_no_recognizer">Voice search is not available on this device.</string>
-    <string name="song_no_match">No match found.</string>
-    <string name="song_silent">That was too quiet to recognise.</string>
-    <string name="song_mic_unavailable">The microphone could not be opened.</string>
-    <string name="set_custom_title_logo">Set custom title logo</string>
-    <string name="remove_custom_title_logo">Remove custom title logo</string>
-    <string name="set_custom_cover">Set custom cover</string>
-    <string name="remove_custom_cover">Remove custom cover</string>
+    <string name="song_recognition">歌の認識</string>
+    <string name="acrcloud">ACRクラウド</string>
+    <string name="acrcloud_configured">接続されました · %1$s</string>
+    <string name="acrcloud_not_configured">設定に ACRCloud API キーを追加して、より信頼性の高いハム歌と歌声の認識を実現</string>
+    <string name="acrcloud_description">独自の ACRCloud プロジェクトを使用して、鼻歌や歌ったセリフを認識します。</string>
+    <string name="acrcloud_host">ホスト</string>
+    <string name="acrcloud_access_key">アクセスキー</string>
+    <string name="acrcloud_access_secret">アクセスシークレット</string>
+    <string name="acrcloud_clear">クリア/切断</string>
+    <string name="voice_tab">声</string>
+    <string name="song_tab">歌</string>
+    <string name="voice_listening">リスニング...</string>
+    <string name="song_listening">リスニング...</string>
+    <string name="song_matching">マッチング...</string>
+    <string name="song_matching_melody">メロディーに合わせて…</string>
+    <string name="song_matching_lyrics">言葉を合わせて…</string>
+    <string name="voice_nothing_heard">何も聞こえませんでした。もう一度やり直してください。</string>
+    <string name="voice_no_recognizer">このデバイスでは音声検索は利用できません。</string>
+    <string name="song_no_match">一致するものが見つかりませんでした。</string>
+    <string name="song_silent">あまりにも静かすぎて認識できませんでした。</string>
+    <string name="song_mic_unavailable">マイクを開けませんでした。</string>
+    <string name="set_custom_title_logo">カスタムタイトルロゴを設定する</string>
+    <string name="remove_custom_title_logo">カスタム タイトル ロゴを削除する</string>
+    <string name="set_custom_cover">カスタムカバーを設定する</string>
+    <string name="remove_custom_cover">カスタムカバーを取り外します</string>
     <string name="find_a_playlist">プレイリストを検索</string>
     <string name="no_playlists_match">「%1$s」に一致するプレイリストはありません</string>
     <string name="hide_lyrics_preview">歌詞を非表示</string>
@@ -1663,101 +1663,101 @@
     <string name="replay_year_summary_minutes">再生時間（分）</string>
     <string name="replay_year_mute">ストーリーをミュート</string>
     <string name="replay_year_unmute">ストーリーのミュートを解除</string>
-<string name="lock">Lock</string>
+<string name="lock">ロック</string>
     
-<string name="unlock">Unlock</string>
+<string name="unlock">ロックを解除する</string>
     
-<string name="locked_badge">Locked</string>
+<string name="locked_badge">ロックされています</string>
     
-<string name="set_up_lock_pin">Set up Lock PIN</string>
+<string name="set_up_lock_pin">ロックPINの設定</string>
     
-<string name="lock_pin_setup_subtitle">This PIN protects the playlists and albums you lock on this device. It is stored only as a salted hash.</string>
+<string name="lock_pin_setup_subtitle">この PIN は、このデバイスでロックしたプレイリストとアルバムを保護します。ソルト付きハッシュとしてのみ保存されます。</string>
     
-<string name="lock_pin_enter">Enter PIN</string>
+<string name="lock_pin_enter">PINを入力してください</string>
     
-<string name="lock_pin_confirm">Re-enter PIN</string>
+<string name="lock_pin_confirm">PINを再入力してください</string>
     
-<string name="lock_pin_mismatch">The PINs don’t match. Try again.</string>
+<string name="lock_pin_mismatch">PIN が一致しません。もう一度やり直してください。</string>
     
-<string name="lock_pin_too_short">Use 4 to 6 digits.</string>
+<string name="lock_pin_too_short">4 ～ 6 桁の数字を使用します。</string>
     
-<string name="lock_pin_incorrect">Incorrect PIN.</string>
+<string name="lock_pin_incorrect">PIN が間違っています。</string>
     
-<string name="unlock_collection_title">Unlock “%1$s”</string>
+<string name="unlock_collection_title">「 %1$s 」のロックを解除します</string>
     
-<string name="unlock_collection_subtitle">Enter your PIN, or use biometric unlock, to open this.</string>
+<string name="unlock_collection_subtitle">これを開くには、PIN を入力するか、生体認証によるロック解除を使用します。</string>
     
-<string name="use_pin">Use PIN</string>
+<string name="use_pin">PINを使用する</string>
     
-<string name="use_biometric">Use biometric unlock</string>
+<string name="use_biometric">生体認証によるロック解除を使用する</string>
     
-<string name="change_pin">Change PIN</string>
+<string name="change_pin">PINの変更</string>
     
-<string name="change_pin_verify_subtitle">Confirm your current PIN first.</string>
+<string name="change_pin_verify_subtitle">まず現在の PIN を確認してください。</string>
     
-<string name="security_privacy">Security &amp; Privacy</string>
+<string name="security_privacy">セキュリティとプライバシー</string>
     
-<string name="enable_biometric_unlock">Enable Biometric Unlock</string>
+<string name="enable_biometric_unlock">生体認証によるロック解除を有効にする</string>
     
-<string name="security_biometric_subtitle">Use your fingerprint or face to open locked playlists and albums.</string>
+<string name="security_biometric_subtitle">指紋または顔を使用して、ロックされたプレイリストやアルバムを開きます。</string>
     
-<string name="security_biometric_unavailable">This device has no biometric hardware, or no secure lock screen is set up.</string>
+<string name="security_biometric_unavailable">このデバイスには生体認証ハードウェアがないか、安全なロック画面が設定されていません。</string>
     
-<string name="security_biometric_needs_pin">Set up a Lock PIN first.</string>
+<string name="security_biometric_needs_pin">最初にロックPINを設定します。</string>
     
-<string name="change_pin_subtitle">Update the PIN that protects locked playlists and albums.</string>
+<string name="change_pin_subtitle">ロックされたプレイリストとアルバムを保護する PIN を更新します。</string>
     
-<string name="no_pin_set">No PIN set</string>
+<string name="no_pin_set">PIN が設定されていません</string>
     
-<string name="lock_pin_set">Lock PIN set</string>
+<string name="lock_pin_set">ロックPINの設定</string>
 
     
-<string name="backup_encryption_header">Backup encryption</string>
+<string name="backup_encryption_header">バックアップの暗号化</string>
     
-<string name="backup_passphrase">Passphrase</string>
+<string name="backup_passphrase">パスフレーズ</string>
     
-<string name="backup_passphrase_subtitle">Backups are encrypted with AES-256-GCM before they are uploaded, once a passphrase is set.</string>
+<string name="backup_passphrase_subtitle">パスフレーズが設定されると、バックアップはアップロード前に AES-256-GCM で暗号化されます。</string>
     
-<string name="backup_passphrase_on">Encrypted (AES-256-GCM)</string>
+<string name="backup_passphrase_on">暗号化 (AES-256-GCM)</string>
     
-<string name="backup_passphrase_off">Not encrypted</string>
+<string name="backup_passphrase_off">暗号化されていません</string>
     
-<string name="backup_passphrase_change">Change</string>
+<string name="backup_passphrase_change">変化</string>
     
-<string name="backup_passphrase_set_title">Backup passphrase</string>
+<string name="backup_passphrase_set_title">バックアップパスフレーズ</string>
     
-<string name="backup_passphrase_set_body">This passphrase encrypts this phone\'s backups before they are uploaded. It is never sent to Google Drive, so keep it safe: a restore needs it.</string>
+<string name="backup_passphrase_set_body">このパスフレーズは、この携帯電話のバックアップをアップロードする前に暗号化します。 Google ドライブには決して送信されないため、安全に保管してください。復元にはこれが必要です。</string>
     
-<string name="backup_passphrase_required">This backup is encrypted. Enter its passphrase to continue.</string>
+<string name="backup_passphrase_required">このバックアップは暗号化されています。続行するにはパスフレーズを入力してください。</string>
     
-<string name="backup_passphrase_wrong">That passphrase did not unlock the backup, or the file is damaged. Try again.</string>
+<string name="backup_passphrase_wrong">そのパスフレーズではバックアップのロックが解除されていないか、ファイルが破損しています。もう一度やり直してください。</string>
     
-<string name="backup_passphrase_hint">Passphrase</string>
+<string name="backup_passphrase_hint">パスフレーズ</string>
     
-<string name="locked_timer">Locked Timer</string>
+<string name="locked_timer">ロックされたタイマー</string>
     
-<string name="locked_timer_subtitle">How long an unlocked playlist or album stays open after you leave it.</string>
+<string name="locked_timer_subtitle">ロック解除されたプレイリストまたはアルバムが終了した後、開いたままになる期間。</string>
     
-<string name="locked_timer_immediately">Immediately</string>
+<string name="locked_timer_immediately">すぐに</string>
     
-<string name="locked_timer_5s">5 seconds</string>
+<string name="locked_timer_5s">5秒</string>
     
-<string name="locked_timer_10s">10 seconds</string>
+<string name="locked_timer_10s">10秒</string>
     
-<string name="locked_timer_30s">30 seconds</string>
+<string name="locked_timer_30s">30秒</string>
     
-<string name="backup_account_encryption">Encrypted with your Google account</string>
+<string name="backup_account_encryption">Googleアカウントで暗号化</string>
     
-<string name="backup_account_encryption_subtitle">Backups are sealed in the hidden app folder of the connected account. Restoring on another device needs the same Google account.</string>
-    <string name="live_media_cover">Live media cover</string>
-    <string name="live_media_cover_subtitle">When off, your wallpaper stays exactly as you set it. When on, the cover breathes and the lock-screen wallpaper follows every track change — manual or automatic.</string>
-    <string name="live_media_cover_animated">Animated live cover</string>
-    <string name="live_media_cover_animated_subtitle">Breathes the cover with playback on the player and wallpaper. Not available while live lyrics is on.</string>
-    <string name="live_media_cover_lyrics">Live lyrics</string>
-    <string name="live_media_cover_lyrics_subtitle">Shows the current synced lyric line under the cover. Not available while the animated cover is on.</string>
-    <string name="live_media_cover_wallpaper">Live wallpaper</string>
-    <string name="live_media_cover_wallpaper_subtitle">Open Android\'s live wallpaper picker: the animated cover and live lyrics then update in place, with no wallpaper prompt on later toggles.</string>
-    <string name="live_media_cover_wallpaper_active_subtitle">BitChord is your live wallpaper. Tap to change it or apply it to another screen.</string>
+<string name="backup_account_encryption_subtitle">バックアップは、接続されているアカウントの隠しアプリ フォルダーに封印されます。別のデバイスに復元するには、同じ Google アカウントが必要です。</string>
+    <string name="live_media_cover">ライブメディアの表紙</string>
+    <string name="live_media_cover_subtitle">オフにすると、通常の壁紙は設定したとおりになります。オンにすると、カバーは手動または自動のすべてのトラック変更に追従します。 Androidでは、ロック画面をタッチするだけです。</string>
+    <string name="live_media_cover_animated">アニメーションライブカバー</string>
+    <string name="live_media_cover_animated_subtitle">プレーヤーと壁紙での再生でカバーを呼吸します。ライブ歌詞がオンになっている間は利用できません。</string>
+    <string name="live_media_cover_lyrics">ライブ歌詞</string>
+    <string name="live_media_cover_lyrics_subtitle">現在同期されている歌詞行をカバーの下に表示します。アニメカバーがオンになっている間は使用できません。</string>
+    <string name="live_media_cover_wallpaper">ライブ壁紙</string>
+    <string name="live_media_cover_wallpaper_subtitle">BitChordライブ壁紙としてアクティブにし、 Android要求したときに [ロック画面] を選択します。以降の切り替えではプロンプトは表示されません。</string>
+    <string name="live_media_cover_wallpaper_active_subtitle">BitChordはあなたのライブ壁紙です。タップして変更するか、別の画面に適用します。</string>
     <string name="haptic_feedback">触覚フィードバック</string>
     <string name="haptic_feedback_subtitle">コントロールの操作時や、再生の一時停止・再開・トラック変更時に、このスマートフォンとペアリングしたウォッチで振動します。</string>
     <string name="network">ネットワーク</string>
@@ -1783,7 +1783,7 @@
     <string name="proxy_protocol">プロトコル</string>
     <string name="proxy_protocol_http">HTTP</string>
     <string name="proxy_protocol_https">HTTPS</string>
-    <string name="proxy_protocol_socks5">SOCKS5</string>
+    <string name="proxy_protocol_socks5">ソックス5</string>
     <string name="proxy_reset">リセット</string>
     <string name="proxy_save">保存</string>
     <string name="proxy_subtitle">BitChord を HTTP、HTTPS、SOCKS5 プロキシ経由でルーティングします。</string>
@@ -1840,90 +1840,90 @@
     <string name="connect_addon_already">%1$sはすでに追加されています</string>
     <string name="connect_addon_failed">%1$sを追加できませんでした</string>
     <string name="connect_footer">同じWi-FiまたはEthernetネットワーク、このスマートフォンのテザリング、USBテザリングで利用できます。ペア設定したPCは、再起動やIPアドレスの変更後も自動で再接続します。</string>
-    <string name="listen_together_chat_tab">Chat</string>
-    <string name="listen_together_chat_hint">Message</string>
-    <string name="listen_together_chat_send">Send</string>
-    <string name="listen_together_chat_mode_encrypted">Encrypted</string>
-    <string name="listen_together_chat_mode_plain">Plain text</string>
-    <string name="listen_together_chat_locked">Encrypted</string>
-    <string name="listen_together_chat_plain_badge">Plain text</string>
-    <string name="listen_together_chat_unreadable_no_key">Encrypted message - waiting for the key.</string>
-    <string name="listen_together_chat_unreadable_auth_failed">Encrypted message - the key does not match.</string>
-    <string name="listen_together_chat_unreadable_bad_format">Encrypted message could not be read.</string>
-    <string name="listen_together_chat_err_empty">Message is empty.</string>
-    <string name="listen_together_chat_err_too_long">Message is too long.</string>
-    <string name="listen_together_chat_err_rate_limited">Too many chat messages at once.</string>
-    <string name="listen_together_chat_err_invalid">Encrypted chat frame is invalid.</string>
-    <string name="listen_together_chat_err_plaintext_refused">This party only accepts encrypted messages.</string>
-    <string name="listen_together_chat_err_needs_key">Enter the room key to send encrypted messages.</string>
-    <string name="listen_together_chat_err_not_connected">Reconnecting to the party…</string>
-    <string name="listen_together_chat_cap_hint">Only the latest 200 messages are kept.</string>
-    <string name="listen_together_key_banner_title">Room key</string>
-    <string name="listen_together_key_banner_subtitle">Paste the key or invite link to read and send encrypted chat.</string>
-    <string name="listen_together_key_banner_hint">Room key or invite link</string>
-    <string name="listen_together_key_banner_action">Use key</string>
-    <string name="listen_together_key_banner_error">That is not a valid key or invite link.</string>
-    <string name="listen_together_key_accepted">Key accepted.</string>
-    <string name="chat_title">Chat</string>
-    <string name="chat_live">Live</string>
-    <string name="chat_reconnecting">Reconnecting…</string>
-    <string name="chat_listening">· %1$d listening</string>
-    <string name="chat_new_messages">New messages</string>
-    <string name="chat_empty">No messages yet. Say hi.</string>
-    <string name="chat_host_badge">Host</string>
+    <string name="listen_together_chat_tab">チャット</string>
+    <string name="listen_together_chat_hint">メッセージ</string>
+    <string name="listen_together_chat_send">送信</string>
+    <string name="listen_together_chat_mode_encrypted">暗号化された</string>
+    <string name="listen_together_chat_mode_plain">プレーンテキスト</string>
+    <string name="listen_together_chat_locked">暗号化された</string>
+    <string name="listen_together_chat_plain_badge">プレーンテキスト</string>
+    <string name="listen_together_chat_unreadable_no_key">暗号化されたメッセージ - キーを待っています。</string>
+    <string name="listen_together_chat_unreadable_auth_failed">暗号化されたメッセージ - キーが一致しません。</string>
+    <string name="listen_together_chat_unreadable_bad_format">暗号化されたメッセージを読み取ることができませんでした。</string>
+    <string name="listen_together_chat_err_empty">メッセージが空です。</string>
+    <string name="listen_together_chat_err_too_long">メッセージが長すぎます。</string>
+    <string name="listen_together_chat_err_rate_limited">一度にチャット メッセージが多すぎます。</string>
+    <string name="listen_together_chat_err_invalid">暗号化チャットフレームが無効です。</string>
+    <string name="listen_together_chat_err_plaintext_refused">このパーティは暗号化されたメッセージのみを受け入れます。</string>
+    <string name="listen_together_chat_err_needs_key">ルームキーを入力して暗号化メッセージを送信します。</string>
+    <string name="listen_together_chat_err_not_connected">パーティーに再接続中…</string>
+    <string name="listen_together_chat_cap_hint">最新の 200 メッセージのみが保持されます。</string>
+    <string name="listen_together_key_banner_title">ルームキー</string>
+    <string name="listen_together_key_banner_subtitle">暗号化されたチャットを読んで送信するには、キーまたは招待リンクを貼り付けます。</string>
+    <string name="listen_together_key_banner_hint">ルームキーまたは招待リンク</string>
+    <string name="listen_together_key_banner_action">キーを使用する</string>
+    <string name="listen_together_key_banner_error">それは有効なキーまたは招待リンクではありません。</string>
+    <string name="listen_together_key_accepted">キーが受け入れられました。</string>
+    <string name="chat_title">チャット</string>
+    <string name="chat_live">ライブ</string>
+    <string name="chat_reconnecting">再接続中…</string>
+    <string name="chat_listening">· %1$dがリスニング中</string>
+    <string name="chat_new_messages">新しいメッセージ</string>
+    <string name="chat_empty">まだメッセージはありません。こんにちは。</string>
+    <string name="chat_host_badge">ホスト</string>
     <string name="chat_message_from">%1$s, %2$s, %3$s</string>
-    <string name="chat_unavailable_closed">Chat isn\'t available on this server.</string>
-    <string name="chat_unread_badge">%1$d unread</string>
-    <string name="listen_together_chat_err_encryption_unavailable">This server does not support encrypted chat.</string>
-    <string name="listen_together_key_waiting">Getting the key…</string>
-    <string name="listen_together_key_waiting_card">Getting the key…</string>
-    <string name="listen_together_key_waiting_approval">Waiting for host approval</string>
-    <string name="listen_together_key_needs_link">This room needs the invite link.</string>
-    <string name="listen_together_key_declined">The host did not let this device in.</string>
-    <string name="listen_together_key_refused_other">The key could not be shared.</string>
-    <string name="listen_together_key_no_key">No key yet. Ask someone in the room for the invite link.</string>
-    <string name="listen_together_key_no_key_card">No key yet</string>
-    <string name="listen_together_key_limit_low">This server\'s message limit is too small for encrypted chat.</string>
-    <string name="listen_together_key_limit_reached">No newer key can be made in this party.</string>
-    <string name="listen_together_key_safety_title">Safety code</string>
-    <string name="listen_together_key_safety_hint">Compare this code in person with the others.</string>
-    <string name="listen_together_key_safety_open">Safety code</string>
-    <string name="listen_together_key_policy_title">Who gets the key</string>
-    <string name="listen_together_key_policy_auto">Everyone in the room</string>
-    <string name="listen_together_key_policy_auto_hint">The key is sent to each member as they join.</string>
-    <string name="listen_together_key_policy_ask">Ask me first</string>
-    <string name="listen_together_key_policy_ask_hint">You approve each member before they get the key.</string>
-    <string name="listen_together_key_policy_private">Invite link only</string>
-    <string name="listen_together_key_policy_private_hint">Only people who open the invite link get the key.</string>
-    <string name="listen_together_key_ask">Allow %1$s to read the chat?</string>
-    <string name="listen_together_key_ask_allow">Allow</string>
-    <string name="listen_together_key_ask_deny">Don\'t allow</string>
-    <string name="listen_together_key_ask_more">%1$d more waiting</string>
-    <string name="listen_together_invite_key_note">Anyone with this link can read the chat. The server cannot.</string>
-    <string name="listen_together_chat_err_rate_limited_send">Slow down a little before sending another message.</string>
-    <string name="listen_together_key_waiting_slow">This can take a few seconds in a busy room.</string>
-    <string name="desktop_sidebar_collapse">Collapse sidebar</string>
-    <string name="desktop_sidebar_expand">Expand sidebar</string>
-    <string name="desktop_layout">Desktop layout</string>
-    <string name="desktop_layout_auto">Auto</string>
-    <string name="desktop_layout_auto_detail">Switch automatically when DeX is active</string>
-    <string name="desktop_layout_always">Always</string>
-    <string name="desktop_layout_always_detail">Always use the desktop layout</string>
-    <string name="desktop_layout_never">Never</string>
-    <string name="desktop_layout_never_detail">Always use the phone layout</string>
-    <string name="desktop_layout_footer">The desktop layout puts the tabs at the side of the page, the way the BitChord computer app does.</string>
-    <string name="mobile_theme">Custom theme</string>
-    <string name="mobile_theme_none">The app\'s own look</string>
-    <string name="mobile_theme_footer">A theme is a .bitlook file. It sets the app\'s colours, its dark or light mode, and the effects the player draws.</string>
-    <string name="mobile_theme_offline_ready">Ready offline</string>
-    <string name="mobile_theme_refresh">Check for new themes</string>
-    <string name="mobile_theme_downloaded">%1$d themes ready</string>
-    <string name="mobile_theme_offline">%1$d themes available offline</string>
-    <string name="mobile_theme_failed">Could not read the theme list</string>
-    <string name="mobile_theme_import">Import a .bitlook file</string>
-    <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
-    <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
-    <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="chat_unavailable_closed">このサーバーではチャットは利用できません。</string>
+    <string name="chat_unread_badge">%1$d未読</string>
+    <string name="listen_together_chat_err_encryption_unavailable">このサーバーは暗号化チャットをサポートしていません。</string>
+    <string name="listen_together_key_waiting">鍵を取得中…</string>
+    <string name="listen_together_key_waiting_card">鍵を取得中…</string>
+    <string name="listen_together_key_waiting_approval">ホストの承認を待っています</string>
+    <string name="listen_together_key_needs_link">このルームには招待リンクが必要です。</string>
+    <string name="listen_together_key_declined">ホストはこのデバイスを許可しませんでした。</string>
+    <string name="listen_together_key_refused_other">キーを共有できませんでした。</string>
+    <string name="listen_together_key_no_key">まだ鍵がありません。ルーム内の誰かに招待リンクを尋ねてください。</string>
+    <string name="listen_together_key_no_key_card">まだ鍵がありません</string>
+    <string name="listen_together_key_limit_low">このサーバーのメッセージ制限は、暗号化されたチャットには小さすぎます。</string>
+    <string name="listen_together_key_limit_reached">このパーティでは新しいキーを作成できません。</string>
+    <string name="listen_together_key_safety_title">安全コード</string>
+    <string name="listen_together_key_safety_hint">このコードを他のコードと直接比較してください。</string>
+    <string name="listen_together_key_safety_open">安全コード</string>
+    <string name="listen_together_key_policy_title">誰が鍵を手に入れるのか</string>
+    <string name="listen_together_key_policy_auto">部屋にいる全員が</string>
+    <string name="listen_together_key_policy_auto_hint">キーは、参加時に各メンバーに送信されます。</string>
+    <string name="listen_together_key_policy_ask">まずは聞いてください</string>
+    <string name="listen_together_key_policy_ask_hint">各メンバーがキーを取得する前に承認します。</string>
+    <string name="listen_together_key_policy_private">招待リンクのみ</string>
+    <string name="listen_together_key_policy_private_hint">招待リンクを開いた人だけがキーを取得します。</string>
+    <string name="listen_together_key_ask">%1$sチャットの読み取りを許可しますか?</string>
+    <string name="listen_together_key_ask_allow">許可する</string>
+    <string name="listen_together_key_ask_deny">許可しないでください</string>
+    <string name="listen_together_key_ask_more">あと%1$d待っています</string>
+    <string name="listen_together_invite_key_note">このリンクを知っている人は誰でもチャットを読むことができます。サーバーではできません。</string>
+    <string name="listen_together_chat_err_rate_limited_send">別のメッセージを送信する前に、少し速度を落としてください。</string>
+    <string name="listen_together_key_waiting_slow">混雑した部屋ではこれに数秒かかる場合があります。</string>
+    <string name="desktop_sidebar_collapse">サイドバーを折りたたむ</string>
+    <string name="desktop_sidebar_expand">サイドバーを展開する</string>
+    <string name="desktop_layout">デスクトップのレイアウト</string>
+    <string name="desktop_layout_auto">自動</string>
+    <string name="desktop_layout_auto_detail">DeX がアクティブな場合は自動的に切り替わります</string>
+    <string name="desktop_layout_always">いつも</string>
+    <string name="desktop_layout_always_detail">常にデスクトップレイアウトを使用する</string>
+    <string name="desktop_layout_never">一度もない</string>
+    <string name="desktop_layout_never_detail">常に電話レイアウトを使用する</string>
+    <string name="desktop_layout_footer">デスクトップ レイアウトでは、 BitChordコンピューター アプリと同様に、タブがページの横に配置されます。</string>
+    <string name="mobile_theme">カスタムテーマ</string>
+    <string name="mobile_theme_none">アプリ独自の外観</string>
+    <string name="mobile_theme_footer">テーマは .bitlook ファイルです。アプリの色、ダークモードまたはライトモード、プレーヤーが描画するエフェクトを設定します。</string>
+    <string name="mobile_theme_offline_ready">オフラインで使用可能</string>
+    <string name="mobile_theme_refresh">新しいテーマをチェックする</string>
+    <string name="mobile_theme_downloaded">%1$dテーマが準備完了</string>
+    <string name="mobile_theme_offline">%1$dテーマがオフラインで利用可能</string>
+    <string name="mobile_theme_failed">テーマリストを読み取れませんでした</string>
+    <string name="mobile_theme_import">.bitlook ファイルをインポートする</string>
+    <string name="mobile_theme_import_failed">そのファイルはモバイル .bitlook テーマではありません</string>
+    <string name="mobile_theme_repo_note">テーマは github.com/Tejas-ma/BitChordThemes--Mobile から取得されます。</string>
+    <string name="mobile_theme_copy_error">コピーエラー</string>
     <string name="m8tec_canvas_server">アニメーションアートワークサーバー</string>
     <string name="m8tec_canvas_server_subtitle">Apple Musicのアニメーションアートワークサービスが追加カバーに使用されました。自己ホストするために独自のサーバーをポイントします</string>
     <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>

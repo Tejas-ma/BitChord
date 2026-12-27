@@ -199,7 +199,7 @@
     <string name="shelf_quick_picks">빠른 선곡</string>
     <string name="shelf_recents">최근</string>
     <string name="shelf_recommended_music_videos">추천 뮤직비디오</string>
-    <string name="shelf_shorts">Shorts</string>
+    <string name="shelf_shorts">반바지</string>
     <string name="shelf_similar_to">%1$s와 비슷한 음악</string>
     <string name="shelf_single">싱글</string>
     <string name="shelf_song_item">음악</string>
@@ -306,4 +306,18 @@
     <string name="best_part_description">베스트 파트로 건너뛰기</string>
     <string name="automix_overview_unavailable">예정된 Automix 전환 없음</string>
     <string name="home_chip_empty">지금은 여기에 아무것도 없어요.</string>
+    <string name="connect_output_subtitle">데스크톱용 BitChord · 동일한 네트워크</string>
+    <string name="connect_output_playing_there">그곳에서 %1$s 재생</string>
+    <string name="queue_shuffle">혼합</string>
+    <string name="queue_repeat">반복하다</string>
+    <string name="queue_automix">AutoMix</string>
+    <string name="queue_automix_on">자동믹스 켜짐</string>
+    <string name="queue_automix_off">자동 믹스 꺼짐</string>
+    <string name="queue_continue_playing">계속 플레이</string>
+    <string name="queue_from_source">%1$s 에서</string>
+    <string name="queue_from_queue">대기열에서</string>
+    <string name="queue_from_autoplay">AutoPlay 에서</string>
+    <string name="queue_from_autoplay_repeat_all">AutoPlay 에서(큐가 반복되고 AutoPlay 일시 중지됨)</string>
+    <string name="queue_from_autoplay_repeat_one">AutoPlay 에서(트랙이 반복됨, 유사한 음악은 건너뛰기)</string>
+    <string name="queue_is_empty">대기열이 비어 있습니다</string>
 </resources>

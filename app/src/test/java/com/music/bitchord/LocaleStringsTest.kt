@@ -122,3 +122,91 @@ class AllLocaleCataloguesTest {
         )
     }
 }
+
+/**
+ * Cross-module guard: translated catalogues in every UI module must carry every
+ * base key, and none may be mostly a copy of the English source. The English
+ * regional catalogues (`en-GB`, `en-IN`) are allowed to match English.
+ */
+class AllUiCataloguesTest {
+
+    private data class Catalogue(val module: String, val qualifier: String, val file: File)
+
+    private val englishRegional = setOf("en-rGB", "en-rIN")
+
+    private fun moduleDirs(): Map<String, File> {
+        val repoRoot = LocaleStringsTest.resDir.parentFile.parentFile.parentFile.parentFile
+        return linkedMapOf(
+            "app" to File(repoRoot, "app/src/main/res"),
+            "sharedUi" to File(repoRoot, "sharedUi/src/commonMain/composeResources"),
+            "desktopUi" to File(repoRoot, "desktopUi/src/commonMain/composeResources"),
+            "commonUi" to File(repoRoot, "commonUi/src/commonMain/composeResources"),
+        ).filterValues { File(it, "values/strings.xml").isFile }
+    }
+
+    private fun catalogues(): List<Catalogue> = moduleDirs().flatMap { (module, dir) ->
+        dir.listFiles { file ->
+            file.isDirectory && file.name.startsWith("values-") && File(file, "strings.xml").isFile
+        }.orEmpty().sortedBy { it.name }.map { dir ->
+            Catalogue(module, dir.name.removePrefix("values-"), File(dir, "strings.xml"))
+        }
+    }
+
+    @Test
+    fun everyTranslatedCatalogueHasEveryBaseKeyInEveryModule() {
+        val problems = moduleDirs().flatMap { (module, dir) ->
+            val baseKeys = LocaleStringsTest.translatableKeys(
+                LocaleStringsTest.parse(File(dir, "values/strings.xml")),
+            )
+            catalogues().filter { it.module == module }.mapNotNull { catalogue ->
+                val missing = baseKeys - LocaleStringsTest.translatableKeys(LocaleStringsTest.parse(catalogue.file))
+                if (missing.isEmpty()) null
+                else "$module values-${catalogue.qualifier}: ${missing.sorted()}"
+            }
+        }
+        assertTrue("catalogues missing keys:\n${problems.joinToString("\n")}", problems.isEmpty())
+    }
+
+    @Test
+    fun noCatalogueIsMostlyEnglish() {
+        val mostlyEnglish = mutableListOf<String>()
+        for ((module, dir) in moduleDirs()) {
+            val baseDoc = LocaleStringsTest.parse(File(dir, "values/strings.xml"))
+            val baseStrings = LinkedHashMap<String, String>()
+            val nodes = baseDoc.getElementsByTagName("string")
+            for (i in 0 until nodes.length) {
+                val el = nodes.item(i) as Element
+                if (el.getAttribute("translatable") == "false") continue
+                val name = el.getAttribute("name")
+                if (name.isNotEmpty()) baseStrings[name] = el.textContent.trim()
+            }
+            if (baseStrings.size < 20) continue // e.g. commonUi only has 3 shared strings
+            for (catalogue in catalogues().filter { it.module == module && it.qualifier !in englishRegional }) {
+                val doc = LocaleStringsTest.parse(catalogue.file)
+                val localeStrings = HashMap<String, String>()
+                val localeNodes = doc.getElementsByTagName("string")
+                for (i in 0 until localeNodes.length) {
+                    val el = localeNodes.item(i) as Element
+                    if (el.getAttribute("translatable") == "false") continue
+                    val name = el.getAttribute("name")
+                    if (name.isNotEmpty()) localeStrings[name] = el.textContent.trim()
+                }
+                val compared = baseStrings.keys.count { localeStrings.containsKey(it) }
+                if (compared == 0) continue
+                val same = baseStrings.keys.count { key ->
+                    val english = baseStrings[key] ?: ""
+                    english.isNotEmpty() && localeStrings[key] == english
+                }
+                val ratio = same.toDouble() / baseStrings.size
+                if (ratio > 0.40) {
+                    mostlyEnglish += "$module values-${catalogue.qualifier}: " +
+                        "${(ratio * 100).toInt()}% English ($same/${baseStrings.size})"
+                }
+            }
+        }
+        assertTrue(
+            "catalogues are mostly English and need translation:\n${mostlyEnglish.joinToString("\n")}",
+            mostlyEnglish.isEmpty(),
+        )
+    }
+}

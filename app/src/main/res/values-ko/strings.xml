@@ -200,7 +200,7 @@
     <string name="spatial_audio_subtitle">더 입체적인 느낌을 내기 위해 스테레오 음원의 공간감을 넓힙니다</string>
     <string name="spatial_audio_atmos_subtitle">이 곡에서는 중지됨 — 이미 Dolby Atmos 입체 음향 제공</string>
     <string name="animated_cover_cellular">모바일 데이터에서도 움직이는 커버 재생</string>
-    <string name="replay">Replay</string>
+    <string name="replay">다시 하다</string>
     <string name="replay_subtitle">내가 즐겨 듣는 음악, 아티스트, 앨범, 장르</string>
     <string name="work_out_genres">장르 찾기</string>
     <string name="export_data">데이터 내보내기</string>
@@ -347,13 +347,13 @@
     <string name="theme">테마</string>
     <string name="reduce_animation">애니메이션 줄이기</string>
     <string name="reduce_animation_subtitle">메인 플레이어의 그라데이션 움직임을 멈춥니다</string>
-    <string name="startup_animation">Startup animation</string>
-    <string name="startup_animation_subtitle">Plays the BitChord entrance once each time the app starts</string>
+    <string name="startup_animation">시작 애니메이션</string>
+    <string name="startup_animation_subtitle">앱이 시작될 때마다 BitChord 입구를 한 번씩 재생합니다.</string>
     <string name="reduce_dynamic_blur">동적 흐림 줄이기</string>
     <string name="reduce_dynamic_blur_subtitle">앱 전체의 반투명 유리 효과를 단색으로 교체합니다</string>
     <string name="disable_blend_effects">블렌드 효과 끄기</string>
     <string name="disable_blend_effects_subtitle">플레이어 아이콘, 텍스트, 어두운 메뉴를 앨범 아트 색으로 물들이지 않고 흰색으로 표시합니다</string>
-    <string name="liquid_glass">Liquid Glass</string>
+    <string name="liquid_glass">액체 유리</string>
     <string name="liquid_glass_subtitle">플로팅 탐색 막대에 사실적인 유리 질감을 적용합니다. Android 12 이상, GPU 사용량 증가.</string>
     <string name="liquid_glass_unavailable">Android 12 이상 필요</string>
     <string name="full_screen_cover_art">전체화면 앨범 아트</string>
@@ -1047,7 +1047,7 @@
     <string name="listen_together_official_server_dialog_message">이 파티는 공식 BitChord 서버에서 호스팅합니다.\n\n공식 서버로 되돌아가고 %1$s 파티에 참여하시겠습니까?</string>
     <string name="listen_together_switch_failed_stayed_in_party">파티 참여 불가: %1$s. 파티 %2$s에 남습니다.</string>
     <string name="listen_together_switch_failed">파티 참여 불가: %1$s.</string>
-    <string name="listen_together_ping">%1$d ms</string>
+    <string name="listen_together_ping">%1$d</string>
     <string name="listen_together_server_offline_dash">—</string>
     <string name="listen_together_invalid_server_url">서버 URL이 잘못되었습니다. 올바른 주소를 입력해 주세요 (예: https://your-server.com)</string>
     <string name="listen_together_err_whitespace">서버 URL은 공백을 포함할 수 없습니다</string>
@@ -1103,7 +1103,7 @@
 
     <string name="loudness_measuring">측정 중…</string>
 
-    <string name="loudness_gain_db">%1$s dB</string>
+    <string name="loudness_gain_db">%1$s sdB</string>
 
     <string name="loudness_lufs">%1$s LUFS</string>
 
@@ -1175,7 +1175,7 @@
 
     <string name="shelf_concerts">콘서트</string>
 
-    <string name="shelf_shorts">Shorts</string>
+    <string name="shelf_shorts">반바지</string>
 
     <string name="shelf_single">싱글</string>
 
@@ -1367,34 +1367,34 @@
     <string name="diwali_title">BitChord가 행복한 디왈리를 기원합니다</string>
     <string name="diwali_subtitle">이 빛의 축제가 집안을 기쁨으로, 하루하루를 음악으로 채우기를 바랍니다.</string>
     <string name="diwali_cta">함께 축하해요</string>
-    <string name="automatic_addon_usage">Automatic addon usage</string>
-    <string name="automatic_addon_usage_subtitle">Use addons automatically for playback and quality upgrades. Off keeps them saved and usable by hand.</string>
+    <string name="automatic_addon_usage">자동 애드온 사용</string>
+    <string name="automatic_addon_usage_subtitle">재생 및 품질 업그레이드를 위해 자동으로 애드온을 사용하세요. 끄면 저장되어 손으로 사용할 수 있습니다.</string>
     <!-- Song recognition and voice search -->
-    <string name="song_recognition">Song recognition</string>
-    <string name="acrcloud">ACRCloud</string>
-    <string name="acrcloud_configured">Connected · %1$s</string>
-    <string name="acrcloud_not_configured">Add ACRCloud API keys in Settings for more reliable hum and singing recognition</string>
-    <string name="acrcloud_description">Recognise hummed or sung lines with your own ACRCloud project.</string>
-    <string name="acrcloud_host">Host</string>
-    <string name="acrcloud_access_key">Access Key</string>
-    <string name="acrcloud_access_secret">Access Secret</string>
-    <string name="acrcloud_clear">Clear / Disconnect</string>
-    <string name="voice_tab">Voice</string>
-    <string name="song_tab">Song</string>
-    <string name="voice_listening">Listening...</string>
-    <string name="song_listening">Listening...</string>
-    <string name="song_matching">Matching...</string>
-    <string name="song_matching_melody">Matching the melody...</string>
-    <string name="song_matching_lyrics">Matching the words...</string>
-    <string name="voice_nothing_heard">Nothing was heard. Try again.</string>
-    <string name="voice_no_recognizer">Voice search is not available on this device.</string>
-    <string name="song_no_match">No match found.</string>
-    <string name="song_silent">That was too quiet to recognise.</string>
-    <string name="song_mic_unavailable">The microphone could not be opened.</string>
-    <string name="set_custom_title_logo">Set custom title logo</string>
-    <string name="remove_custom_title_logo">Remove custom title logo</string>
-    <string name="set_custom_cover">Set custom cover</string>
-    <string name="remove_custom_cover">Remove custom cover</string>
+    <string name="song_recognition">노래 인식</string>
+    <string name="acrcloud">ACR클라우드</string>
+    <string name="acrcloud_configured">연결됨 · %1$s</string>
+    <string name="acrcloud_not_configured">보다 안정적인 허밍 및 노래 인식을 위해 설정에 ACRCloud API 키를 추가하세요.</string>
+    <string name="acrcloud_description">자신만의 ACRCloud 프로젝트로 흥얼거리거나 노래하는 대사를 인식하세요.</string>
+    <string name="acrcloud_host">주인</string>
+    <string name="acrcloud_access_key">액세스 키</string>
+    <string name="acrcloud_access_secret">액세스 비밀</string>
+    <string name="acrcloud_clear">지우기 / 연결 끊기</string>
+    <string name="voice_tab">목소리</string>
+    <string name="song_tab">노래</string>
+    <string name="voice_listening">청취...</string>
+    <string name="song_listening">청취...</string>
+    <string name="song_matching">어울리는...</string>
+    <string name="song_matching_melody">멜로디에 맞춰서..</string>
+    <string name="song_matching_lyrics">단어맞추기..</string>
+    <string name="voice_nothing_heard">아무것도 들리지 않았습니다. 다시 시도해 보세요.</string>
+    <string name="voice_no_recognizer">이 기기에서는 음성 검색을 사용할 수 없습니다.</string>
+    <string name="song_no_match">일치하는 항목이 없습니다.</string>
+    <string name="song_silent">인식하기에는 너무 조용했습니다.</string>
+    <string name="song_mic_unavailable">마이크를 열 수 없습니다.</string>
+    <string name="set_custom_title_logo">맞춤 제목 로고 설정</string>
+    <string name="remove_custom_title_logo">맞춤 제목 로고 제거</string>
+    <string name="set_custom_cover">맞춤 표지 설정</string>
+    <string name="remove_custom_cover">맞춤형 커버 제거</string>
     <string name="find_a_playlist">재생목록 찾기</string>
     <string name="no_playlists_match">“%1$s”와(과) 일치하는 재생목록이 없습니다</string>
     <string name="hide_lyrics_preview">가사 숨기기</string>
@@ -1538,101 +1538,101 @@
     <string name="replay_year_summary_minutes">감상한 시간(분)</string>
     <string name="replay_year_mute">스토리 음소거</string>
     <string name="replay_year_unmute">스토리 음소거 해제</string>
-<string name="lock">Lock</string>
+<string name="lock">잠그다</string>
     
-<string name="unlock">Unlock</string>
+<string name="unlock">터놓다</string>
     
-<string name="locked_badge">Locked</string>
+<string name="locked_badge">잠김</string>
     
-<string name="set_up_lock_pin">Set up Lock PIN</string>
+<string name="set_up_lock_pin">잠금 PIN 설정</string>
     
-<string name="lock_pin_setup_subtitle">This PIN protects the playlists and albums you lock on this device. It is stored only as a salted hash.</string>
+<string name="lock_pin_setup_subtitle">이 PIN은 이 장치에서 잠긴 재생 목록과 앨범을 보호합니다. 솔티드 해시로만 저장됩니다.</string>
     
-<string name="lock_pin_enter">Enter PIN</string>
+<string name="lock_pin_enter">PIN 입력</string>
     
-<string name="lock_pin_confirm">Re-enter PIN</string>
+<string name="lock_pin_confirm">PIN을 다시 입력하세요.</string>
     
-<string name="lock_pin_mismatch">The PINs don’t match. Try again.</string>
+<string name="lock_pin_mismatch">PIN이 일치하지 않습니다. 다시 시도해 보세요.</string>
     
-<string name="lock_pin_too_short">Use 4 to 6 digits.</string>
+<string name="lock_pin_too_short">4~6자리 숫자를 사용하세요.</string>
     
-<string name="lock_pin_incorrect">Incorrect PIN.</string>
+<string name="lock_pin_incorrect">잘못된 PIN입니다.</string>
     
-<string name="unlock_collection_title">Unlock “%1$s”</string>
+<string name="unlock_collection_title">\' %1$s \' 잠금 해제</string>
     
-<string name="unlock_collection_subtitle">Enter your PIN, or use biometric unlock, to open this.</string>
+<string name="unlock_collection_subtitle">PIN을 입력하거나 생체인식 잠금해제를 사용하여 열어보세요.</string>
     
-<string name="use_pin">Use PIN</string>
+<string name="use_pin">PIN 사용</string>
     
-<string name="use_biometric">Use biometric unlock</string>
+<string name="use_biometric">생체 인식 잠금 해제 사용</string>
     
-<string name="change_pin">Change PIN</string>
+<string name="change_pin">PIN 변경</string>
     
-<string name="change_pin_verify_subtitle">Confirm your current PIN first.</string>
+<string name="change_pin_verify_subtitle">먼저 현재 PIN을 확인하세요.</string>
     
-<string name="security_privacy">Security &amp; Privacy</string>
+<string name="security_privacy">보안 및 개인정보 보호</string>
     
-<string name="enable_biometric_unlock">Enable Biometric Unlock</string>
+<string name="enable_biometric_unlock">생체 인식 잠금 해제 활성화</string>
     
-<string name="security_biometric_subtitle">Use your fingerprint or face to open locked playlists and albums.</string>
+<string name="security_biometric_subtitle">지문이나 얼굴을 사용하여 잠긴 재생 목록과 앨범을 엽니다.</string>
     
-<string name="security_biometric_unavailable">This device has no biometric hardware, or no secure lock screen is set up.</string>
+<string name="security_biometric_unavailable">이 기기에는 생체 인식 하드웨어가 없거나 보안 잠금 화면이 설정되어 있지 않습니다.</string>
     
-<string name="security_biometric_needs_pin">Set up a Lock PIN first.</string>
+<string name="security_biometric_needs_pin">먼저 잠금 PIN을 설정하세요.</string>
     
-<string name="change_pin_subtitle">Update the PIN that protects locked playlists and albums.</string>
+<string name="change_pin_subtitle">잠긴 재생목록과 앨범을 보호하는 PIN을 업데이트하세요.</string>
     
-<string name="no_pin_set">No PIN set</string>
+<string name="no_pin_set">PIN이 설정되지 않았습니다.</string>
     
-<string name="lock_pin_set">Lock PIN set</string>
+<string name="lock_pin_set">PIN 설정 잠금</string>
 
     
-<string name="backup_encryption_header">Backup encryption</string>
+<string name="backup_encryption_header">백업 암호화</string>
     
-<string name="backup_passphrase">Passphrase</string>
+<string name="backup_passphrase">암호</string>
     
-<string name="backup_passphrase_subtitle">Backups are encrypted with AES-256-GCM before they are uploaded, once a passphrase is set.</string>
+<string name="backup_passphrase_subtitle">암호가 설정되면 백업은 업로드되기 전에 AES-256-GCM으로 암호화됩니다.</string>
     
-<string name="backup_passphrase_on">Encrypted (AES-256-GCM)</string>
+<string name="backup_passphrase_on">암호화됨(AES-256-GCM)</string>
     
-<string name="backup_passphrase_off">Not encrypted</string>
+<string name="backup_passphrase_off">암호화되지 않음</string>
     
-<string name="backup_passphrase_change">Change</string>
+<string name="backup_passphrase_change">변화</string>
     
-<string name="backup_passphrase_set_title">Backup passphrase</string>
+<string name="backup_passphrase_set_title">백업 암호</string>
     
-<string name="backup_passphrase_set_body">This passphrase encrypts this phone\'s backups before they are uploaded. It is never sent to Google Drive, so keep it safe: a restore needs it.</string>
+<string name="backup_passphrase_set_body">이 암호는 이 휴대전화의 백업을 업로드하기 전에 암호화합니다. Google 드라이브로 전송되지 않으므로 안전하게 보관하세요. 복원 시 필요합니다.</string>
     
-<string name="backup_passphrase_required">This backup is encrypted. Enter its passphrase to continue.</string>
+<string name="backup_passphrase_required">이 백업은 암호화되어 있습니다. 계속하려면 암호를 입력하세요.</string>
     
-<string name="backup_passphrase_wrong">That passphrase did not unlock the backup, or the file is damaged. Try again.</string>
+<string name="backup_passphrase_wrong">해당 암호로 인해 백업 잠금이 해제되지 않았거나 파일이 손상되었습니다. 다시 시도해 보세요.</string>
     
-<string name="backup_passphrase_hint">Passphrase</string>
+<string name="backup_passphrase_hint">암호</string>
     
-<string name="locked_timer">Locked Timer</string>
+<string name="locked_timer">잠긴 타이머</string>
     
-<string name="locked_timer_subtitle">How long an unlocked playlist or album stays open after you leave it.</string>
+<string name="locked_timer_subtitle">잠금 해제된 재생목록이나 앨범이 나간 후에도 열려 있는 기간입니다.</string>
     
-<string name="locked_timer_immediately">Immediately</string>
+<string name="locked_timer_immediately">즉시</string>
     
-<string name="locked_timer_5s">5 seconds</string>
+<string name="locked_timer_5s">5초</string>
     
-<string name="locked_timer_10s">10 seconds</string>
+<string name="locked_timer_10s">10초</string>
     
-<string name="locked_timer_30s">30 seconds</string>
+<string name="locked_timer_30s">30초</string>
     
-<string name="backup_account_encryption">Encrypted with your Google account</string>
+<string name="backup_account_encryption">Google 계정으로 암호화됨</string>
     
-<string name="backup_account_encryption_subtitle">Backups are sealed in the hidden app folder of the connected account. Restoring on another device needs the same Google account.</string>
-    <string name="live_media_cover">Live media cover</string>
-    <string name="live_media_cover_subtitle">When off, your wallpaper stays exactly as you set it. When on, the cover breathes and the lock-screen wallpaper follows every track change — manual or automatic.</string>
-    <string name="live_media_cover_animated">Animated live cover</string>
-    <string name="live_media_cover_animated_subtitle">Breathes the cover with playback on the player and wallpaper. Not available while live lyrics is on.</string>
-    <string name="live_media_cover_lyrics">Live lyrics</string>
-    <string name="live_media_cover_lyrics_subtitle">Shows the current synced lyric line under the cover. Not available while the animated cover is on.</string>
-    <string name="live_media_cover_wallpaper">Live wallpaper</string>
-    <string name="live_media_cover_wallpaper_subtitle">Open Android\'s live wallpaper picker: the animated cover and live lyrics then update in place, with no wallpaper prompt on later toggles.</string>
-    <string name="live_media_cover_wallpaper_active_subtitle">BitChord is your live wallpaper. Tap to change it or apply it to another screen.</string>
+<string name="backup_account_encryption_subtitle">백업은 연결된 계정의 숨겨진 앱 폴더에 봉인됩니다. 다른 기기에서 복원하려면 동일한 Google 계정이 필요합니다.</string>
+    <string name="live_media_cover">라이브 미디어 커버</string>
+    <string name="live_media_cover_subtitle">끄면 일반 배경화면이 설정한 대로 그대로 유지됩니다. 켜져 있으면 커버가 모든 트랙 변경(수동 또는 자동)을 따릅니다. Android 에서는 잠금 화면에만 닿습니다.</string>
+    <string name="live_media_cover_animated">애니메이션 라이브 커버</string>
+    <string name="live_media_cover_animated_subtitle">플레이어와 배경화면에서 재생하면서 커버를 호흡합니다. 라이브 가사가 켜져 있는 동안에는 사용할 수 없습니다.</string>
+    <string name="live_media_cover_lyrics">라이브 가사</string>
+    <string name="live_media_cover_lyrics_subtitle">커버 아래에 현재 동기화된 가사 라인을 표시합니다. 애니메이션 표지가 켜져 있는 동안에는 사용할 수 없습니다.</string>
+    <string name="live_media_cover_wallpaper">라이브 배경화면</string>
+    <string name="live_media_cover_wallpaper_subtitle">BitChord 라이브 배경화면으로 활성화한 다음 Android 에서 요청하면 잠금 화면을 선택하세요. 이후 토글에는 프롬프트가 표시되지 않습니다.</string>
+    <string name="live_media_cover_wallpaper_active_subtitle">BitChord 는 라이브 배경화면입니다. 탭하여 변경하거나 다른 화면에 적용하세요.</string>
     <string name="haptic_feedback">햅틱 피드백</string>
     <string name="haptic_feedback_subtitle">이 휴대폰과 페어링된 시계에서 컨트롤을 사용할 때와 재생이 일시중지, 재개 또는 트랙이 바뀔 때 진동합니다.</string>
     <string name="network">네트워크</string>
@@ -1658,7 +1658,7 @@
     <string name="proxy_protocol">프로토콜</string>
     <string name="proxy_protocol_http">HTTP</string>
     <string name="proxy_protocol_https">HTTPS</string>
-    <string name="proxy_protocol_socks5">SOCKS5</string>
+    <string name="proxy_protocol_socks5">양말5</string>
     <string name="proxy_reset">재설정</string>
     <string name="proxy_save">저장</string>
     <string name="proxy_subtitle">BitChord를 HTTP, HTTPS 또는 SOCKS5 프록시를 통해 라우팅합니다.</string>
@@ -1715,90 +1715,90 @@
     <string name="connect_addon_already">%1$s은(는) 이미 있습니다</string>
     <string name="connect_addon_failed">%1$s을(를) 추가할 수 없습니다</string>
     <string name="connect_footer">같은 Wi-Fi 또는 이더넷 네트워크, 이 휴대전화의 핫스팟, USB 테더링에서 작동합니다. 페어링한 PC는 다시 시작하거나 IP 주소가 바뀌어도 자동으로 다시 연결됩니다.</string>
-    <string name="listen_together_chat_tab">Chat</string>
-    <string name="listen_together_chat_hint">Message</string>
-    <string name="listen_together_chat_send">Send</string>
-    <string name="listen_together_chat_mode_encrypted">Encrypted</string>
-    <string name="listen_together_chat_mode_plain">Plain text</string>
-    <string name="listen_together_chat_locked">Encrypted</string>
-    <string name="listen_together_chat_plain_badge">Plain text</string>
-    <string name="listen_together_chat_unreadable_no_key">Encrypted message - waiting for the key.</string>
-    <string name="listen_together_chat_unreadable_auth_failed">Encrypted message - the key does not match.</string>
-    <string name="listen_together_chat_unreadable_bad_format">Encrypted message could not be read.</string>
-    <string name="listen_together_chat_err_empty">Message is empty.</string>
-    <string name="listen_together_chat_err_too_long">Message is too long.</string>
-    <string name="listen_together_chat_err_rate_limited">Too many chat messages at once.</string>
-    <string name="listen_together_chat_err_invalid">Encrypted chat frame is invalid.</string>
-    <string name="listen_together_chat_err_plaintext_refused">This party only accepts encrypted messages.</string>
-    <string name="listen_together_chat_err_needs_key">Enter the room key to send encrypted messages.</string>
-    <string name="listen_together_chat_err_not_connected">Reconnecting to the party…</string>
-    <string name="listen_together_chat_cap_hint">Only the latest 200 messages are kept.</string>
-    <string name="listen_together_key_banner_title">Room key</string>
-    <string name="listen_together_key_banner_subtitle">Paste the key or invite link to read and send encrypted chat.</string>
-    <string name="listen_together_key_banner_hint">Room key or invite link</string>
-    <string name="listen_together_key_banner_action">Use key</string>
-    <string name="listen_together_key_banner_error">That is not a valid key or invite link.</string>
-    <string name="listen_together_key_accepted">Key accepted.</string>
-    <string name="chat_title">Chat</string>
-    <string name="chat_live">Live</string>
-    <string name="chat_reconnecting">Reconnecting…</string>
-    <string name="chat_listening">· %1$d listening</string>
-    <string name="chat_new_messages">New messages</string>
-    <string name="chat_empty">No messages yet. Say hi.</string>
-    <string name="chat_host_badge">Host</string>
+    <string name="listen_together_chat_tab">채팅</string>
+    <string name="listen_together_chat_hint">메시지</string>
+    <string name="listen_together_chat_send">보내다</string>
+    <string name="listen_together_chat_mode_encrypted">암호화됨</string>
+    <string name="listen_together_chat_mode_plain">일반 텍스트</string>
+    <string name="listen_together_chat_locked">암호화됨</string>
+    <string name="listen_together_chat_plain_badge">일반 텍스트</string>
+    <string name="listen_together_chat_unreadable_no_key">암호화된 메시지 - 키를 기다리고 있습니다.</string>
+    <string name="listen_together_chat_unreadable_auth_failed">암호화된 메시지 - 키가 일치하지 않습니다.</string>
+    <string name="listen_together_chat_unreadable_bad_format">암호화된 메시지를 읽을 수 없습니다.</string>
+    <string name="listen_together_chat_err_empty">메시지가 비어 있습니다.</string>
+    <string name="listen_together_chat_err_too_long">메시지가 너무 깁니다.</string>
+    <string name="listen_together_chat_err_rate_limited">한 번에 채팅 메시지가 너무 많습니다.</string>
+    <string name="listen_together_chat_err_invalid">암호화된 채팅 프레임이 유효하지 않습니다.</string>
+    <string name="listen_together_chat_err_plaintext_refused">이 파티는 암호화된 메시지만 허용합니다.</string>
+    <string name="listen_together_chat_err_needs_key">암호화된 메시지를 보내려면 방 키를 입력하세요.</string>
+    <string name="listen_together_chat_err_not_connected">파티에 다시 연결하는 중…</string>
+    <string name="listen_together_chat_cap_hint">최근 200개의 메시지만 보관됩니다.</string>
+    <string name="listen_together_key_banner_title">방 열쇠</string>
+    <string name="listen_together_key_banner_subtitle">암호화된 채팅을 읽고 보내려면 키 또는 초대 링크를 붙여넣으세요.</string>
+    <string name="listen_together_key_banner_hint">방 열쇠 또는 ​​초대 링크</string>
+    <string name="listen_together_key_banner_action">키 사용</string>
+    <string name="listen_together_key_banner_error">유효한 키나 초대 링크가 아닙니다.</string>
+    <string name="listen_together_key_accepted">열쇠가 승인되었습니다.</string>
+    <string name="chat_title">채팅</string>
+    <string name="chat_live">살다</string>
+    <string name="chat_reconnecting">다시 연결 중…</string>
+    <string name="chat_listening">· %1$d 듣기</string>
+    <string name="chat_new_messages">새 메시지</string>
+    <string name="chat_empty">아직 메시지가 없습니다. 인사하세요.</string>
+    <string name="chat_host_badge">주인</string>
     <string name="chat_message_from">%1$s, %2$s, %3$s</string>
-    <string name="chat_unavailable_closed">Chat isn\'t available on this server.</string>
-    <string name="chat_unread_badge">%1$d unread</string>
-    <string name="listen_together_chat_err_encryption_unavailable">This server does not support encrypted chat.</string>
-    <string name="listen_together_key_waiting">Getting the key…</string>
-    <string name="listen_together_key_waiting_card">Getting the key…</string>
-    <string name="listen_together_key_waiting_approval">Waiting for host approval</string>
-    <string name="listen_together_key_needs_link">This room needs the invite link.</string>
-    <string name="listen_together_key_declined">The host did not let this device in.</string>
-    <string name="listen_together_key_refused_other">The key could not be shared.</string>
-    <string name="listen_together_key_no_key">No key yet. Ask someone in the room for the invite link.</string>
-    <string name="listen_together_key_no_key_card">No key yet</string>
-    <string name="listen_together_key_limit_low">This server\'s message limit is too small for encrypted chat.</string>
-    <string name="listen_together_key_limit_reached">No newer key can be made in this party.</string>
-    <string name="listen_together_key_safety_title">Safety code</string>
-    <string name="listen_together_key_safety_hint">Compare this code in person with the others.</string>
-    <string name="listen_together_key_safety_open">Safety code</string>
-    <string name="listen_together_key_policy_title">Who gets the key</string>
-    <string name="listen_together_key_policy_auto">Everyone in the room</string>
-    <string name="listen_together_key_policy_auto_hint">The key is sent to each member as they join.</string>
-    <string name="listen_together_key_policy_ask">Ask me first</string>
-    <string name="listen_together_key_policy_ask_hint">You approve each member before they get the key.</string>
-    <string name="listen_together_key_policy_private">Invite link only</string>
-    <string name="listen_together_key_policy_private_hint">Only people who open the invite link get the key.</string>
-    <string name="listen_together_key_ask">Allow %1$s to read the chat?</string>
-    <string name="listen_together_key_ask_allow">Allow</string>
-    <string name="listen_together_key_ask_deny">Don\'t allow</string>
-    <string name="listen_together_key_ask_more">%1$d more waiting</string>
-    <string name="listen_together_invite_key_note">Anyone with this link can read the chat. The server cannot.</string>
-    <string name="listen_together_chat_err_rate_limited_send">Slow down a little before sending another message.</string>
-    <string name="listen_together_key_waiting_slow">This can take a few seconds in a busy room.</string>
-    <string name="desktop_sidebar_collapse">Collapse sidebar</string>
-    <string name="desktop_sidebar_expand">Expand sidebar</string>
-    <string name="desktop_layout">Desktop layout</string>
-    <string name="desktop_layout_auto">Auto</string>
-    <string name="desktop_layout_auto_detail">Switch automatically when DeX is active</string>
-    <string name="desktop_layout_always">Always</string>
-    <string name="desktop_layout_always_detail">Always use the desktop layout</string>
-    <string name="desktop_layout_never">Never</string>
-    <string name="desktop_layout_never_detail">Always use the phone layout</string>
-    <string name="desktop_layout_footer">The desktop layout puts the tabs at the side of the page, the way the BitChord computer app does.</string>
-    <string name="mobile_theme">Custom theme</string>
-    <string name="mobile_theme_none">The app\'s own look</string>
-    <string name="mobile_theme_footer">A theme is a .bitlook file. It sets the app\'s colours, its dark or light mode, and the effects the player draws.</string>
-    <string name="mobile_theme_offline_ready">Ready offline</string>
-    <string name="mobile_theme_refresh">Check for new themes</string>
-    <string name="mobile_theme_downloaded">%1$d themes ready</string>
-    <string name="mobile_theme_offline">%1$d themes available offline</string>
-    <string name="mobile_theme_failed">Could not read the theme list</string>
-    <string name="mobile_theme_import">Import a .bitlook file</string>
-    <string name="mobile_theme_import_failed">That file is not a mobile .bitlook theme</string>
-    <string name="mobile_theme_repo_note">Themes come from github.com/Tejas-ma/BitChordThemes--Mobile.</string>
-    <string name="mobile_theme_copy_error">Copy error</string>
+    <string name="chat_unavailable_closed">이 서버에서는 채팅을 사용할 수 없습니다.</string>
+    <string name="chat_unread_badge">%1$d 읽지 않음</string>
+    <string name="listen_together_chat_err_encryption_unavailable">이 서버는 암호화된 채팅을 지원하지 않습니다.</string>
+    <string name="listen_together_key_waiting">열쇠를 얻는 중…</string>
+    <string name="listen_together_key_waiting_card">열쇠를 얻는 중…</string>
+    <string name="listen_together_key_waiting_approval">호스트 승인을 기다리는 중</string>
+    <string name="listen_together_key_needs_link">이 방에는 초대 링크가 필요합니다.</string>
+    <string name="listen_together_key_declined">호스트가 이 장치를 들여보내지 않았습니다.</string>
+    <string name="listen_together_key_refused_other">키를 공유할 수 없습니다.</string>
+    <string name="listen_together_key_no_key">아직 열쇠가 없습니다. 방에 있는 누군가에게 초대 링크를 요청하세요.</string>
+    <string name="listen_together_key_no_key_card">아직 열쇠가 없습니다</string>
+    <string name="listen_together_key_limit_low">이 서버의 메시지 한도는 암호화된 채팅에 비해 너무 작습니다.</string>
+    <string name="listen_together_key_limit_reached">이 파티에서는 새로운 키를 만들 수 없습니다.</string>
+    <string name="listen_together_key_safety_title">안전코드</string>
+    <string name="listen_together_key_safety_hint">이 코드를 다른 코드와 직접 비교해보세요.</string>
+    <string name="listen_together_key_safety_open">안전코드</string>
+    <string name="listen_together_key_policy_title">열쇠는 누가 가져가나요?</string>
+    <string name="listen_together_key_policy_auto">방에 있는 모든 사람</string>
+    <string name="listen_together_key_policy_auto_hint">키는 각 구성원이 가입할 때 전송됩니다.</string>
+    <string name="listen_together_key_policy_ask">나에게 먼저 물어보세요</string>
+    <string name="listen_together_key_policy_ask_hint">각 구성원이 키를 받기 전에 승인합니다.</string>
+    <string name="listen_together_key_policy_private">링크만 초대</string>
+    <string name="listen_together_key_policy_private_hint">초대링크를 연 사람만이 열쇠를 얻을 수 있습니다.</string>
+    <string name="listen_together_key_ask">%1$s 이 채팅을 읽을 수 있도록 허용하시겠습니까?</string>
+    <string name="listen_together_key_ask_allow">허용하다</string>
+    <string name="listen_together_key_ask_deny">허용하지 않음</string>
+    <string name="listen_together_key_ask_more">%1$d 더 대기 중</string>
+    <string name="listen_together_invite_key_note">이 링크가 있는 사람은 누구나 채팅을 읽을 수 있습니다. 서버는 할 수 없습니다.</string>
+    <string name="listen_together_chat_err_rate_limited_send">다른 메시지를 보내기 전에 속도를 조금 늦추세요.</string>
+    <string name="listen_together_key_waiting_slow">바쁜 방에서는 몇 초 정도 걸릴 수 있습니다.</string>
+    <string name="desktop_sidebar_collapse">사이드바 접기</string>
+    <string name="desktop_sidebar_expand">사이드바 확장</string>
+    <string name="desktop_layout">데스크탑 레이아웃</string>
+    <string name="desktop_layout_auto">자동</string>
+    <string name="desktop_layout_auto_detail">DeX가 활성화되면 자동으로 전환됩니다.</string>
+    <string name="desktop_layout_always">언제나</string>
+    <string name="desktop_layout_always_detail">항상 데스크탑 레이아웃을 사용하십시오.</string>
+    <string name="desktop_layout_never">절대</string>
+    <string name="desktop_layout_never_detail">항상 휴대폰 레이아웃을 사용하세요.</string>
+    <string name="desktop_layout_footer">데스크톱 레이아웃은 BitChord 컴퓨터 앱과 마찬가지로 페이지 측면에 탭을 배치합니다.</string>
+    <string name="mobile_theme">맞춤 테마</string>
+    <string name="mobile_theme_none">앱 자체의 모습</string>
+    <string name="mobile_theme_footer">테마는 .bitlook 파일입니다. 앱의 색상, 어둡거나 밝은 모드, 플레이어가 그리는 효과를 설정합니다.</string>
+    <string name="mobile_theme_offline_ready">오프라인 준비됨</string>
+    <string name="mobile_theme_refresh">새로운 테마 확인</string>
+    <string name="mobile_theme_downloaded">%1$d 테마 준비됨</string>
+    <string name="mobile_theme_offline">%1$d 테마를 오프라인에서 사용할 수 있음</string>
+    <string name="mobile_theme_failed">테마 목록을 읽을 수 없습니다.</string>
+    <string name="mobile_theme_import">.bitlook 파일 가져오기</string>
+    <string name="mobile_theme_import_failed">해당 파일은 모바일 .bitlook 테마가 아닙니다.</string>
+    <string name="mobile_theme_repo_note">테마는 github.com/Tejas-ma/BitChordThemes--Mobile에서 제공됩니다.</string>
+    <string name="mobile_theme_copy_error">복사 오류</string>
     <string name="m8tec_canvas_server">애니메이션 아트워크 서버</string>
     <string name="m8tec_canvas_server_subtitle">추가 커버에 사용되는 Apple Music 애니메이션 아트워크 서비스. 자체 호스트를 위해 자신의 서버를 가리킵니다.</string>
     <string name="m8tec_canvas_server_hint">https://artwork.m8tec.top</string>
