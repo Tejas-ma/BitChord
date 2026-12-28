@@ -173,10 +173,10 @@ fun SongActionsMenu(
     audioVersionMissing: Boolean = false,
     onShare: (() -> Unit)? = null,
     /**
-     * Copies what the app logged while starting this track. Null everywhere
-     * except the player, where "this track" means something.
+     * Opens "Pick another part" for this track's video canvas. Null unless the
+     * track has a canvas loop cut from a music video.
      */
-    onCopyLog: (() -> Unit)? = null,
+    onPickCanvasPart: (() -> Unit)? = null,
     /** Opens the timing control offered only by the main player's menu. */
     onLyricsOffset: (() -> Unit)? = null,
     /**
@@ -399,7 +399,7 @@ fun SongActionsMenu(
 
         // The player's own: about the track playing right now rather than
         // about the song as a thing in a library.
-        if (showSleepTimer || onLyricsOffset != null || onAutomixOverview != null || onCopyLog != null) {
+        if (showSleepTimer || onLyricsOffset != null || onAutomixOverview != null || onPickCanvasPart != null) {
             if (startsGroup()) IosMenuSeparator()
             if (showSleepTimer) {
                 ActionRow(
@@ -430,9 +430,15 @@ fun SongActionsMenu(
                     onClick = it,
                 )
             }
-            // Last: the one row here nobody reaches for by accident.
-            onCopyLog?.let {
-                ActionRow(SfIcons.Bug, stringResource(R.string.copy_log), accent = palette.accent, onClick = it)
+            // Last: change the part of the video canvas that plays, without
+            // restarting the song. Copy log now lives in Settings.
+            onPickCanvasPart?.let {
+                ActionRow(
+                    SfIcons.Video,
+                    stringResource(R.string.pick_another_part),
+                    accent = palette.accent,
+                    onClick = it,
+                )
             }
         }
     }

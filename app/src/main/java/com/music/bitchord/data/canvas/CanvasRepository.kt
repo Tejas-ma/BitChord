@@ -9,6 +9,9 @@ import com.music.bitchord.data.canvas.policy.CanvasPolicyInput
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -82,6 +85,24 @@ object CanvasRepository {
     private val cache = object : LinkedHashMap<String, Entry>(CACHE_SIZE, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>) =
             size > CACHE_SIZE
+    }
+
+    private val _canvasRevision = MutableStateFlow(0)
+
+    /** Goes up when the listener changes the clip for a song ("Pick another part"). */
+    val canvasRevision: StateFlow<Int> = _canvasRevision.asStateFlow()
+
+    /** Forgets cached answers for [videoId] so the next lookup fetches the new part. */
+    fun invalidateSong(videoId: String) {
+        synchronized(cache) { cache.keys.removeAll { it.startsWith("song|$videoId|") } }
+    }
+
+    /** Tells the player to ask again for the current song's canvas. */
+    fun bumpCanvasRevision() {
+        while (true) {
+            val current = _canvasRevision.value
+            if (_canvasRevision.compareAndSet(current, current + 1)) return
+        }
     }
 
     // Skipping through a queue fires a lookup per track. Serialising them

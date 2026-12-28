@@ -33,6 +33,17 @@ import kotlin.math.min
  * without stopping playback, which is what lets the service go quiet when the
  * setting is turned off.
  */
+/** Why the animated live cover is or is not showing, for the in-app status row. */
+enum class LiveCoverStatus {
+    OFF,
+    MOBILE_BLOCKED,
+    LOADING,
+    PLAYING,
+    LYRICS,
+    NO_CLIP,
+    PLAYER_ERROR,
+}
+
 object LiveWallpaperBridge {
 
     /** "Live media cover" is on. */
@@ -79,6 +90,9 @@ object LiveWallpaperBridge {
      * the wallpaper on its still cover instead of starting a video player.
      */
     val canvasUrl = MutableStateFlow<String?>(null)
+
+    /** The latest reason the animated cover is or is not playing. */
+    val coverStatus = MutableStateFlow<LiveCoverStatus?>(null)
 
     private val canvasRequestFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 

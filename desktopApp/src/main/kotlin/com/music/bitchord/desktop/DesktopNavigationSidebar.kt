@@ -616,6 +616,7 @@ private fun SidebarStatusStrip(
         !lanSyncEnabled || lanStatus == DesktopLanSyncStatus.OFF -> DesktopSecondary
         lanStatus == DesktopLanSyncStatus.FOLLOWING || lanConnected -> Color(0xFF34C759)
         lanStatus == DesktopLanSyncStatus.REFUSED -> Color(0xFFFF453A)
+        lanStatus == DesktopLanSyncStatus.PAIRING -> Color(0xFFFF9500)
         lanStatus == DesktopLanSyncStatus.SEARCHING -> Color(0xFFFFCC00)
         else -> DesktopSecondary
     }
@@ -656,6 +657,7 @@ private fun SidebarStatusStrip(
                     DesktopLanSyncStatus.FOLLOWING -> "Synced"
                     DesktopLanSyncStatus.SEARCHING -> "Searching"
                     DesktopLanSyncStatus.REFUSED -> "Refused"
+                    DesktopLanSyncStatus.PAIRING -> "Pairing"
                     DesktopLanSyncStatus.SIGNED_OUT -> "Signed out"
                     DesktopLanSyncStatus.OFF -> "LAN off"
                 },

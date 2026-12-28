@@ -50,6 +50,7 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
     val disableSpotifyCanvas by PlayerSettings.disableSpotifyCanvas.collectAsStateWithLifecycle()
     val prioritizeSpotifyCanvas by PlayerSettings.prioritizeSpotifyCanvas.collectAsStateWithLifecycle()
     val meteredConnection by PlayerSettings.meteredConnection.collectAsStateWithLifecycle()
+    val canvasRevision by PlayerPlatform.host.canvasRevision.collectAsStateWithLifecycle()
     // Either switch keeps the feature alive; this is the narrower "not over
     // cellular" case — see [PlayerSettings.canvasOverCellular] for why a clip's
     // own loop makes that worth guarding separately from a still image.
@@ -82,6 +83,7 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
         bitChordCanvas,
         prioritizeSpotifyCanvas,
         disableSpotifyCanvas,
+        canvasRevision,
     ) {
         if (!canvasFetchableNow) {
             // Offline / cellular-off: play only what is already settled.

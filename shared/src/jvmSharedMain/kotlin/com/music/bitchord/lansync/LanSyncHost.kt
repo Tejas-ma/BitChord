@@ -23,7 +23,9 @@ import io.ktor.websocket.Frame
 import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import io.ktor.websocket.send
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -39,38 +41,33 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 
 /**
- * The side that is playing, publishing what it plays to whoever on the LAN asks.
+ * The side that is playing, publishing what it plays to approved devices on the LAN.
  *
- * One Ktor CIO server with three routes:
+ * Pairing works without an account. The host shows [code]; a new device sends that
+ * code and waits in [pending] until [approve] gives it a random private token
+ * ([LanSyncDevice]). [removeDevice] revokes a device. No session is sent and no
+ * account detail or cookie is shared with an unapproved request.
  *
- *  - `GET /sync/ws` — the live feed. The client says hello with the account hash and
- *    is then sent the full session on every change, plus a beat.
- *  - `GET /sync/state` — the same session, once, over plain HTTP. For a hand-off or a
- *    command-line peek, without the ceremony of a socket.
- *  - `POST /sync/handoff` — a device asking to pick this playback up.
- *
- * All three require [accountHash] to match the caller's; a host with nobody signed in
- * refuses to start rather than serve an open port. [publish] is the rest of the API:
- * hand it the queue, the track and where the track is, and every connected receiver
- * has it. A receiver that joins late gets the last [publish] straight away, and the
- * host repeats it on a beat so a dropped frame cannot leave a listener stale.
- *
- * Stopping is not an error: a host that finds its port taken tries the next few
- * before giving up, and a network that refuses multicast still serves anyone who
- * knows the address.
+ * An older protocol 1 peer that presents the same signed-in account hash is still
+ * accepted for compatibility. Besides the live WebSocket there are HTTP routes for a
+ * one-shot snapshot and for handoff; both accept an approved token or the legacy
+ * account hash. [publish] pushes the current queue/track/position to every connected
+ * approved device, and repeats it on a beat.
  */
 class LanSyncHost(
     private val deviceId: String,
     private val deviceName: String,
-    /** The signed-in account's hash. Null means nobody is signed in and nothing is served. */
-    private val accountHash: String?,
+    /** Legacy protocol 1 account hash. Null is fine: pairing does not need an account. */
+    private val accountHash: String? = null,
     private val port: Int = LAN_SYNC_DEFAULT_PORT,
+    initialDevices: List<LanSyncDevice> = emptyList(),
+    private val onDevicesChanged: (List<LanSyncDevice>) -> Unit = {},
+    private val now: () -> Long = System::currentTimeMillis,
+    initialCode: String = LanSyncTokens.newPairingCode(),
 ) {
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val json = LanSyncJson
 
-    /** Replayed once, so a receiver that connects between publishes still gets the state. */
     private val frames = MutableSharedFlow<String>(
         replay = 1,
         extraBufferCapacity = 8,
@@ -85,9 +82,25 @@ class LanSyncHost(
     private var latest: LanSyncSession? = null
 
     private val _handoffTarget = MutableStateFlow<String?>(null)
-
-    /** The device id that last asked to take this playback over, until another does. */
     val handoffTarget: StateFlow<String?> = _handoffTarget.asStateFlow()
+
+    private val _pairingCode = MutableStateFlow(initialCode)
+    /** The short code the host shows; a new device types it to ask for approval. */
+    val code: StateFlow<String> = _pairingCode.asStateFlow()
+
+    private val _pending = MutableStateFlow<List<LanSyncPending>>(emptyList())
+    /** New devices waiting for the host to approve or deny them. */
+    val pending: StateFlow<List<LanSyncPending>> = _pending.asStateFlow()
+
+    private val approved = ConcurrentHashMap<String, LanSyncDevice>()
+    private val _devices = MutableStateFlow<List<LanSyncDevice>>(emptyList())
+    /** Devices that may receive state, until removed. */
+    val devices: StateFlow<List<LanSyncDevice>> = _devices.asStateFlow()
+
+    private val waiters = ConcurrentHashMap<String, CompletableDeferred<Pair<Boolean, String?>>>()
+    private val connections = ConcurrentHashMap<String, DefaultWebSocketServerSession>()
+
+    private val limiter = LanSyncAttemptLimiter(now)
 
     @Volatile
     var boundPort: Int = 0
@@ -95,17 +108,14 @@ class LanSyncHost(
 
     val isRunning: Boolean get() = server != null
 
-    /**
-     * Serves on [port] (or the next few above it), then advertises on the LAN.
-     * Returns the port actually taken, or null when nothing could be served —
-     * including when nobody is signed in.
-     */
+    init {
+        initialDevices.forEach { approved[it.deviceId] = it }
+        _devices.value = approved.values.sortedBy { it.name }
+    }
+
+    /** Serves on [port] (or the next few above it), then advertises on the LAN. */
     fun start(): Int? {
         if (server != null) return boundPort
-        if (accountHash.isNullOrBlank()) {
-            Log.d(TAG, "not signed in; LAN sync host not started")
-            return null
-        }
         var engine: EmbeddedServer<*, *>? = null
         var chosen = 0
         for (candidate in port..(port + 8)) {
@@ -139,16 +149,70 @@ class LanSyncHost(
         return chosen
     }
 
+    /** Approves a pending device and returns the private token it must keep. */
+    fun approve(deviceKey: String): LanSyncDevice? {
+        val waiter = waiters.remove(deviceKey) ?: return null
+        val pendingDevice = _pending.value.firstOrNull { it.deviceId == deviceKey } ?: return null
+        val device = LanSyncDevice(
+            deviceId = pendingDevice.deviceId,
+            name = pendingDevice.name,
+            token = LanSyncTokens.newToken(),
+            approvedAtMs = now(),
+        )
+        approved[device.deviceId] = device
+        publishDevices()
+        _pending.value = _pending.value.filterNot { it.deviceId == deviceKey }
+        limiter.recordSuccess(pendingDevice.address)
+        waiter.complete(true to device.token)
+        Log.d(TAG, "approved ${device.name} (${device.deviceId})")
+        return device
+    }
+
+    /** Refuses a pending device; it receives a rejection and is not retried automatically. */
+    fun deny(deviceKey: String) {
+        val waiter = waiters.remove(deviceKey) ?: return
+        _pending.value = _pending.value.filterNot { it.deviceId == deviceKey }
+        waiter.complete(false to null)
+        Log.d(TAG, "denied $deviceKey")
+    }
+
+    /** Removes an approved device: its token stops working and its socket is closed. */
+    fun removeDevice(deviceKey: String) {
+        approved.remove(deviceKey)
+        publishDevices()
+        val session = connections.remove(deviceKey)
+        if (session != null) {
+            scope.launch {
+                runCatching { session.close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "device removed")) }
+            }
+        }
+        Log.d(TAG, "removed $deviceKey")
+    }
+
+    private fun publishDevices() {
+        val list = approved.values.sortedBy { it.name }
+        _devices.value = list
+        runCatching { onDevicesChanged(list) }
+    }
+
+    private fun isApprovedToken(token: String?): LanSyncDevice? {
+        if (token.isNullOrBlank()) return null
+        return approved.values.firstOrNull { LanSyncTokens.matches(token, it.token) }
+    }
+
+    private fun isLegacyAuthorized(account: String?): Boolean =
+        LanSyncIdentity.matches(account, accountHash)
+
     private fun Route.syncRoutes() {
-        // Both paths, one handler: the alias exists for a peer built a release apart.
         webSocket(LAN_SYNC_WS_PATH) { serveSync() }
         webSocket(LAN_SYNC_PATH) { serveSync() }
 
         get(LAN_SYNC_STATE_PATH) {
-            val caller = call.request.headers[LAN_SYNC_ACCOUNT_HEADER]
-            if (!LanSyncIdentity.matches(caller, accountHash)) {
+            val token = call.request.headers[LAN_SYNC_TOKEN_HEADER]
+            val legacy = call.request.headers[LAN_SYNC_ACCOUNT_HEADER]
+            if (isApprovedToken(token) == null && !isLegacyAuthorized(legacy)) {
                 call.respondText(
-                    text = json.encodeToString(LanSyncState(ok = false, reason = "not the same account")),
+                    text = json.encodeToString(LanSyncState(ok = false, reason = "approval required")),
                     contentType = ContentType.Application.Json,
                     status = HttpStatusCode.Unauthorized,
                 )
@@ -162,17 +226,19 @@ class LanSyncHost(
 
         post(LAN_SYNC_HANDOFF_PATH) {
             val body = runCatching { json.decodeFromString<LanSyncHandoff>(call.receiveText()) }.getOrNull()
-            if (body == null || !LanSyncIdentity.matches(body.accountHash, accountHash)) {
+            val headerToken = call.request.headers[LAN_SYNC_TOKEN_HEADER]
+            val authorized = (body != null && isApprovedToken(body.token) != null) ||
+                isApprovedToken(headerToken) != null ||
+                (body != null && isLegacyAuthorized(body.accountHash))
+            if (body == null || !authorized) {
                 call.respondText(
-                    text = json.encodeToString(LanSyncState(ok = false, reason = "not the same account")),
+                    text = json.encodeToString(LanSyncState(ok = false, reason = "approval required")),
                     contentType = ContentType.Application.Json,
                     status = HttpStatusCode.Unauthorized,
                 )
                 return@post
             }
             _handoffTarget.value = body.deviceId
-            // Republish with the target on it, so a receiver watching the socket sees
-            // that playback is being taken over rather than having to poll this route.
             latest?.let { publish(it.copy(handoffTo = body.deviceId)) }
             Log.d(TAG, "handoff to ${body.deviceId} (${body.deviceName})")
             call.respondText(
@@ -182,13 +248,8 @@ class LanSyncHost(
         }
     }
 
-    /**
-     * One authenticated client: greet it, wait for its hash, then feed it the session.
-     * A client that does not present the same account is told why and closed, which
-     * is the only way it learns the difference between "wrong account" and "not
-     * answering" — the former is worth showing, the latter worth retrying.
-     */
     private suspend fun DefaultWebSocketServerSession.serveSync() {
+        val address = runCatching { call.request.local.remoteAddress }.getOrNull()
         send(text(LanSyncMessage.Hello(deviceId = deviceId, deviceName = deviceName)))
         val greeting = withTimeoutOrNull(HELLO_TIMEOUT_MS) {
             (incoming.receive() as? Frame.Text)?.readText()
@@ -197,35 +258,112 @@ class LanSyncHost(
             ?.let { runCatching { json.decodeFromString<LanSyncMessage>(it) }.getOrNull() }
             as? LanSyncMessage.Hello
         if (hello == null) {
-            send(text(LanSyncMessage.Reject("no greeting")))
-            close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "no greeting"))
+            reject("no greeting", "no greeting")
             return
         }
-        if (hello.protocol != LAN_SYNC_PROTOCOL || !LanSyncIdentity.matches(hello.accountHash, accountHash)) {
-            send(text(LanSyncMessage.Reject("not the same account")))
-            close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "account mismatch"))
+
+        // 1. An approved device reconnects with its private token.
+        val approvedByToken = isApprovedToken(hello.token)
+        if (approvedByToken != null) {
+            serveApproved(hello, approvedByToken.deviceId)
             return
         }
-        // Whichever state there is, before the pump starts: a receiver opening the
-        // socket gets an answer even if nothing has been published since it started.
+
+        // 2. Older app versions: protocol 1, same signed-in account.
+        if (hello.protocol == LAN_SYNC_PROTOCOL_LEGACY && isLegacyAuthorized(hello.accountHash)) {
+            serveApproved(hello, hello.deviceId)
+            return
+        }
+        if (hello.protocol == LAN_SYNC_PROTOCOL_LEGACY) {
+            reject("not the same account", "not the same account")
+            return
+        }
+
+        // 3. First pairing: the device must send the host's short code.
+        val code = hello.pairingCode?.trim()
+        if (code.isNullOrEmpty()) {
+            send(text(LanSyncMessage.Pairing("code_required")))
+            close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "code required"))
+            return
+        }
+        if (!limiter.allows(address)) {
+            reject("too many attempts", "too many attempts")
+            return
+        }
+        if (!LanSyncTokens.matches(code, _pairingCode.value)) {
+            val rotate = limiter.recordWrong(address)
+            if (rotate) {
+                _pairingCode.value = LanSyncTokens.newPairingCode()
+                Log.d(TAG, "too many wrong codes; rotated pairing code")
+            }
+            reject("wrong code", "wrong code")
+            return
+        }
+        limiter.recordSuccess(address)
+
+        val deviceKey = hello.deviceId
+        val waiter = CompletableDeferred<Pair<Boolean, String?>>()
+        waiters[deviceKey]?.complete(false to null)
+        waiters[deviceKey] = waiter
+        _pending.value = _pending.value.filterNot { it.deviceId == deviceKey } + LanSyncPending(
+            deviceId = deviceKey,
+            name = hello.deviceName,
+            address = address,
+            requestedAtMs = now(),
+        )
+        send(text(LanSyncMessage.Pairing("pending", hello.deviceName)))
+        val result = withTimeoutOrNull(APPROVAL_TIMEOUT_MS) { waiter.await() }
+        waiters.remove(deviceKey, waiter)
+        _pending.value = _pending.value.filterNot { it.deviceId == deviceKey }
+        val token = result?.takeIf { it.first }?.second
+        if (token == null) {
+            reject("denied", "denied")
+            return
+        }
+        send(text(LanSyncMessage.Paired(token)))
+        serveApproved(hello, deviceKey)
+    }
+
+    private suspend fun DefaultWebSocketServerSession.serveApproved(hello: LanSyncMessage.Hello, key: String) {
+        connections[key] = this
         latest?.let { send(text(LanSyncMessage.Session(it))) }
         val pump = launch {
             frames.collect { frame -> send(Frame.Text(frame)) }
         }
         try {
-            readOnlyReceiver()
+            receiveWithPings()
         } finally {
             pump.cancel()
+            connections.remove(key, this)
         }
     }
 
-    /** Receivers do not talk back after the greeting; the socket is drained so it stays open. */
-    private suspend fun DefaultWebSocketServerSession.readOnlyReceiver() {
+    /** Answers ping frames while the receiver talks; other text is ignored. */
+    private suspend fun DefaultWebSocketServerSession.receiveWithPings() {
         runCatching {
             for (frame in incoming) {
-                if (frame is Frame.Text) frame.readText()
+                val text = (frame as? Frame.Text)?.readText() ?: continue
+                val message = runCatching { json.decodeFromString<LanSyncMessage>(text) }.getOrNull()
+                if (message is LanSyncMessage.Ping) {
+                    val receiveMs = now()
+                    send(
+                        text(
+                            LanSyncMessage.Pong(
+                                id = message.id,
+                                clientSentMs = message.sentAtMs,
+                                hostReceiveMs = receiveMs,
+                                hostSendMs = now(),
+                            ),
+                        ),
+                    )
+                }
             }
         }
+    }
+
+    private suspend fun DefaultWebSocketServerSession.reject(reason: String, closeReason: String) {
+        send(text(LanSyncMessage.Reject(reason)))
+        close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, closeReason))
     }
 
     /** Publishes a whole session. Cheap: one encode, one emit, no per-client work here. */
@@ -242,6 +380,10 @@ class LanSyncHost(
         beat = null
         announcer?.stop()
         announcer = null
+        waiters.values.forEach { it.complete(false to null) }
+        waiters.clear()
+        _pending.value = emptyList()
+        connections.clear()
         runCatching { server?.stop(gracePeriodMillis = 200, timeoutMillis = 1_000) }
         server = null
         latest = null
@@ -251,8 +393,7 @@ class LanSyncHost(
 
     private companion object {
         const val TAG = "LanSyncHost"
-
-        /** How long a socket may stay silent before it is treated as not a client at all. */
         const val HELLO_TIMEOUT_MS = 5_000L
+        const val APPROVAL_TIMEOUT_MS = 60_000L
     }
 }

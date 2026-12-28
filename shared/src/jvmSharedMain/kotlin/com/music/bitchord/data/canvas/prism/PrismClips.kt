@@ -212,6 +212,11 @@ class PrismClips(
             when {
                 judged == null -> if (refiner != null) unreadable += got.file.path
                 judged.flashing -> {
+                    // A part the listener picked is kept: an automatic pass must
+                    // not replace their choice with another part.
+                    if (current.picked) {
+                        loop = loop.copy(refined = true, crops = judged.crops)
+                    } else {
                     // Another part of the same video, once; if that flashes too (or there is none), no loop.
                     val next = current.otherParts().firstOrNull { it != current.startMs }
                     if (next == null || retried) {
@@ -233,6 +238,7 @@ class PrismClips(
                     )
                     run.step("write")
                     return loopFor(song, height, allowed, chorusMs, now, retried = true, run, miss)
+                    }
                 }
                 // Mostly a face filling the frame: the next part is tried once, unless the listener picked this one.
                 judged.closeUp && !retried && !current.picked && allowed() &&

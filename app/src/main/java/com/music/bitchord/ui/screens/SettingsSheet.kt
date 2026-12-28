@@ -2,6 +2,12 @@ package com.music.bitchord.ui.screens
 
 import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.icons.SfIcons
+import com.music.bitchord.lansync.LanSyncAndroid
+import com.music.bitchord.lansync.LanSyncDevice
+import com.music.bitchord.lansync.LanSyncHost
+import com.music.bitchord.lansync.LanSyncPending
+import com.music.bitchord.lansync.lanSyncLocalHostAddress
+import com.music.bitchord.ui.components.QrCode
 import com.music.bitchord.wear.WatchInstaller
 import android.content.Context
 import androidx.annotation.StringRes
@@ -601,6 +607,10 @@ fun SettingsScreen(
                         onCheckedChange = AppSettings::setLanSyncEnabled,
                         subtitle = stringResource(R.string.lan_sync_subtitle),
                     )
+                }
+                if (lanSyncEnabled) {
+                    val lanHost by LanSyncAndroid.hostState.collectAsStateWithLifecycle()
+                    lanHost?.let { LanSyncHostPanel(it) }
                 }
                 // The other way to play with another device: your own PC, on
                 // the same network, as Spotify Connect does it.
@@ -1644,6 +1654,30 @@ fun SettingsScreen(
             // engine is already applied, and opens the picker again if the
             // listener dismissed it. The picker's own prompt is where Lock
             // screen is chosen; the app must not decide that for them.
+            val liveCoverStatus by
+                com.music.bitchord.playback.LiveWallpaperBridge.coverStatus.collectAsStateWithLifecycle()
+            if (liveMediaCover && animatedLiveCover) {
+                val statusTitle = stringResource(R.string.live_cover_status)
+                val statusText = stringResource(
+                    when (liveCoverStatus) {
+                        com.music.bitchord.playback.LiveCoverStatus.OFF -> R.string.live_cover_status_off
+                        com.music.bitchord.playback.LiveCoverStatus.MOBILE_BLOCKED -> R.string.live_cover_status_mobile_blocked
+                        com.music.bitchord.playback.LiveCoverStatus.LOADING -> R.string.live_cover_status_loading
+                        com.music.bitchord.playback.LiveCoverStatus.PLAYING -> R.string.live_cover_status_playing
+                        com.music.bitchord.playback.LiveCoverStatus.LYRICS -> R.string.live_cover_status_lyrics
+                        com.music.bitchord.playback.LiveCoverStatus.NO_CLIP -> R.string.live_cover_status_no_clip
+                        com.music.bitchord.playback.LiveCoverStatus.PLAYER_ERROR -> R.string.live_cover_status_player_error
+                        null -> R.string.live_cover_status_loading
+                    },
+                )
+                row(statusTitle, "wallpaper", "status", "live", "cover", "error", "clip") {
+                    SettingsRow(
+                        icon = SfIcons.Info,
+                        title = statusTitle,
+                        subtitle = statusText,
+                    )
+                }
+            }
             if (liveMediaCover && (animatedLiveCover || liveCoverLyrics)) {
                 val liveWallpaperTitle = stringResource(R.string.live_media_cover_wallpaper)
                 row(liveWallpaperTitle, "wallpaper", "picker", "live", "lock screen", "home screen") {
@@ -2630,48 +2664,67 @@ fun SettingsScreen(
             MessageState(stringResource(R.string.settings_search_empty, searchQuery))
         }
 
-        // Debug builds only, and deliberately in About rather than in a page
-        // of its own: this is what a phone in the field can reach when there
-        // is no adb cable. The lines live in memory (DebugLog.canvasLog), so
-        // copying or sharing is the only way they ever leave the process —
-        // no file, no network, no permission. A release build has no row.
-        if (BuildConfig.DEBUG && section == null && searchQuery.isBlank()) {
+        // Copy log lives here now, for every build: the player's menu keeps
+        // only track-specific actions. The lines are held in memory
+        // (TrackLog), so copying is how they leave the process — no file, no
+        // network, no permission. Debug builds also keep the canvas log rows.
+        if (section == null && searchQuery.isBlank()) {
             val clipboard = LocalClipboardManager.current
             SettingsGroup(header = stringResource(R.string.developer)) {
                 SettingsRow(
-                    icon = SfIcons.ContentCopy,
-                    title = stringResource(R.string.copy_canvas_log),
-                    subtitle = stringResource(R.string.copy_canvas_log_subtitle),
+                    icon = SfIcons.Bug,
+                    title = stringResource(R.string.copy_log),
+                    subtitle = stringResource(R.string.copy_log_subtitle),
                     onClick = {
-                        val log = DebugLog.canvasLog()
-                        clipboard.setText(AnnotatedString(log))
-                        Toast.makeText(
-                            context,
-                            if (log.isEmpty()) R.string.canvas_log_empty else R.string.canvas_log_copied,
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    },
-                )
-                RowDivider()
-                SettingsRow(
-                    icon = SfIcons.Share,
-                    title = stringResource(R.string.share_canvas_log),
-                    onClick = {
-                        val log = DebugLog.canvasLog()
-                        if (log.isEmpty()) {
-                            Toast.makeText(context, R.string.canvas_log_empty, Toast.LENGTH_SHORT).show()
-                        } else {
-                            val send = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, log)
-                                putExtra(Intent.EXTRA_SUBJECT, "BitChord canvas log")
-                            }
-                            context.startActivity(
-                                Intent.createChooser(send, context.getString(R.string.share_canvas_log)),
-                            )
+                        backupScope.launch {
+                            val text = com.music.bitchord.data.TrackLog.all()
+                            clipboard.setText(AnnotatedString(text))
+                            val count = text.lineSequence().count()
+                            Toast.makeText(
+                                context,
+                                context.resources.getQuantityString(R.plurals.log_copied_line_count, count, count),
+                                Toast.LENGTH_SHORT,
+                            ).show()
                         }
                     },
                 )
+                if (BuildConfig.DEBUG) {
+                    RowDivider()
+                    SettingsRow(
+                        icon = SfIcons.ContentCopy,
+                        title = stringResource(R.string.copy_canvas_log),
+                        subtitle = stringResource(R.string.copy_canvas_log_subtitle),
+                        onClick = {
+                            val log = DebugLog.canvasLog()
+                            clipboard.setText(AnnotatedString(log))
+                            Toast.makeText(
+                                context,
+                                if (log.isEmpty()) R.string.canvas_log_empty else R.string.canvas_log_copied,
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        },
+                    )
+                    RowDivider()
+                    SettingsRow(
+                        icon = SfIcons.Share,
+                        title = stringResource(R.string.share_canvas_log),
+                        onClick = {
+                            val log = DebugLog.canvasLog()
+                            if (log.isEmpty()) {
+                                Toast.makeText(context, R.string.canvas_log_empty, Toast.LENGTH_SHORT).show()
+                            } else {
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, log)
+                                    putExtra(Intent.EXTRA_SUBJECT, "BitChord canvas log")
+                                }
+                                context.startActivity(
+                                    Intent.createChooser(send, context.getString(R.string.share_canvas_log)),
+                                )
+                            }
+                        },
+                    )
+                }
             }
         }
 
@@ -4048,5 +4101,103 @@ private fun karaokeShortfallText(shortfall: com.music.bitchord.playback.karaoke.
         is com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall.TooSlow -> shortfall.speed?.let {
             stringResource(R.string.karaoke_reason_too_slow, "%.2f".format(it), shortfall.threads, "%.1f".format(device.REQUIRED_SPEED))
         } ?: stringResource(R.string.karaoke_reason_too_slow_untimed)
+    }
+}
+
+/** Hosting controls: the code other devices type, pending approvals and approved devices. */
+@Composable
+private fun LanSyncHostPanel(host: LanSyncHost) {
+    val code by host.code.collectAsStateWithLifecycle()
+    val pending by host.pending.collectAsStateWithLifecycle()
+    val devices by host.devices.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+        Text(
+            text = stringResource(R.string.lan_sync_pairing_code),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = code,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = stringResource(R.string.lan_sync_pairing_code_subtitle),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val lanAddress = remember { lanSyncLocalHostAddress() }
+        if (lanAddress != null && host.boundPort > 0) {
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                QrCode(
+                    content = "bitchord-lan://$lanAddress:${host.boundPort}",
+                    size = 96.dp,
+                    crisp = true,
+                )
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = "$lanAddress:${host.boundPort}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.lan_sync_manual_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        if (pending.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = stringResource(R.string.lan_sync_pending_devices),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            pending.forEach { request ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(request.name, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            request.address ?: request.deviceId,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(onClick = { host.deny(request.deviceId) }) {
+                        Text(stringResource(R.string.lan_sync_deny))
+                    }
+                    TextButton(onClick = { host.approve(request.deviceId) }) {
+                        Text(stringResource(R.string.lan_sync_approve))
+                    }
+                }
+            }
+        }
+        if (devices.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = stringResource(R.string.lan_sync_approved_devices),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            devices.forEach { device ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(device.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { host.removeDevice(device.deviceId) }) {
+                        Text(stringResource(R.string.lan_sync_remove))
+                    }
+                }
+            }
+        }
     }
 }

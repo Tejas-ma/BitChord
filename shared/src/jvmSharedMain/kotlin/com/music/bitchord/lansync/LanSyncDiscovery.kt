@@ -26,6 +26,9 @@ import kotlinx.coroutines.flow.update
  */
 private const val TAG = "LanSyncDiscovery"
 
+/** The LAN address a host is reachable on, for the QR/manual-entry fallback. */
+fun lanSyncLocalHostAddress(): String? = localAddress()?.hostAddress
+
 /** The address to advertise on, or null when this machine cannot say. */
 internal fun localAddress(): InetAddress? =
     runCatching { InetAddress.getLocalHost() }
@@ -45,24 +48,24 @@ class LanSyncAnnouncer(
     private val deviceId: String,
     private val deviceName: String,
     private val port: Int,
-    /** The signed-in account's hash. Nothing is advertised without one. */
-    private val accountHash: String?,
+    /** Legacy account hint for protocol 1 receivers. Pairing does not need it. */
+    private val accountHash: String? = null,
 ) {
     private var mdns: JmDNS? = null
     private var service: ServiceInfo? = null
 
-    /** False when nobody is signed in, multicast could not be joined, or the registration failed. */
+    /** False when multicast could not be joined or the registration failed. */
     fun start(): Boolean {
-        val key = LanSyncIdentity.advertisementKey(accountHash) ?: return false
         return runCatching {
             val address = localAddress() ?: error("no address to advertise")
             val created = JmDNS.create(address)
-            val properties = mapOf(
-                LAN_SYNC_TXT_ID to deviceId,
-                LAN_SYNC_TXT_NAME to deviceName,
-                LAN_SYNC_TXT_ACCOUNT to key,
-                LAN_SYNC_TXT_PROTOCOL to LAN_SYNC_PROTOCOL.toString(),
-            )
+            val properties = buildMap {
+                put(LAN_SYNC_TXT_ID, deviceId)
+                put(LAN_SYNC_TXT_NAME, deviceName)
+                put(LAN_SYNC_TXT_PROTOCOL, LAN_SYNC_PROTOCOL.toString())
+                // Legacy hint only; never an account id, and not required to pair.
+                LanSyncIdentity.advertisementKey(accountHash)?.let { put(LAN_SYNC_TXT_ACCOUNT, it) }
+            }
             val info = ServiceInfo.create(
                 LAN_SYNC_SERVICE_TYPE,
                 // The name has to be unique on the network: two devices called
@@ -76,7 +79,7 @@ class LanSyncAnnouncer(
             created.registerService(info)
             mdns = created
             service = info
-            Log.d(TAG, "announcing $deviceName on $address:$port for account ${key.take(6)}…")
+            Log.d(TAG, "announcing $deviceName on $address:$port")
             true
         }.onFailure { Log.d(TAG, "could not announce: ${it.message}") }.getOrDefault(false)
     }
@@ -98,7 +101,7 @@ class LanSyncAnnouncer(
  * offers a device that would only refuse the connection.
  */
 class LanSyncBrowser(
-    /** The signed-in account's hash, or null when nobody is signed in. */
+    /** Legacy account hint for protocol 1 hosts. Discovery works without it. */
     private val accountHash: String? = null,
 ) {
 
@@ -107,14 +110,8 @@ class LanSyncBrowser(
 
     private var mdns: JmDNS? = null
 
-    private val accountKey: String? get() = LanSyncIdentity.advertisementKey(accountHash)
-
     fun start(): Boolean = runCatching {
         if (mdns != null) return true
-        if (accountKey == null) {
-            Log.d(TAG, "not signed in; not browsing for sync hosts")
-            return false
-        }
         val created = JmDNS.create(localAddress())
         created.addServiceListener(
             LAN_SYNC_SERVICE_TYPE,
@@ -128,7 +125,7 @@ class LanSyncBrowser(
             },
         )
         mdns = created
-        Log.d(TAG, "browsing for $LAN_SYNC_SERVICE_TYPE on account ${accountKey?.take(6)}…")
+        Log.d(TAG, "browsing for $LAN_SYNC_SERVICE_TYPE")
         true
     }.onFailure { Log.d(TAG, "could not browse: ${it.message}") }.getOrDefault(false)
 
@@ -142,12 +139,24 @@ class LanSyncBrowser(
 
     private fun publish(info: ServiceInfo?) {
         val peer = info?.toPeer() ?: return
-        // Only advertise off the same account. A host that advertises no key is not
-        // signed in, so it could not serve us anyway.
-        if (accountKey == null || peer.accountKey != accountKey) return
+        // Any BitChord on the LAN is a candidate. Pairing decides trust.
         _peers.update { current ->
             (current.filterNot { it.id == peer.id } + peer).sortedBy { it.name }
         }
+    }
+
+    /** Adds a host the user typed in by IP and port, for networks without multicast. */
+    fun addManual(host: String, port: Int, name: String = "BitChord"): LanSyncPeer? {
+        val cleanHost = host.trim().removePrefix("ws://").removePrefix("http://").substringBefore('/')
+        if (cleanHost.isBlank() || port !in 1..65535) return null
+        val peer = LanSyncPeer(
+            id = "manual-$cleanHost-$port",
+            name = name.ifBlank { cleanHost },
+            host = cleanHost,
+            port = port,
+        )
+        _peers.update { current -> current.filterNot { it.id == peer.id } + peer }
+        return peer
     }
 
     private fun forget(event: ServiceEvent) {

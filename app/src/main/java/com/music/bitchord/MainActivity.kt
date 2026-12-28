@@ -298,6 +298,10 @@ import com.music.bitchord.ui.components.MenuAnchor
 import com.music.bitchord.ui.components.menuAnchor
 import com.music.bitchord.ui.components.IosMenuPopover
 import com.music.bitchord.ui.components.SongActionsMenu
+import com.music.bitchord.ui.components.CanvasPartsSheet
+import com.music.bitchord.data.canvas.CanvasRepository
+import com.music.bitchord.data.canvas.YoutubeHighlightCanvas
+import com.music.bitchord.data.canvas.store.ClipRepository
 import com.music.bitchord.ui.components.HeldContextMenu
 import com.music.bitchord.ui.components.HeldItem
 import androidx.media3.session.MediaController
@@ -911,6 +915,7 @@ private fun BitChordApp(
     var showSpotifyLogin by remember { mutableStateOf(false) }
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
+    var canvasPartsTarget by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
     /**
      * Whether the track menu that is up was opened from the player.
@@ -5350,6 +5355,10 @@ private fun BitChordApp(
                     albumName = heldSong.albumName ?: extra.albumName,
                 )
             } ?: heldSong
+            val canvasRevision by CanvasRepository.canvasRevision.collectAsStateWithLifecycle()
+            val canvasParts by produceState<ClipRepository.Parts?>(initialValue = null, song.videoId, canvasRevision) {
+                value = withContext(Dispatchers.IO) { YoutubeHighlightCanvas.parts(song.videoId) }
+            }
             val share: () -> Unit = {
                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
@@ -5680,29 +5689,11 @@ private fun BitChordApp(
                 // drops it for a local file via `isOffline`, this catches
                 // the rest.
                 onShare = share.takeIf { song.videoId.isNotBlank() },
-                onCopyLog = if (fromPlayer && !fromQueue) {
+                onPickCanvasPart = canvasParts?.let {
                     {
                         songActions = null
-                        scope.launch {
-                            val text = TrackLog.forTrack(song, NerdStats.current.value)
-                            clipboard.setText(AnnotatedString(text))
-                            // The line count, not just "copied": it is the
-                            // one thing the system's own paste confirmation
-                            // doesn't say, and an empty log is a real
-                            // outcome worth seeing rather than a silent one.
-                            Toast.makeText(
-                                context,
-                                context.resources.getQuantityString(
-                                    R.plurals.log_copied_line_count,
-                                    text.lineSequence().count(),
-                                    text.lineSequence().count(),
-                                ),
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        }
+                        canvasPartsTarget = song
                     }
-                } else {
-                    null
                 },
                 onLyricsOffset = if (fromPlayer && !fromQueue) {
                     {
@@ -5721,6 +5712,24 @@ private fun BitChordApp(
                     }
                 } else {
                     null
+                },
+            )
+        }
+        canvasPartsTarget?.let { target ->
+            CanvasPartsSheet(
+                song = target,
+                onDismiss = { canvasPartsTarget = null },
+                onPick = { start ->
+                    canvasPartsTarget = null
+                    scope.launch {
+                        val changed = withContext(Dispatchers.IO) {
+                            YoutubeHighlightCanvas.pickPart(target.videoId, start)
+                        }
+                        if (changed) {
+                            CanvasRepository.invalidateSong(target.videoId)
+                            CanvasRepository.bumpCanvasRevision()
+                        }
+                    }
                 },
             )
         }

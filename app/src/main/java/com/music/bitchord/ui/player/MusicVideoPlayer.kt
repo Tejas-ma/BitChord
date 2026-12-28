@@ -35,6 +35,7 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.TrackLog
+import com.music.bitchord.data.innertube.GooglevideoMediaInterceptor
 import com.music.bitchord.data.innertube.InnerTubeXResolver
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.Song
@@ -133,6 +134,21 @@ object MusicVideoEngine {
 
     /** Resolved streams by video: the stream, the height it was asked at, and when. */
     private val streams = LinkedHashMap<String, Triple<InnerTubeXResolver.VideoStream, Int, Long>>()
+
+    /**
+     * Each (video, height) tried once, so a lower-quality fallback walks down
+     * the ladder instead of retrying the same failing height forever.
+     */
+    private val fallbackTried = HashSet<String>()
+
+    /**
+     * googlevideo media fetches wear the client that minted the URL, POST their
+     * range, and retry a busy server — the same rules as Prism's stream
+     * interceptor. The audio path is untouched.
+     */
+    private val videoClient by lazy {
+        Http.client.newBuilder().addInterceptor(GooglevideoMediaInterceptor()).build()
+    }
 
     /**
      * Tracks with no picture to show, so a track change back to one doesn't ask
@@ -282,10 +298,14 @@ object MusicVideoEngine {
                     return
                 }
             }
-            // Above 1080p YouTube serves VP9 and AV1, which not every phone
-            // decodes: one more try on the H.264 ladder before giving up.
-            if (loadedCap > AUTO_HEIGHT && stepDown.add(id)) {
-                load(id)
+            // Higher YouTube formats are VP9/AV1 and not every phone decodes
+            // them. Any failure — a codec the decoder rejects, a refused URL,
+            // or a stream that never starts — gets a lower height before the
+            // picture is given up. The audio keeps playing throughout.
+            val lower = lowerCap(id, loadedCap)
+            if (lower != null) {
+                TrackLog.w(TAG, "video: ${error.errorCodeName} at ${loadedCap}p; trying ${lower}p", about = id)
+                load(id, capOverride = lower)
                 return
             }
             noPicture += id
@@ -415,6 +435,8 @@ object MusicVideoEngine {
         noPicture.remove(id)
         streams.remove(id)
         refused.remove(id)
+        fallbackTried.removeAll { it.startsWith("$id|") }
+        stepDown.remove(id)
         _unavailable.value = false
         firstFrameRetryUsed = false
         load(id)
@@ -433,6 +455,7 @@ object MusicVideoEngine {
         val id = loadedId ?: return
         streams.remove(id)
         stepDown.remove(id)
+        fallbackTried.removeAll { it.startsWith("$id|") }
         load(id)
     }
 
@@ -457,6 +480,45 @@ object MusicVideoEngine {
      * way from the start next time.
      */
     private suspend fun resolve(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
+        val found = resolvePicture(videoId, cap)
+        return preferH264(videoId, cap, found)
+    }
+
+    /**
+     * Prefer an H.264/MP4 picture when the resolver offered WebM/VP9/AV1:
+     * every Android decoder handles avc1, while the software AV1/VP9 decoders
+     * on some phones do not keep up and report the video as unavailable.
+     * VISIONOS's player response lists the MP4 formats directly.
+     */
+    private suspend fun preferH264(
+        videoId: String,
+        cap: Int,
+        found: InnerTubeXResolver.VideoStream?,
+    ): InnerTubeXResolver.VideoStream? {
+        if (found == null) return null
+        val mime = found.mimeType.lowercase()
+        if (mime.contains("mp4") || mime.contains("avc1")) return found
+        val mp4 = try {
+            InnerTubeXResolver.extractVideoMp4(videoId, cap)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (_: Exception) {
+            null
+        } ?: return found
+        TrackLog.d(TAG, "video: ${found.mimeType.ifBlank { "unknown" }} swapped for MP4 ${mp4.height}p", about = videoId)
+        return InnerTubeXResolver.VideoStream(
+            videoId = mp4.videoId,
+            url = mp4.url,
+            width = mp4.width,
+            height = mp4.height,
+            mimeType = mp4.mimeType,
+            headers = mp4.headers,
+            heights = (listOf(mp4.height) + found.heights).filter { it > 0 }.distinct().sortedDescending(),
+            profileId = mp4.profileId,
+        )
+    }
+
+    private suspend fun resolvePicture(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
         val refusedHere = refused[videoId].orEmpty()
         return try {
             withVisionOsFallback(videoId, cap, refusedHere - StreamResolver.NEWPIPE_VIDEO_PROFILE)
@@ -571,14 +633,14 @@ object MusicVideoEngine {
         }?.also { ageGated += videoId }
     }
 
-    private fun load(videoId: String, retry: Boolean = false) {
+    private fun load(videoId: String, retry: Boolean = false, capOverride: Int? = null) {
         if (!retry) {
             firstFrameRetryUsed = false
             _unavailable.value = false
         }
         unload()
         loadedId = videoId
-        val cap = capFor(videoId)
+        val cap = capOverride ?: capFor(videoId)
         loadedCap = cap
         loadJob = scope.launch {
             val stream = try {
@@ -630,7 +692,7 @@ object MusicVideoEngine {
                 return@launch
             }
             val exo = player ?: return@launch
-            val upstream = OkHttpDataSource.Factory(Http.client)
+            val upstream = OkHttpDataSource.Factory(videoClient)
                 .setDefaultRequestProperties(stream.headers)
             val source = ProgressiveMediaSource.Factory(ChunkedDataSource.Factory(upstream, CHUNK_BYTES))
                 .createMediaSource(MediaItem.fromUri(stream.url))
@@ -680,6 +742,20 @@ object MusicVideoEngine {
 
     private fun onFirstFrameTimeout(videoId: String) {
         if (loadedId != videoId || frameRendered) return
+        // A high quality the phone can't decode, or a stream that stalls,
+        // often works at the next rung down. Try that before giving up.
+        val lower = lowerCap(videoId, loadedCap)
+        if (lower != null) {
+            TrackLog.w(
+                TAG,
+                "video: no first frame after ${FIRST_FRAME_TIMEOUT_MS}ms at ${loadedCap}p; trying ${lower}p",
+                about = videoId,
+            )
+            streams.remove(videoId)
+            watchdogJob = null
+            load(videoId, retry = true, capOverride = lower)
+            return
+        }
         if (!firstFrameRetryUsed) {
             firstFrameRetryUsed = true
             TrackLog.w(
@@ -695,6 +771,23 @@ object MusicVideoEngine {
             _unavailable.value = true
             unload()
         }
+    }
+
+    /**
+     * The next height down from [from] that this video offers, or the next
+     * rung of the standard ladder when the resolver gave no height list.
+     * Each height is tried once per video.
+     */
+    private fun lowerCap(videoId: String, from: Int): Int? {
+        val offered = (_quality.value.heights + streams[videoId]?.first?.heights.orEmpty())
+            .filter { it in 1 until from }
+        val candidate = offered.maxOrNull()
+            ?: FALLBACK_LADDER.firstOrNull { it < from }
+            ?: return null
+        val tried = fallbackTried.count { it.startsWith("$videoId|") }
+        if (tried >= MAX_QUALITY_FALLBACKS) return null
+        if (!fallbackTried.add("$videoId|$candidate")) return null
+        return candidate
     }
 
     private fun cachedStream(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
@@ -782,6 +875,12 @@ object MusicVideoEngine {
     private const val AUTO_HEIGHT = 1080
     private const val METERED_HEIGHT = 480
     private const val KEY_QUALITY = "quality"
+
+    /** Heights tried after a failure when the stream did not list its own. */
+    private val FALLBACK_LADDER = listOf(720, 480, 360, 240, 144)
+
+    /** How many lower rungs one video may try before the picture is given up. */
+    private const val MAX_QUALITY_FALLBACKS = 4
 
     /** The same as the audio's: googlevideo's ways of refusing a URL. */
     private val REFUSAL_CODES = setOf(403, 404, 410)

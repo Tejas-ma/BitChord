@@ -27,9 +27,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.lansync.LanSyncPeer
+import com.music.bitchord.lansync.LanSyncPairingState
 import com.music.bitchord.lansync.LanSyncReceived
 import com.music.bitchord.lansync.LanSyncReceiver
 import com.music.bitchord.lansync.LanSyncState
+import com.music.bitchord.lansync.LanSyncTokenStore
 import java.net.InetAddress
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -81,6 +83,13 @@ internal object DesktopLanSync {
 
     val connected: StateFlow<Boolean> = _connected.asStateFlow()
 
+    private val _pairing = MutableStateFlow(LanSyncPairingState.NONE)
+    /** Pairing door state of the followed host: ask for a code, wait, or refused. */
+    val pairing: StateFlow<LanSyncPairingState> = _pairing.asStateFlow()
+
+    private val _pairingError = MutableStateFlow<String?>(null)
+    val pairingError: StateFlow<String?> = _pairingError.asStateFlow()
+
     private var receiver: LanSyncReceiver? = null
     private var collectors: List<Job> = emptyList()
     private var watcher: Job? = null
@@ -95,14 +104,10 @@ internal object DesktopLanSync {
      * the signed-in account changes — signing out stops advertising, signing in starts
      * discovering again, which is what "enabled automatically upon sign-in" means.
      */
-    fun apply(enabled: Boolean, accountHash: String?) {
+    fun apply(enabled: Boolean, accountHash: String? = null) {
         stop()
         if (!enabled) {
             _status.value = DesktopLanSyncStatus.OFF
-            return
-        }
-        if (accountHash.isNullOrBlank()) {
-            _status.value = DesktopLanSyncStatus.SIGNED_OUT
             return
         }
         val created = LanSyncReceiver(
@@ -110,6 +115,7 @@ internal object DesktopLanSync {
             deviceId = deviceId(),
             deviceName = deviceName(),
             scope = scope,
+            tokenStore = tokenStore,
         )
         receiver = created
         _status.value = DesktopLanSyncStatus.SEARCHING
@@ -134,20 +140,42 @@ internal object DesktopLanSync {
                     }
                 }
             },
+            scope.launch {
+                created.pairing.collect { pairing ->
+                    _pairing.value = pairing
+                    if (pairing == LanSyncPairingState.CODE_REQUIRED || pairing == LanSyncPairingState.DENIED) {
+                        _status.value = DesktopLanSyncStatus.PAIRING
+                    }
+                }
+            },
+            scope.launch { created.pairingError.collect { _pairingError.value = it } },
         )
-        // Automatic pairing: a host on this account turns up and is followed without
-        // anyone picking it, unless one is already being followed.
+        // Auto-follow an already approved host when it appears; a new host waits for
+        // the user to enter its code.
         watcher = scope.launch {
             created.peers.collect { peers ->
                 _peers.value = peers
-                if (created.followed == null && peers.isNotEmpty()) {
+                if (created.followed == null && peers.isNotEmpty() && tokenStore.tokenFor(peers.first().id) != null) {
                     created.connect(peers.first())
                 }
             }
         }
     }
 
-    fun follow(peer: LanSyncPeer) = receiver?.connect(peer)
+    fun follow(peer: LanSyncPeer) {
+        _pairingError.value = null
+        receiver?.connect(peer)
+    }
+
+    /** Adds a host by IP and port when multicast discovery is not available. */
+    fun addManual(host: String, port: Int, name: String = "BitChord"): LanSyncPeer? =
+        receiver?.addManualPeer(host, port, name)
+
+    /** Tries the short code the host shows; the host must approve this desktop. */
+    fun pair(peer: LanSyncPeer, code: String) {
+        _pairingError.value = null
+        receiver?.pair(peer, code)
+    }
 
     fun forget() = receiver?.disconnect()
 
@@ -160,6 +188,14 @@ internal object DesktopLanSync {
     /** Asks the followed device for playback, so it can move here. */
     suspend fun requestHandoff(peer: LanSyncPeer? = null): LanSyncState? = receiver?.requestHandoff(peer)
 
+    private val tokenStore = object : LanSyncTokenStore {
+        private fun key(hostId: String) = "lan_sync_token_$hostId"
+        override fun tokenFor(hostId: String): String? =
+            persistence.string(key(hostId), "").takeIf { it.isNotBlank() }
+        override fun saveToken(hostId: String, token: String) = persistence.saveString(key(hostId), token)
+        override fun clearToken(hostId: String) = persistence.saveString(key(hostId), "")
+    }
+
     fun stop() {
         collectors.forEach { it.cancel() }
         collectors = emptyList()
@@ -170,6 +206,8 @@ internal object DesktopLanSync {
         _peers.value = emptyList()
         _state.value = null
         _connected.value = false
+        _pairing.value = LanSyncPairingState.NONE
+        _pairingError.value = null
     }
 
     /** A stable id per machine, so two desktops are not the same device to a host. */
@@ -194,11 +232,14 @@ internal enum class DesktopLanSyncStatus {
     /** The setting is off. */
     OFF,
 
-    /** On, but nobody is signed in here, so there is no account to pair with. */
+    /** Kept for old callers; LAN sync no longer requires sign-in. */
     SIGNED_OUT,
 
-    /** Signed in, watching the Wi-Fi for another BitChord on this account. */
+    /** Watching the Wi-Fi (or manual address) for another BitChord. */
     SEARCHING,
+
+    /** A host was found; enter its short code or wait for approval on the host. */
+    PAIRING,
 
     /** Connected to one: its queue, track and position are being followed. */
     FOLLOWING,
@@ -224,7 +265,7 @@ internal fun DesktopLanSyncBanner(modifier: Modifier = Modifier) {
             delay(500)
         }
     }
-    val position = if (received?.live == true) session.positionAt(now) else received?.positionAtReceivedMs ?: session.positionMs
+    val position = if (received?.live == true) received?.positionNow(System.nanoTime()) ?: session.positionMs else received?.positionAtReceivedMs ?: session.positionMs
     val duration = song?.durationMs ?: 0L
 
     Row(

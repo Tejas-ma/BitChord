@@ -332,4 +332,8 @@
     <string name="library_sort_alphabetical_desc">알파벳순(Z–A)</string>
     <string name="library_kind_playlist">재생목록</string>
     <string name="library_kind_album">앨범</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
 </resources>

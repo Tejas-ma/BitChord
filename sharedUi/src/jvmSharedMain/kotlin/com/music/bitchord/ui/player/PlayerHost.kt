@@ -59,6 +59,9 @@ interface PlayerHost {
     /** Looks a Canvas up for [song]; null is the normal answer. */
     suspend fun canvasFor(song: Song): CanvasArtwork?
 
+    /** Goes up when the current song's canvas changed in place ("Pick another part"). */
+    val canvasRevision: StateFlow<Int> get() = NeverCanvasRevision
+
     /**
      * Where [song]'s best part starts, in ms: the stretch listeners replay most,
      * or failing that its chorus. Null when neither is known — a guess is not
@@ -208,6 +211,7 @@ private val DefaultVideoAspect = MutableStateFlow(16f / 9f)
 
 private val NoVideoQuality = MutableStateFlow(MusicVideoQualityUi())
 private val NeverVideoUnavailable = MutableStateFlow(false)
+private val NeverCanvasRevision = MutableStateFlow(0)
 
 /** What the video quality box draws — the web player's VideoQuality, by the same rules. */
 data class MusicVideoQualityUi(

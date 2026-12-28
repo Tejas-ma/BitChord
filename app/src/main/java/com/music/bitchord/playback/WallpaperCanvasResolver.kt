@@ -32,6 +32,7 @@ internal class WallpaperCanvasResolver(
     private val timeoutMs: Long = 30_000L,
     private val waitLogsMs: List<Long> = listOf(10_000L, 20_000L),
     private val scheme: (String) -> String = ::wallpaperScheme,
+    private val status: (LiveCoverStatus) -> Unit = {},
 ) {
     private val lock = Any()
     private var job: Job? = null
@@ -62,6 +63,13 @@ internal class WallpaperCanvasResolver(
                 jobSongId = null
             }
             publish(null)
+            status(
+                when (blocked) {
+                    "off" -> LiveCoverStatus.OFF
+                    "lyrics" -> LiveCoverStatus.LYRICS
+                    else -> LiveCoverStatus.NO_CLIP
+                },
+            )
             logNoCanvas(videoId, blocked)
             return
         }
@@ -72,6 +80,7 @@ internal class WallpaperCanvasResolver(
                 jobSongId = null
             }
             publish(null)
+            status(LiveCoverStatus.NO_CLIP)
             logNoCanvas(null, "none")
             return
         }
@@ -125,9 +134,11 @@ internal class WallpaperCanvasResolver(
         val known = cached(song)
         if (known == null && !networkAllowed()) {
             publish(null)
+            status(LiveCoverStatus.MOBILE_BLOCKED)
             logNoCanvas(videoId, "offline")
             return
         }
+        status(LiveCoverStatus.LOADING)
         var answered = true
         val result = if (known != null) {
             CanvasResult(known)
@@ -148,6 +159,7 @@ internal class WallpaperCanvasResolver(
         val url = found?.let(::clipUrl)
         if (found == null || url == null) {
             publish(null)
+            status(if (result.miss == YoutubeHighlightCanvas.Miss.BLOCKED) LiveCoverStatus.MOBILE_BLOCKED else LiveCoverStatus.NO_CLIP)
             val reason = when {
                 !answered -> "timeout"
                 result.miss == YoutubeHighlightCanvas.Miss.STILL -> "still"

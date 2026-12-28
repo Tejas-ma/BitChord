@@ -117,9 +117,9 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainWidth
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
@@ -3522,7 +3522,9 @@ internal fun VideoLyricsOverlay(
     val synced = remember(lines) { lines.any { it.timeMs > 0L } }
     if (!synced) return
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val isTablet = LocalConfiguration.current.screenWidthDp >= 600
+    val isTablet = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp() >= 600.dp
+    }
     val clock = rememberLyricClock(trackKey, playhead, isPlaying)
     val slots = remember(lines) { videoLyricSlots(lines) }
     var sheetOpen by remember(trackKey) { mutableStateOf(false) }

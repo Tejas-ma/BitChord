@@ -392,6 +392,13 @@ class BitChordLiveWallpaperService : WallpaperService() {
                         LiveWallpaperBridge.animated.value = live && animated && !lyrics
                         LiveWallpaperBridge.lyrics.value = live && lyrics
                         LiveWallpaperBridge.offsetMs.value = AppSettings.lyricsOffsetMs.value
+                        if (!live || !animated || lyrics) {
+                            LiveWallpaperBridge.coverStatus.value = if (live && lyrics) {
+                                LiveCoverStatus.LYRICS
+                            } else {
+                                LiveCoverStatus.OFF
+                            }
+                        }
                         if (!live) {
                             LiveWallpaperBridge.playing.value = false
                             LiveWallpaperBridge.line.value = null
@@ -496,13 +503,20 @@ class BitChordLiveWallpaperService : WallpaperService() {
 
         override fun onSurfaceCreated(holder: android.view.SurfaceHolder) {
             super.onSurfaceCreated(holder)
+            // The new surface has no size until onSurfaceChanged: never lock a
+            // Canvas or start EGL with the old size still stored.
+            width = 0
+            height = 0
+            stillWidth = 0
+            stillHeight = 0
             glStartFailedForSurface = false
             surfaceUsedCanvas = false
             frameBitmap = null
             frameCanvas = null
-            // Always let GL take a fresh surface before any Canvas can lock it.
+            if (videoActive) exitVideo(drawStill = false)
+            // Always let GL take a fresh surface before any Canvas can lock it;
+            // the draw waits for onSurfaceChanged's real size.
             syncVideo()
-            if (!videoActive) drawFrame()
         }
 
         override fun onSurfaceChanged(
@@ -759,6 +773,7 @@ class BitChordLiveWallpaperService : WallpaperService() {
                         LOG_TAG,
                         "wallpaper: first frame ${(System.nanoTime() - asked) / 1_000_000} ms",
                     )
+                    LiveWallpaperBridge.coverStatus.value = LiveCoverStatus.PLAYING
                     drawGl(force = false)
                 }
 
@@ -770,6 +785,7 @@ class BitChordLiveWallpaperService : WallpaperService() {
                     // Canvas, which EGL could then never reclaim.
                     videoFailedUrl = failed
                     videoUrl = null
+                    LiveWallpaperBridge.coverStatus.value = LiveCoverStatus.PLAYER_ERROR
                     videoPlayer?.playWhenReady = false
                     runCatching { videoPlayer?.stop() }
                     videoRenderer?.setVideoVisible(false)
@@ -849,11 +865,16 @@ class BitChordLiveWallpaperService : WallpaperService() {
 
         /** The lyric strip for video mode, or null when live lyrics is off. */
         private fun drawFrame() {
+            if (!visible || width <= 0 || height <= 0) return
             if (videoActive) {
                 drawGl(force = true)
                 if (!ticking && visible && LiveWallpaperBridge.playing.value && needsFrames()) start()
                 return
             }
+            // Animated mode belongs to GL. Locking a Canvas here would keep the
+            // CPU producer connected and stop OpenGL taking the surface; only
+            // a surface where GL already failed falls back to Canvas.
+            if (LiveWallpaperBridge.animated.value && !glStartFailedForSurface) return
             var canvas: Canvas? = null
             try {
                 canvas = lockSurface() ?: return

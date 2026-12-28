@@ -1,8 +1,12 @@
 package com.music.bitchord.data.canvas.store
 
+import com.music.bitchord.data.canvas.prism.ClipLimits
 import com.music.bitchord.data.canvas.prism.ClipRow
 import com.music.bitchord.data.canvas.prism.NoClip
 import com.music.bitchord.data.canvas.prism.otherParts
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -98,12 +102,91 @@ class ClipRepository(
          * their own `sidx`, so a player can seek and loop them by itself.
          */
         const val INDEX_VERSION = 3
+
+        /** "Pick another part" shows the part playing and up to this many others. */
+        const val MAX_OTHER_PARTS = 4
     }
 
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
     private val indexFile = File(dir, "index.json")
     private val entries = ConcurrentHashMap<String, Entry>()
     private val lock = Any()
+
+    private val _changes = MutableStateFlow(0)
+
+    /** Goes up when the listener changes a song's clip here ("Pick another part"). */
+    val changes: StateFlow<Int> = _changes.asStateFlow()
+
+    private fun bump() {
+        while (true) {
+            val current = _changes.value
+            if (_changes.compareAndSet(current, current + 1)) return
+        }
+    }
+
+    /**
+     * The song's loop as "Pick another part" shows it: the part playing first,
+     * then the other good ones. Null when no loop is stored for [videoId], or
+     * the loop did not come from a video (a catalogue track's still cover).
+     */
+    data class Parts(val videoId: String, val current: Long, val others: List<Long>) {
+        val all: List<Long> get() = listOf(current) + others
+    }
+
+    fun parts(songId: String): Parts? = synchronized(lock) {
+        val entry = entries[songId] ?: return null
+        if (!entry.found) return null
+        val video = entry.clipVideoId ?: return null
+        Parts(
+            videoId = video,
+            current = entry.startMs,
+            others = entry.windows.split(',')
+                .mapNotNull { it.trim().toLongOrNull() }
+                .filter { it != entry.startMs }
+                .distinct()
+                .take(MAX_OTHER_PARTS),
+        )
+    }
+
+    /**
+     * "Pick another part": the loop becomes [ClipLimits.PICK_LENGTH_MS] from
+     * [startMs] of the same video, chosen by the listener. A new automatic
+     * search never replaces it ([Entry.picked]), and the choice is written to
+     * the same index as the rest of the clip, so it survives app restarts.
+     *
+     * The part playing before takes the picked one's place among the others,
+     * so the listener can go back to it. False when the song has no loop.
+     */
+    fun pickPart(songId: String, startMs: Long): Boolean = synchronized(lock) {
+        val entry = entries[songId] ?: return false
+        if (!entry.found || entry.clipVideoId == null || startMs < 0) return false
+        if (startMs == entry.startMs) {
+            if (!entry.picked) {
+                entries[songId] = entry.copy(picked = true)
+                persistLocked()
+                bump()
+            }
+            return true
+        }
+        val oldParts = entry.windows.split(',').mapNotNull { it.trim().toLongOrNull() }
+        val others = if (startMs in oldParts) {
+            oldParts.map { if (it == startMs) entry.startMs else it }
+        } else {
+            listOf(entry.startMs) + oldParts
+        }.filter { it != startMs }.distinct()
+        entries[songId] = entry.copy(
+            startMs = startMs,
+            endMs = startMs + ClipLimits.PICK_LENGTH_MS,
+            refined = false,
+            picked = true,
+            windows = others.joinToString(","),
+            crops = "",
+            why = null,
+        )
+        persistLocked()
+        bump()
+        return true
+    }
 
     init {
         runCatching { dir.mkdirs() }
@@ -158,6 +241,9 @@ class ClipRepository(
     /** Remembers a row the Prism finder produced (a loop, or why there is none). */
     fun putRow(row: ClipRow, file: File? = null, now: Long = row.checkedAt) = synchronized(lock) {
         val old = entries[row.songId]
+        // A part the listener picked is final until they pick another one: an
+        // automatic search or recheck must not replace it, even if it fails.
+        if (old?.picked == true && !row.picked) return@synchronized
         entries[row.songId] = Entry(
             videoId = row.songId,
             clipVideoId = row.videoId,

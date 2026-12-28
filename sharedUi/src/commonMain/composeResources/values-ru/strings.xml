@@ -331,4 +331,8 @@
     <string name="library_sort_alphabetical_desc">Алфавитный (Z – A)</string>
     <string name="library_kind_playlist">Плейлист</string>
     <string name="library_kind_album">Альбом</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
 </resources>

@@ -8499,6 +8499,7 @@ class PlaybackService : MediaLibraryService() {
             },
             log = { line -> DebugLog.d(WALLPAPER_LOG_TAG, line) },
             timeoutMs = WALLPAPER_CANVAS_TIMEOUT_MS,
+            status = { LiveWallpaperBridge.coverStatus.value = it },
         )
     }
 

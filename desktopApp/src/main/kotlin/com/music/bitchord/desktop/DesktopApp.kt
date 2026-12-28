@@ -58,6 +58,7 @@ import com.music.bitchord.ui.player.LyricsSidePanel
 import com.music.bitchord.ui.player.NowPlayingScreen
 import com.music.bitchord.ui.player.QueueSidePanel
 import com.music.bitchord.lansync.LanSyncIdentity
+import com.music.bitchord.lansync.LanSyncPairingState
 import com.music.bitchord.ui.palette.CommandPalette
 import com.music.bitchord.ui.palette.CommandPaletteItem
 import com.music.bitchord.data.search.UnifiedSearchBatch
@@ -7676,12 +7677,75 @@ private fun DesktopSettingsScreen(
                                 DesktopStrings["lan_sync_searching", "Looking for another signed-in BitChord on this Wi-Fi"]
                             DesktopLanSyncStatus.FOLLOWING ->
                                 DesktopStrings["lan_sync_following", "Following another signed-in BitChord on this Wi-Fi"]
+                            DesktopLanSyncStatus.PAIRING ->
+                                DesktopStrings["lan_sync_pairing", "A device was found. Enter the code it shows, then approve this desktop on that device"]
                             DesktopLanSyncStatus.REFUSED ->
-                                DesktopStrings["lan_sync_refused", "A device was found, but it is signed into another account"]
+                                DesktopStrings["lan_sync_refused", "A device refused this desktop. Enter its code again to pair"]
                         },
                         lanSyncEnabled,
                         onLanSyncEnabledChange,
                     )
+                    if (lanSyncEnabled) {
+                        val lanPeers by DesktopLanSync.peers.collectAsState()
+                        val lanPairing by DesktopLanSync.pairing.collectAsState()
+                        val lanPairError by DesktopLanSync.pairingError.collectAsState()
+                        var code by remember { mutableStateOf("") }
+                        var manualHost by remember { mutableStateOf("") }
+                        var manualPort by remember { mutableStateOf("47600") }
+                        val peer = lanPeers.firstOrNull()
+                        if (peer != null) {
+                            Text(
+                                "Found: ${peer.name} (${peer.host}:${peer.port})",
+                                color = DesktopSecondary,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    value = code,
+                                    onValueChange = { code = it.filter(Char::isDigit).take(6) },
+                                    label = { Text("Host code") },
+                                    singleLine = true,
+                                    modifier = Modifier.width(150.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Button(
+                                    onClick = { DesktopLanSync.pair(peer, code) },
+                                    enabled = code.length == 6,
+                                ) { Text("Pair") }
+                            }
+                            when (lanPairing) {
+                                LanSyncPairingState.PENDING -> Text("Waiting for approval on ${peer.name}…", color = DesktopSecondary, style = MaterialTheme.typography.bodySmall)
+                                LanSyncPairingState.CODE_REQUIRED -> Text("Enter the code shown on ${peer.name}.", color = DesktopSecondary, style = MaterialTheme.typography.bodySmall)
+                                LanSyncPairingState.DENIED -> Text("Refused: ${lanPairError ?: "try again"}.", color = DesktopSecondary, style = MaterialTheme.typography.bodySmall)
+                                else -> Unit
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = manualHost,
+                                onValueChange = { manualHost = it },
+                                label = { Text("Host IP") },
+                                singleLine = true,
+                                modifier = Modifier.width(180.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            OutlinedTextField(
+                                value = manualPort,
+                                onValueChange = { manualPort = it.filter(Char::isDigit).take(5) },
+                                label = { Text("Port") },
+                                singleLine = true,
+                                modifier = Modifier.width(100.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Button(
+                                onClick = {
+                                    val added = DesktopLanSync.addManual(manualHost, manualPort.toIntOrNull() ?: 47600)
+                                    if (added != null) DesktopLanSync.follow(added)
+                                },
+                                enabled = manualHost.isNotBlank(),
+                            ) { Text("Add host") }
+                        }
+                    }
                 }
             }
             if (section == DesktopSettingsSection.AUDIO_OUTPUT) item {

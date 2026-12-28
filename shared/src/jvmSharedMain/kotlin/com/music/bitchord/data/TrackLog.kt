@@ -248,6 +248,22 @@ object TrackLog {
             "\n"
     }
 
+    /**
+     * Everything held, for the Settings "Copy log" row where no single track is
+     * selected. Same header facts and redaction as [forTrack].
+     */
+    suspend fun all(stats: NerdStats.Snapshot? = null): String = withContext(Dispatchers.Default) {
+        val held = synchronized(lines) { lines.toList() }
+        buildString {
+            appendLine("BitChord log — all tracks")
+            appendLine("playing: ${stats.describe()}")
+            sourcesLine()?.let(::appendLine)
+            appendLine("lines: ${held.size}")
+            headerLines().forEach(::appendLine)
+            held.forEach { appendLine("${CLOCK.format(Date(it.at))} ${it.level} ${it.text}") }
+        } + "\n"
+    }
+
     // ── The part that isn't the log ─────────────────────────────────────────
 
     /**

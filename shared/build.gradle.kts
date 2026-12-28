@@ -88,6 +88,9 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation("com.squareup.okhttp3:mockwebserver:5.3.2")
+            // NewPipe is compileOnly for the applications, which ship its runtime
+            // jar themselves; the JVM tests need it too for media request checks.
+            implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.26.3")
         }
         if (appleHost) {
             tvosMain.dependencies {

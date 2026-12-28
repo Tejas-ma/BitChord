@@ -90,6 +90,25 @@ object YoutubeHighlightCanvas {
     val clipReady: SharedFlow<String> = clipReadyFlow.asSharedFlow()
 
     private var repository: ClipRepository? = null
+
+    /** "Pick another part" for [songId], or null when no loop from a video is stored. */
+    fun parts(songId: String): ClipRepository.Parts? = repository?.parts(songId)
+
+    /**
+     * Makes [startMs] the current part of [songId]'s loop. The choice is stored
+     * in the clip index, so it survives app restarts, and `clipReady` wakes the
+     * live wallpaper so it fetches and shows the picked part.
+     */
+    fun pickPart(songId: String, startMs: Long): Boolean {
+        val ok = repository?.pickPart(songId, startMs) ?: return false
+        if (ok) {
+            // Forget the old clip answer before waking the wallpaper, or it could
+            // read the previous part from the cache and publish that again.
+            CanvasRepository.invalidateSong(songId)
+            clipReadyFlow.tryEmit(songId)
+        }
+        return ok
+    }
     private var loop: com.music.bitchord.data.canvas.HighlightLoop? = null
     private var appContext: Context? = null
 

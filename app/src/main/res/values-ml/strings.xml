@@ -1724,4 +1724,23 @@
     <string name="karaoke_reason_too_slow_untimed">പ്ലേബാക്ക് നിലനിർത്താൻ വളരെ മന്ദഗതിയിലാണ്</string>
     <string name="connect_download_pc">പിസിക്കായി ബിറ്റ്‌ചോർഡ് ഡൗൺലോഡ് ചെയ്യുക</string>
     <string name="connect_download_pc_subtitle">ഡെസ്ക്ടോപ്പ് ആപ്പ്, GitHub-ൽ സൗജന്യം</string>
+    <string name="live_cover_status">Live cover status</string>
+    <string name="live_cover_status_off">Setting off</string>
+    <string name="live_cover_status_mobile_blocked">Mobile data blocked</string>
+    <string name="live_cover_status_loading">Looking for a clip…</string>
+    <string name="live_cover_status_playing">Playing animated cover</string>
+    <string name="live_cover_status_lyrics">Live lyrics is on — animated cover is paused</string>
+    <string name="live_cover_status_no_clip">No clip found for this song</string>
+    <string name="live_cover_status_player_error">Player error — showing the still cover</string>
+    <string name="pick_another_part">Pick another part</string>
+    <string name="pick_another_part_unavailable">No other parts are available for this canvas.</string>
+    <string name="copy_log_subtitle">Copy all recent app log lines to the clipboard</string>
+    <string name="lan_sync_pairing_code">Pairing code</string>
+    <string name="lan_sync_pairing_code_subtitle">Type this code on the other device. Approve it below when it asks.</string>
+    <string name="lan_sync_pending_devices">Waiting for approval</string>
+    <string name="lan_sync_approve">Approve</string>
+    <string name="lan_sync_deny">Deny</string>
+    <string name="lan_sync_approved_devices">Approved devices</string>
+    <string name="lan_sync_remove">Remove</string>
+    <string name="lan_sync_manual_hint">Or add this IP and port on the other device.</string>
 </resources>

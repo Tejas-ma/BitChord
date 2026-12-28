@@ -585,6 +585,14 @@
     <string name="live_media_cover_wallpaper_active_subtitle">BitChord is your live wallpaper. Tap to change it or apply it to another screen.</string>
     <string name="live_media_cover_restricted" translatable="false">Lock screen restricted</string>
     <string name="live_media_cover_restricted_subtitle" translatable="false">This device does not let apps change the lock-screen wallpaper. Live media cover still follows the track in the player, but the system will not show it on your lock screen.</string>
+    <string name="live_cover_status">Live cover status</string>
+    <string name="live_cover_status_off">Setting off</string>
+    <string name="live_cover_status_mobile_blocked">Mobile data blocked</string>
+    <string name="live_cover_status_loading">Looking for a clip…</string>
+    <string name="live_cover_status_playing">Playing animated cover</string>
+    <string name="live_cover_status_lyrics">Live lyrics is on — animated cover is paused</string>
+    <string name="live_cover_status_no_clip">No clip found for this song</string>
+    <string name="live_cover_status_player_error">Player error — showing the still cover</string>
     <string name="show_total_duration">Show total duration</string>
     <string name="show_total_duration_subtitle">Shows the song\'s full length instead of the time remaining</string>
     <string name="animated_cover_art_subtitle">Plays the looping video some releases ship instead of a still sleeve</string>
@@ -635,6 +643,8 @@
     <string name="connect_account_first">Connect an account first</string>
     <string name="connected_presence_off">Connected, presence off</string>
     <string name="copy_log">Copy log</string>
+    <string name="pick_another_part">Pick another part</string>
+    <string name="pick_another_part_unavailable">No other parts are available for this canvas.</string>
     <string name="couldnt_find">Couldn\'t find %1$s</string>
     <string name="couldnt_open_link">Couldn\'t open that link</string>
     <string name="create_playlist">Create playlist</string>
@@ -1171,7 +1181,7 @@
     <string name="listen_together">Listen together</string>
     <string name="listen_together_subtitle">Share a code and play the same music, in time</string>
     <string name="lan_sync">LAN Playback &amp; Queue Sync</string>
-    <string name="lan_sync_subtitle">Follow your other signed-in devices on this Wi-Fi, no pairing</string>
+    <string name="lan_sync_subtitle">Pair with any device on this Wi-Fi or hotspot using a short code</string>
     <string name="listen_together_in_party">In a party · %1$s</string>
     <string name="listen_together_sign_in_footer">Listening together needs an account, so everyone in the party can see who else is in it.</string>
     <string name="listen_together_server">Party server</string>
@@ -1918,4 +1928,13 @@
     <string name="shared_artwork_approve_target_subtitle" translatable="false">Approves the com.example.wallpaper app. It must also be signed with the same key and hold com.example.permission.TRACK.</string>
     <string name="connect_download_pc">Download BitChord for PC</string>
     <string name="connect_download_pc_subtitle">The desktop app, free on GitHub</string>
+    <string name="copy_log_subtitle">Copy all recent app log lines to the clipboard</string>
+    <string name="lan_sync_pairing_code">Pairing code</string>
+    <string name="lan_sync_pairing_code_subtitle">Type this code on the other device. Approve it below when it asks.</string>
+    <string name="lan_sync_pending_devices">Waiting for approval</string>
+    <string name="lan_sync_approve">Approve</string>
+    <string name="lan_sync_deny">Deny</string>
+    <string name="lan_sync_approved_devices">Approved devices</string>
+    <string name="lan_sync_remove">Remove</string>
+    <string name="lan_sync_manual_hint">Or add this IP and port on the other device.</string>
 </resources>
