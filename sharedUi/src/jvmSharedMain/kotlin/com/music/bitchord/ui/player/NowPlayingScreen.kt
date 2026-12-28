@@ -2442,6 +2442,7 @@ fun NowPlayingScreen(
                     onRenderedChanged = { videoRendered = it },
                     onExitFullscreen = exitFullscreen,
                     onOpenQuality = { showVideoQuality = true },
+                    onOpenMenu = onOpenMenu,
                     onSeekDoubleTap = seekByDoubleTap,
                     lyrics = lyrics.orEmpty(),
                     lyricsSubLines = lyricsTranslation.subLines,

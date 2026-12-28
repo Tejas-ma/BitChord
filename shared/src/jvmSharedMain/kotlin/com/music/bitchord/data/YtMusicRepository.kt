@@ -3,6 +3,7 @@ package com.music.bitchord.data
 import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.innertube.Innertube
 import com.music.bitchord.data.innertube.InnertubeParser
+import com.music.bitchord.data.innertube.MusicVideoMatch
 import com.music.bitchord.data.model.Account
 import com.music.bitchord.data.model.AccountChannel
 import com.music.bitchord.data.model.isExactArtistMatch
@@ -537,6 +538,29 @@ object YtMusicRepository {
         if (song.isVideo) return null
         videoVersionCache[song.videoId]?.let { return it }
         return videoResolves.run(song.videoId) { resolveVideoNow(song) }
+    }
+
+    /**
+     * Other videos for the song, for the player's "Choose another video" sheet:
+     * YouTube's own pick and other official uploads first, then the search
+     * results in their order. The currently playing upload is always included
+     * so the sheet can mark it. A failed search is returned as a failure so
+     * the caller can say why while the current video keeps playing.
+     */
+    suspend fun musicVideoChoices(song: Song): Result<List<Song>> {
+        if (song.title.isBlank() || song.artist.isBlank()) return Result.success(listOf(song))
+        val query = "${song.title} ${song.artist}".trim()
+        return search(query, SearchFilter.VIDEOS).map { rows ->
+            val found = rows.filterIsInstance<SearchResult.Track>().map { it.song }
+                .filter { it.videoId.isNotBlank() }
+            val all = (listOf(song) + found).distinctBy { it.videoId }.take(12)
+            val preferred = MusicVideoMatch.pick(song, all)
+            all.sortedWith(
+                compareByDescending<Song> { it.videoId == preferred }
+                    .thenByDescending { MusicVideoMatch.isOfficial(song, it) }
+                    .thenBy { if (MusicVideoMatch.otherTake(it.title)) 1 else 0 },
+            )
+        }
     }
 
     private suspend fun resolveVideoNow(song: Song): Song? {

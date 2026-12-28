@@ -424,6 +424,30 @@ object MusicVideoEngine {
     }
 
     /**
+     * Checks that [videoId] has a picture that can be played here before the
+     * listener switches to it. Returns null when it can play, or the reason
+     * to show while the current video stays on screen. A working stream is
+     * kept so the switch loads it at once.
+     */
+    suspend fun checkPlayable(videoId: String): String? {
+        if (videoId.isBlank()) return "No video id"
+        val cap = capFor(videoId)
+        return try {
+            val stream = cachedStream(videoId, cap)
+                ?: resolve(videoId, cap)?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
+            when {
+                stream == null -> "This video has no picture"
+                stream.aspect < MIN_VIDEO_ASPECT -> "This video has no picture"
+                else -> null
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+        }
+    }
+
+    /**
      * Ask for the picture again after "Video unavailable": clears the failed
      * verdict and refetches a fresh stream URL, keeping the audio untouched.
      */

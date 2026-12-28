@@ -2042,4 +2042,11 @@
     <string name="lan_sync_approved_devices">Approved devices</string>
     <string name="lan_sync_remove">Remove</string>
     <string name="lan_sync_manual_hint">Or add this IP and port on the other device.</string>
+    <string name="choose_another_video">Choose another video</string>
+    <string name="choose_another_video_failed">Could not play this video: %1$s</string>
+    <string name="choose_another_video_load_failed">Could not load videos: %1$s</string>
+    <string name="choose_another_video_default">Default video</string>
+    <string name="choose_another_video_current">Current video</string>
+    <string name="choose_another_video_unavailable">No other videos are available for this song.</string>
+    <string name="choose_another_video_official">Official</string>
 </resources>

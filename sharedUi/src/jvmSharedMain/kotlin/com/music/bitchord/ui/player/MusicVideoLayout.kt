@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.height
@@ -35,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.music.bitchord.sharedui.resources.more
 import com.music.bitchord.sharedui.resources.retry
 import com.music.bitchord.sharedui.resources.video_unavailable
 import androidx.compose.material3.MaterialTheme
@@ -91,6 +93,8 @@ internal fun FullscreenVideoPlayer(
     rendered: Boolean,
     onExitFullscreen: () -> Unit,
     onOpenQuality: () -> Unit,
+    /** Opens the song's ⋮ menu, as the portrait and landscape players do. */
+    onOpenMenu: (() -> Unit)? = null,
     onSeekDoubleTap: (Boolean) -> Unit = {},
     scrubber: @Composable () -> Unit,
     transport: @Composable () -> Unit,
@@ -217,7 +221,12 @@ internal fun FullscreenVideoPlayer(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    VideoCornerControls(fullscreen = true, onToggleFullscreen = onExitFullscreen, onOpenQuality = onOpenQuality)
+                    VideoCornerControls(
+                        fullscreen = true,
+                        onToggleFullscreen = onExitFullscreen,
+                        onOpenQuality = onOpenQuality,
+                        onOpenMenu = onOpenMenu,
+                    )
                 }
                 Box(
                     Modifier
@@ -302,6 +311,7 @@ internal fun VideoCornerControls(
     fullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     onOpenQuality: () -> Unit,
+    onOpenMenu: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -309,6 +319,23 @@ internal fun VideoCornerControls(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (onOpenMenu != null) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.Black.copy(alpha = 0.38f))
+                    .clickable(onClick = onOpenMenu),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreHoriz,
+                    contentDescription = stringResource(Res.string.more),
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
         VideoQualityBox(onClick = onOpenQuality)
         Box(
             modifier = Modifier

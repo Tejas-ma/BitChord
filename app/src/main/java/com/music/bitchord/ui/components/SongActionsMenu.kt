@@ -177,6 +177,11 @@ fun SongActionsMenu(
      * track has a canvas loop cut from a music video.
      */
     onPickCanvasPart: (() -> Unit)? = null,
+    /**
+     * Opens "Choose another video" while a music video is playing. Takes
+     * the place of [onPickCanvasPart] for that track.
+     */
+    onChooseAnotherVideo: (() -> Unit)? = null,
     /** Opens the timing control offered only by the main player's menu. */
     onLyricsOffset: (() -> Unit)? = null,
     /**
@@ -399,7 +404,9 @@ fun SongActionsMenu(
 
         // The player's own: about the track playing right now rather than
         // about the song as a thing in a library.
-        if (showSleepTimer || onLyricsOffset != null || onAutomixOverview != null || onPickCanvasPart != null) {
+        if (showSleepTimer || onLyricsOffset != null || onAutomixOverview != null ||
+            onPickCanvasPart != null || onChooseAnotherVideo != null
+        ) {
             if (startsGroup()) IosMenuSeparator()
             if (showSleepTimer) {
                 ActionRow(
@@ -430,9 +437,17 @@ fun SongActionsMenu(
                     onClick = it,
                 )
             }
-            // Last: change the part of the video canvas that plays, without
-            // restarting the song. Copy log now lives in Settings.
-            onPickCanvasPart?.let {
+            // Last: while a music video plays, choose another upload for it;
+            // otherwise change the part of the video canvas that plays. Copy
+            // log now lives in Settings.
+            if (onChooseAnotherVideo != null) {
+                ActionRow(
+                    SfIcons.Video,
+                    stringResource(R.string.choose_another_video),
+                    accent = palette.accent,
+                    onClick = onChooseAnotherVideo,
+                )
+            } else onPickCanvasPart?.let {
                 ActionRow(
                     SfIcons.Video,
                     stringResource(R.string.pick_another_part),

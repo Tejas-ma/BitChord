@@ -3018,11 +3018,18 @@ class PlaybackService : MediaLibraryService() {
 
         val sourceSong = currentItem.toSong()
         val targetSong = targetMediaItem.toSong()
+        // Another upload of the same song's music video keeps the song and
+        // its place in the queue; it is not the audio/video version pair, so
+        // there is nothing to time-map or measure. The playhead stays where it is.
+        val alternateVideo = sourceSong.isVideo && targetSong.isVideo &&
+            sourceSong.videoId != targetSong.videoId &&
+            sourceSong.title.equals(targetSong.title, ignoreCase = true) &&
+            sourceSong.artist.equals(targetSong.artist, ignoreCase = true)
         // YouTube's own map for an officially paired cut, which needs nothing
         // fetched or measured — so it is used whether or not smart alignment
         // is on, and the measurement is skipped.
-        val officialMap = YtMusicRepository.versionTimeMap(sourceSong.videoId, targetSong.videoId)
-        val measureAlignment = officialMap == null && AppSettings.smartVersionAlignment.value
+        val officialMap = if (alternateVideo) null else YtMusicRepository.versionTimeMap(sourceSong.videoId, targetSong.videoId)
+        val measureAlignment = !alternateVideo && officialMap == null && AppSettings.smartVersionAlignment.value
         // The bar's sheen still covers the whole swap — standby buffering and
         // the fade — for a mapped cut. Switching back to the version a switch
         // came from has no resolve in front of it, so without this the only

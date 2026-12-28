@@ -299,6 +299,8 @@ import com.music.bitchord.ui.components.menuAnchor
 import com.music.bitchord.ui.components.IosMenuPopover
 import com.music.bitchord.ui.components.SongActionsMenu
 import com.music.bitchord.ui.components.CanvasPartsSheet
+import com.music.bitchord.ui.components.MusicVideoChoiceSheet
+import com.music.bitchord.data.ChosenMusicVideoStore
 import com.music.bitchord.data.canvas.CanvasRepository
 import com.music.bitchord.data.canvas.YoutubeHighlightCanvas
 import com.music.bitchord.data.canvas.store.ClipRepository
@@ -916,6 +918,7 @@ private fun BitChordApp(
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
     var canvasPartsTarget by remember { mutableStateOf<Song?>(null) }
+    var musicVideoChoiceTarget by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
     /**
      * Whether the track menu that is up was opened from the player.
@@ -1906,7 +1909,14 @@ private fun BitChordApp(
         if (pauseWhileResolving) c.pause()
         try {
             TrackLog.d("Player", "video switch requested for '${song.title}'", song.videoId)
-            val video = runCatching { YtMusicRepository.resolveVideo(song) }.getOrNull()
+            val resolvedVideo = runCatching { YtMusicRepository.resolveVideo(song) }.getOrNull()
+            // A chosen alternate video for this song comes back with it, so
+            // the listener's pick survives the audio/video switch too.
+            val chosen = ChosenMusicVideoStore.chosenFor(song)
+            val video = resolvedVideo?.let { base ->
+                val alternate = chosen?.chosenVideoId?.takeIf { it != base.videoId && it != chosen.defaultVideoId }
+                if (alternate != null) base.copy(videoId = alternate, isVideo = true, isVideoOrigin = true) else base
+            }
             val stillCurrent = c.currentMediaItemIndex == index &&
                 c.currentMediaItem?.mediaId == song.videoId
 
@@ -5695,6 +5705,18 @@ private fun BitChordApp(
                         canvasPartsTarget = song
                     }
                 },
+                onChooseAnotherVideo = if (
+                    song.isVideo &&
+                    song.localUri == null &&
+                    controller?.currentMediaItem?.mediaId == song.videoId
+                ) {
+                    {
+                        songActions = null
+                        musicVideoChoiceTarget = song
+                    }
+                } else {
+                    null
+                },
                 onLyricsOffset = if (fromPlayer && !fromQueue) {
                     {
                         songActions = null
@@ -5730,6 +5752,47 @@ private fun BitChordApp(
                             CanvasRepository.bumpCanvasRevision()
                         }
                     }
+                },
+            )
+        }
+        musicVideoChoiceTarget?.let { target ->
+            MusicVideoChoiceSheet(
+                song = target,
+                currentVideoId = controller?.currentMediaItem?.mediaId ?: target.videoId,
+                hasOverride = ChosenMusicVideoStore.chosenFor(target) != null,
+                onDismiss = { musicVideoChoiceTarget = null },
+                onPick = pick@{ candidate ->
+                    val c = controller ?: return@pick "Player is not ready"
+                    val current = c.currentMediaItem?.toSong() ?: return@pick "No song is playing"
+                    if (current.videoId != target.videoId) return@pick "Another song started playing"
+                    val entry = ChosenMusicVideoStore.chosenFor(current)
+                    val defaultId = entry?.defaultVideoId
+                        ?: convertedVideoId?.takeIf { convertedFromAudio != null }
+                        ?: current.videoId
+                    val chosenId = candidate?.videoId ?: defaultId
+                    if (chosenId == current.videoId) {
+                        if (candidate == null) ChosenMusicVideoStore.clear(current)
+                        AppSettings.setLyricsOffsetMs(0)
+                        return@pick null
+                    }
+                    val error = withContext(Dispatchers.IO) { MusicVideoEngine.checkPlayable(chosenId) }
+                    if (error != null) return@pick error
+                    if (chosenId == defaultId) ChosenMusicVideoStore.clear(current)
+                    else ChosenMusicVideoStore.remember(current, chosenId, defaultId)
+                    // A different upload has different lyric timing; do not
+                    // carry the old video's manual offset onto it.
+                    AppSettings.setLyricsOffsetMs(0)
+                    val next = current.copy(
+                        videoId = chosenId,
+                        isVideo = true,
+                        isVideoOrigin = true,
+                    )
+                    if (convertedFromAudio != null) {
+                        convertedVideoId = chosenId
+                        optimisticVersionSong = next
+                    }
+                    c.swapToVersion(next)
+                    null
                 },
             )
         }

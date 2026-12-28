@@ -135,7 +135,7 @@ class WallpaperCanvasResolverTest {
         resolver.request(song, null)
         advanceUntilIdle()
         assertEquals(listOf<String?>(null), published)
-        assertEquals(listOf(LiveCoverStatus.NO_CLIP), status)
+        assertEquals(listOf(LiveCoverStatus.LOADING, LiveCoverStatus.NO_CLIP), status)
         scope.cancel()
     }
 
@@ -144,28 +144,40 @@ class WallpaperCanvasResolverTest {
         val scope = workerScope()
         val song = song("songA")
         val status = mutableListOf<LiveCoverStatus?>()
+        var lookups = 0
         val resolver = WallpaperCanvasResolver(
             scope = scope,
             currentSong = { song },
             cached = { null },
             networkAllowed = { true },
-            lookup = { error("should not be called") },
+            lookup = {
+                lookups++
+                CanvasResult(null)
+            },
             lateLookup = { null },
-            publish = { error("should not publish a clip") },
+            publish = { if (it != null) error("should not publish a clip") },
             log = {},
             status = { status += it },
         )
 
         resolver.request(song, "off")
         assertEquals(listOf(LiveCoverStatus.OFF), status)
+        assertEquals(0, lookups)
 
         resolver.request(song, "lyrics")
         assertEquals(listOf(LiveCoverStatus.OFF, LiveCoverStatus.LYRICS), status)
+        assertEquals(0, lookups)
 
         resolver.request(song, null)
         advanceUntilIdle()
+        assertEquals(1, lookups)
         assertEquals(
-            listOf(LiveCoverStatus.OFF, LiveCoverStatus.LYRICS, LiveCoverStatus.NO_CLIP),
+            listOf(
+                LiveCoverStatus.OFF,
+                LiveCoverStatus.LYRICS,
+                LiveCoverStatus.LOADING,
+                LiveCoverStatus.NO_CLIP,
+            ),
             status,
         )
         scope.cancel()
@@ -204,7 +216,7 @@ class WallpaperCanvasResolverTest {
         release.complete(Unit)
         advanceUntilIdle()
         assertEquals(1, lookups)
-        assertEquals(listOf<String?>(null, null), published)
+        assertEquals(listOf<String?>(null), published)
         scope.cancel()
     }
 
@@ -232,7 +244,7 @@ class WallpaperCanvasResolverTest {
         runCurrent()
         resolver.onClipReady(songA.videoId)
         advanceUntilIdle()
-        assertEquals(listOf<String?>(null, null), published)
+        assertEquals(listOf<String?>(null), published)
         scope.cancel()
     }
 
@@ -256,13 +268,13 @@ class WallpaperCanvasResolverTest {
 
         resolver.request(song, null)
         runCurrent()
-        assertEquals(listOf(LiveCoverStatus.NO_CLIP), status)
+        assertEquals(listOf(LiveCoverStatus.LOADING, LiveCoverStatus.NO_CLIP), status)
         assertEquals(listOf<String?>(null), published)
 
         resolver.request(song, "off")
         runCurrent()
         assertEquals(
-            listOf(LiveCoverStatus.NO_CLIP, LiveCoverStatus.OFF),
+            listOf(LiveCoverStatus.LOADING, LiveCoverStatus.NO_CLIP, LiveCoverStatus.OFF),
             status,
         )
         assertEquals(listOf<String?>(null, null), published)
