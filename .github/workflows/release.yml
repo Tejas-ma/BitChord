@@ -218,8 +218,9 @@ jobs:
       (needs.test.result == 'success' || needs.test.result == 'skipped') &&
       (github.event_name == 'push' || inputs.build_android)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
+      GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4608m -Dkotlin.daemon.jvm.options=-Xmx2048m -Djava.net.preferIPv4Stack=true
       VERSION_NAME: ${{ needs.prepare-release.outputs.version_name }}
       VERSION_CODE: ${{ needs.prepare-release.outputs.version_code }}
     steps:
@@ -232,6 +233,27 @@ jobs:
           distribution: temurin
 
       - uses: gradle/actions/setup-gradle@v5
+
+      - name: Install the Android SDK components the build needs
+        run: |
+          sdk_root="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager="$(ls -d "$sdk_root"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -n 1 || true)"
+          fi
+          if [ ! -x "$sdkmanager" ]; then
+            echo "::warning::sdkmanager not found; Gradle will fetch the SDK packages itself."
+            exit 0
+          fi
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" --install \
+            "platforms;android-37" \
+            "build-tools;35.0.0" \
+            "cmake;3.22.1" \
+            "ndk;27.3.13750724" \
+            "ndk;27.0.12077973" ||
+            echo "::warning::sdkmanager could not install every package; Gradle will fetch what is missing."
+          exit 0
 
       # A published release must be signed with the real key: an unsigned APK
       # is not an update anyone can install. A pre-release may fall back to
@@ -288,11 +310,16 @@ jobs:
 
       - run: chmod +x gradlew
 
+      # Match android.yml: fatal-only lintVital analysis uses an older embedded
+      # Kotlin compiler and is not required to package the release APK.
       - name: Build the release APK
         run: >-
           ./gradlew :app:assembleProdRelease -Pbitchord.skipDesktop=true
           "-PappVersion=${VERSION_NAME}" "-PappVersionCode=${VERSION_CODE}"
           "-Pbitchord.version=${VERSION_NAME}" --console=plain
+          --max-workers=2 --build-cache --stacktrace
+          -x lintVitalAnalyzeRelease -x lintVitalAnalyzeProdRelease
+          -x lintVitalReportProdRelease -x lintVitalProdRelease
 
       # Gradle emits a universal APK plus one per ABI. The universal one takes
       # the plain name the updater documents; the split ones keep their ABI.
