@@ -64,6 +64,7 @@ object YtMusicRepository {
     // searches run at once across all tracks; the rest wait their turn.
     private val videoResolveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val videoResolves = ResolveJobGate<Song?>(maxInFlight = 2, scope = videoResolveScope)
+    private val audioResolves = ResolveJobGate<Song>(maxInFlight = 2, scope = videoResolveScope)
 
     fun cachedAudioVersion(videoId: String): Song? = audioVersionCache[videoId]
     fun cachedVideoVersion(videoId: String): Song? = videoVersionCache[videoId]
@@ -489,6 +490,11 @@ object YtMusicRepository {
      */
     suspend fun resolveAudio(song: Song): Song {
         if (!song.isVideo) return song
+        audioVersionCache[song.videoId]?.let { return it }
+        return audioResolves.run(song.videoId) { resolveAudioNow(song) }
+    }
+
+    private suspend fun resolveAudioNow(song: Song): Song {
         audioVersionCache[song.videoId]?.let { return it }
         officialVersion(song, wantAudio = true)?.let { audio ->
             audioVersionCache[song.videoId] = audio

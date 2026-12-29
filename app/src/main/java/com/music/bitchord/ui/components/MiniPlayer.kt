@@ -25,9 +25,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,6 +67,8 @@ import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.haptics.Haptic
+import com.music.bitchord.ui.icons.BitChordIcons
+import com.music.bitchord.ui.icons.SfIcons
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.ui.theme.DoomSparklesOverlay
 import com.music.bitchord.ui.theme.SimpleGramophoneCover
@@ -414,6 +419,13 @@ fun MiniPlayer(
      * parameter existed: the value only ever selects between two constants.
      */
     desktop: Boolean = false,
+    /** Desktop docked bar seek and shortcut controls. */
+    positionMs: Long = 0L,
+    durationMs: Long = 0L,
+    onSeek: (Long) -> Unit = {},
+    onVolume: () -> Unit = {},
+    onLyrics: () -> Unit = {},
+    onQueue: () -> Unit = {},
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
 ) {
@@ -579,11 +591,11 @@ fun MiniPlayer(
             }
             Spacer(Modifier.width(if (desktop) DESKTOP_ART_GAP else 10.dp))
             Column(
-                Modifier
-                    .weight(1f)
-                    .then(
-                        if (desktop) Modifier.widthIn(max = DESKTOP_TITLE_MAX_WIDTH) else Modifier,
-                    ),
+                if (desktop) {
+                    Modifier.widthIn(max = DESKTOP_TITLE_MAX_WIDTH)
+                } else {
+                    Modifier.weight(1f)
+                },
             ) {
                 // The badge in the artist line's colour and a long line faded
                 // out at its end, as on the glass bar's mini player.
@@ -609,6 +621,23 @@ fun MiniPlayer(
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (desktop) {
+                IconButton(
+                    onClick = {
+                        haptics.play(Haptic.SkipPrevious)
+                        onPrevious()
+                    },
+                    enabled = !controlsLocked,
+                    modifier = Modifier.size(GLYPH_SLOT),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SkipPrevious,
+                        contentDescription = stringResource(R.string.widget_previous),
+                        tint = MaterialTheme.colorScheme.onBackground
+                            .copy(alpha = if (controlsLocked) 0.3f else 1f),
+                    )
+                }
             }
             if (isLoading) {
                 Box(Modifier.size(GLYPH_SLOT), contentAlignment = Alignment.Center) {
@@ -656,6 +685,41 @@ fun MiniPlayer(
                     tint = MaterialTheme.colorScheme.onBackground
                         .copy(alpha = if (controlsLocked) 0.3f else 1f),
                 )
+            }
+            if (desktop) {
+                Spacer(Modifier.width(12.dp))
+                Slider(
+                    value = if (durationMs > 0L) {
+                        (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                    } else 0f,
+                    onValueChange = { fraction ->
+                        if (durationMs > 0L) onSeek((fraction * durationMs).toLong())
+                    },
+                    enabled = !controlsLocked && durationMs > 0L,
+                    modifier = Modifier.weight(1f).widthIn(max = 220.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                IconButton(onClick = onVolume, modifier = Modifier.size(GLYPH_SLOT)) {
+                    Icon(
+                        imageVector = SfIcons.VolumeUp,
+                        contentDescription = stringResource(R.string.volume),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+                IconButton(onClick = onLyrics, modifier = Modifier.size(GLYPH_SLOT)) {
+                    Icon(
+                        imageVector = BitChordIcons.Lyrics,
+                        contentDescription = stringResource(R.string.lyrics),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+                IconButton(onClick = onQueue, modifier = Modifier.size(GLYPH_SLOT)) {
+                    Icon(
+                        imageVector = BitChordIcons.Queue,
+                        contentDescription = stringResource(R.string.queue),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
             }
         }
     }

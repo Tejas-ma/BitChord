@@ -59,6 +59,12 @@ interface PlayerHost {
     /** Looks a Canvas up for [song]; null is the normal answer. */
     suspend fun canvasFor(song: Song): CanvasArtwork?
 
+    /**
+     * Measures how far [audioSong] trails [videoSong] in ms, or null when the
+     * pair cannot be aligned. Target time = source time + offset.
+     */
+    suspend fun versionAlignmentOffsetMs(videoSong: Song, audioSong: Song): Long? = null
+
     /** Goes up when the current song's canvas changed in place ("Pick another part"). */
     val canvasRevision: StateFlow<Int> get() = NeverCanvasRevision
 

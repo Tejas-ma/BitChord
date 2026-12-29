@@ -8496,7 +8496,8 @@ class PlaybackService : MediaLibraryService() {
             cached = { CanvasRepository.cached(it) },
             networkAllowed = { CanvasRepository.networkAllowed() },
             lookup = { CanvasRepository.canvasForResult(it) },
-            lateLookup = { YoutubeHighlightCanvas.search(it).artwork },
+            lateLookup = { CanvasRepository.lateCanvasFor(it) },
+            nextLookup = { song, failed -> CanvasRepository.canvasForExcluding(song, failed) },
             publish = { url ->
                 LiveWallpaperBridge.canvasUrl.value = url
                 // Share the resolved clip with approved lock-screen apps. The
@@ -8560,7 +8561,7 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.disableSpotifyCanvas,
             AppSettings.effectivePrioritizeSpotifyCanvas,
             AppSettings.canvasOverCellular,
-            LiveWallpaperBridge.song.map { it?.videoId },
+            LiveWallpaperBridge.song.map { it?.videoId to it?.albumName },
         ) { _, _, _, _, _ -> Unit }
         scope.launch {
             triggers.collect { resolveWallpaperCanvas() }
@@ -8576,6 +8577,13 @@ class PlaybackService : MediaLibraryService() {
         scope.launch(Dispatchers.IO) {
             YoutubeHighlightCanvas.clipReady.collect { videoId ->
                 wallpaperCanvas.onClipReady(videoId)
+            }
+        }
+        // The player gave up on a clip after one retry: try the next source.
+        scope.launch(Dispatchers.IO) {
+            LiveWallpaperBridge.canvasFailures.collect { failed ->
+                val song = LiveWallpaperBridge.song.value ?: return@collect
+                wallpaperCanvas.onClipFailed(song.videoId, failed)
             }
         }
     }

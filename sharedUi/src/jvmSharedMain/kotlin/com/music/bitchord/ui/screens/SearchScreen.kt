@@ -145,6 +145,10 @@ fun SearchScreen(
      * the one search box the window needs, so the page there is results only.
      */
     showField: Boolean = true,
+    /** True while the shared search field (the phone's top bar or this page's) has focus. */
+    fieldFocused: Boolean = false,
+    /** Reports focus changes of the page's own field when [showField] is true. */
+    onFieldFocusChanged: (Boolean) -> Unit = {},
     /**
      * Whether the page is searching the device's Local Music folder instead of
      * YouTube. The phone's top bar flips this; the desktop never does.
@@ -225,6 +229,9 @@ fun SearchScreen(
     // up: the results are for whatever was searched before this edit began,
     // and so are the filter tabs above them.
     val suggesting = suggestions.isNotEmpty() && !searchingLibrary && !searchingAddons
+    // Idle shows Explore content; an empty focused field shows Recent searches
+    // instead, right under the field. Typing shows suggestions or results.
+    val showRecent = query.isEmpty() && fieldFocused
     // Live media results arrive from the parallel typeahead pipeline; show
     // them only while the user is still typing (suggestions visible), so they
     // appear as a dropdown beneath the text completions rather than floating
@@ -260,12 +267,13 @@ fun SearchScreen(
                     } else {
                         stringResource(Res.string.search_hint)
                     },
+                    onFocusChanged = onFieldFocusChanged,
                     modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 4.dp),
                 )
             }
             if (sourceSwitcher != null) {
                 AnimatedVisibility(
-                    visible = query.isEmpty(),
+                    visible = query.isEmpty() && !showRecent,
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
@@ -379,6 +387,24 @@ fun SearchScreen(
                     }
                 }
                 results == null -> {
+                    if (showRecent) {
+                        // An empty focused field shows Recent searches in place
+                        // of Explore, right below the field. The rows stay here
+                        // while the field still has focus so a tap on a row or
+                        // its X lands before focus can move away.
+                        if (history.isNotEmpty()) {
+                            recentSearches(
+                                history = history,
+                                currentSong = currentSong,
+                                isPlaying = isPlaying,
+                                onClick = onHistoryClick,
+                                onSongLongPress = onSongLongPress,
+                                onRemove = onHistoryRemove,
+                                onClear = onHistoryClear,
+                                onSongSwipe = onSongSwipe,
+                            )
+                        }
+                    } else {
                     // The empty page is the listener's own taste, not a blank
                     // prompt: the artists they already listen to, and the moods
                     // Explore has for them. Both are artwork only — a card here
@@ -433,19 +459,9 @@ fun SearchScreen(
                             }
                         }
                     }
-                    if (history.isNotEmpty()) {
-                        recentSearches(
-                            history = history,
-                            currentSong = currentSong,
-                            isPlaying = isPlaying,
-                            onClick = onHistoryClick,
-                            onSongLongPress = onSongLongPress,
-                            onRemove = onHistoryRemove,
-                            onClear = onHistoryClear,
-                            onSongSwipe = onSongSwipe,
-                        )
-                    } else if (yourArtists.isEmpty() && moods.isEmpty()) {
+                    if (yourArtists.isEmpty() && moods.isEmpty()) {
                         item { MessageState(stringResource(Res.string.search_empty)) }
+                    }
                     }
                 }
                 results is UiState.Loading -> songListSkeleton(circular = filter == SearchFilter.ARTISTS)

@@ -206,6 +206,11 @@ object AppSettings {
 
     private lateinit var prefs: SharedPreferences
 
+    /** True once [init] has read the saved settings off disk. */
+    @Volatile
+    var loaded: Boolean = false
+        private set
+
     /** Home's layout is a list of rows, so it is stored as JSON rather than prefs of its own. */
     private val homeLayoutJson = Json { ignoreUnknownKeys = true }
 
@@ -291,6 +296,7 @@ object AppSettings {
      * phone serving its queue on a shared network — the switch takes effect at once.
      */
     val lanSyncEnabled = MutableStateFlow(true)
+    val localPlaylistUploadAsked = MutableStateFlow(false)
 
     /**
      * Keep ordinary downloads in Music/BitChord where other music apps can see
@@ -1265,6 +1271,7 @@ object AppSettings {
         )
         readAll()
         watchConnection(context)
+        loaded = true
     }
 
     /**
@@ -1364,6 +1371,7 @@ object AppSettings {
         downloadQuality.value = readDownloadQuality()
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
         lanSyncEnabled.value = prefs.getBoolean(KEY_LAN_SYNC, true)
+        localPlaylistUploadAsked.value = prefs.getBoolean(KEY_LOCAL_PLAYLIST_UPLOAD_ASKED, false)
         exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
         syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
         downloadLikedSongs.value = prefs.getBoolean(KEY_DOWNLOAD_LIKED_SONGS, false)
@@ -1759,6 +1767,11 @@ object AppSettings {
     fun setLanSyncEnabled(value: Boolean) {
         lanSyncEnabled.value = value
         prefs.edit().putBoolean(KEY_LAN_SYNC, value).apply()
+    }
+
+    fun setLocalPlaylistUploadAsked(value: Boolean) {
+        localPlaylistUploadAsked.value = value
+        prefs.edit().putBoolean(KEY_LOCAL_PLAYLIST_UPLOAD_ASKED, value).apply()
     }
 
     fun setCrossfadeSeconds(value: Int) {
@@ -3074,6 +3087,7 @@ object AppSettings {
     private const val KEY_QUALITY_DOWNLOAD = "audio_quality_download"
     private const val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
     private const val KEY_LAN_SYNC = "lan_sync"
+    private const val KEY_LOCAL_PLAYLIST_UPLOAD_ASKED = "local_playlist_upload_asked"
     private const val KEY_EXPORT_DOWNLOADS = "export_downloads"
     private const val KEY_SYNC_DOWNLOADED_PLAYLISTS = "sync_downloaded_playlists"
     private const val KEY_DOWNLOAD_LIKED_SONGS = "download_liked_songs"

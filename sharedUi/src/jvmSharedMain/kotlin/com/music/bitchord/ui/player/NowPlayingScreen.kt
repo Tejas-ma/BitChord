@@ -1022,6 +1022,7 @@ fun NowPlayingScreen(
     lyricsUnavailable: Boolean,
     lyricsOffsetOpen: Boolean,
     onDismissLyricsOffset: () -> Unit,
+    onOpenLyricsOffset: () -> Unit = {},
     /** The width of the window the player is in — see [fullBleedArtworkAvailable]. */
     windowWidth: Dp,
     /**
@@ -1094,11 +1095,14 @@ fun NowPlayingScreen(
     val syncedLyricsEnabled by PlayerSettings.syncedLyrics.collectAsStateWithLifecycle()
     val hideLyricsPreview by PlayerSettings.hideLyricsPreview.collectAsStateWithLifecycle()
     val lyricsOffsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    // A music video's lyrics are the audio version's, mapped from the video
+    // timeline; an audio track reads the position unchanged.
+    val videoLyricTiming = rememberVideoLyricTiming(song)
     // A lambda, not a value: read by the lyric strip and panel in scopes of
     // their own, so a tick recomposes them and not the player around them.
-    val lyricsPlayhead = rememberLyricPlayhead(position)
+    val lyricsPlayhead = rememberLyricPlayhead(position, videoLyricTiming)
     val seekToLyric: (Long) -> Unit = { lineTimeMs ->
-        onSeek(adjustedLyricsSeekTarget(lineTimeMs, lyricsOffsetMs))
+        onSeek(lyricSeekPosition(lineTimeMs, videoLyricTiming, lyricsOffsetMs))
     }
     // Left half goes back ten seconds, right half goes forward ten. The host
     // clamps the target to the track, and a locked party answers instead.
@@ -2450,6 +2454,8 @@ fun NowPlayingScreen(
                     lyricsPlayhead = lyricsPlayhead,
                     onSeekToLyric = seekToLyric,
                     lyricsTint = videoLyricTint,
+                    lyricsAlignmentFailed = videoLyricTiming?.failed == true,
+                    onOpenLyricsOffset = onOpenLyricsOffset,
                     scrubber = {
                         PlayerScrubber(
                             shown = shown,

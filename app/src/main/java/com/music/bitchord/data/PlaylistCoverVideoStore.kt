@@ -53,12 +53,14 @@ object PlaylistCoverVideoStore {
     }
 
     /** Album keys keep their namespace; playlist keys use the cover store's normal form. */
-    private fun normalizeKey(key: String): String =
+    fun keyFor(key: String): String =
         if (PlaylistCoverStore.isAlbumKey(key)) key.trim() else PlaylistCoverStore.keyFor(key)
 
     fun videoFor(key: String?): PlaylistCoverVideo? {
         val raw = key?.takeIf(String::isNotBlank) ?: return null
-        return _videos.value[normalizeKey(raw)]?.takeIf { File(it.path).isFile }
+        val normalized = keyFor(raw)
+        val video = _videos.value[normalized] ?: raw.trim().takeIf { it != normalized }?.let { _videos.value[it] }
+        return video?.takeIf { File(it.path).isFile }
     }
 
     /** True when [sourceUriOrPath] looks like a video rather than an image. */
@@ -75,16 +77,17 @@ object PlaylistCoverVideoStore {
     suspend fun setVideo(key: String, sourceUriOrPath: String): Result<PlaylistCoverVideo> =
         runCatching {
             require(this::appContext.isInitialized) { "PlaylistCoverVideoStore has not been initialised" }
-            val normalized = normalizeKey(key)
+            val normalized = keyFor(key)
             require(normalized.isNotBlank()) { "A playlist id is required" }
             val video = withContext(Dispatchers.IO) { writeVideo(normalized, sourceUriOrPath) }
             _videos.value = _videos.value + (normalized to video)
             persist()
+            DebugLog.d("CoverVideo", "saved key=$normalized path=${video.path} hash=${video.hash}")
             video
         }
 
     suspend fun removeVideo(key: String): Result<Unit> = runCatching {
-        val normalized = normalizeKey(key)
+        val normalized = keyFor(key)
         withContext(Dispatchers.IO) {
             val stem = coverStem(normalized)
             val directory = coverDirectory()
@@ -107,8 +110,9 @@ object PlaylistCoverVideoStore {
             error("The cover folder could not be created")
         }
         val stem = coverStem(key)
-        val trim = durationMs > MAX_DURATION_MS
-        val extension = if (trim) "mp4" else extensionFor(source)
+        val plan = CoverVideoGeometry.writePlan(durationMs, extensionFor(source), MAX_DURATION_MS)
+        val trim = plan.trim
+        val extension = plan.extension
         val target = File(directory, "$stem.$extension")
         val temporary = File(directory, "$stem.$extension.tmp")
         try {
@@ -191,6 +195,11 @@ object PlaylistCoverVideoStore {
             val created = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             muxer = created
             val muxTrack = created.addTrack(format)
+            // Trimming copies samples only; keep the source's rotation hint so a
+            // portrait clip stored sideways still plays upright.
+            runCatching { format.getInteger(MediaFormat.KEY_ROTATION) }
+                .getOrNull()
+                ?.let { rotation -> runCatching { created.setOrientationHint(rotation) } }
             created.start()
             val maxInput = runCatching { format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) }
                 .getOrDefault(1 shl 20)

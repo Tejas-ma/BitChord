@@ -45,6 +45,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -148,6 +151,11 @@ import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.blend.AndroidBlend
 import com.music.bitchord.data.listentogether.JamInviteLink
 import com.music.bitchord.data.listentogether.ListenTogether
+import com.music.bitchord.data.listentogether.ListenTogetherQueueLauncher
+import com.music.bitchord.data.listentogether.ListenTogetherQueueResult
+import com.music.bitchord.ui.components.ListenTogetherQueuePrompt
+import com.music.bitchord.ui.components.ListenTogetherQueuePromptDialog
+import com.music.bitchord.ui.components.LocalPlaylistUploadDialog
 import com.music.bitchord.data.listentogether.partyQueueIndexOf
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.TrackLog
@@ -233,6 +241,7 @@ import com.music.bitchord.data.TitleLogoStore
 import com.music.bitchord.data.spotify.LocalPlaylist
 import java.io.File
 import com.music.bitchord.data.spotify.LocalPlaylistStore
+import com.music.bitchord.data.spotify.LocalPlaylistSync
 import com.music.bitchord.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.playback.LinkRequest
@@ -730,7 +739,7 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun BitChordApp(
     darkTheme: Boolean,
@@ -1034,6 +1043,29 @@ private fun BitChordApp(
     // Set each time the search tab is tapped, which SearchScreen uses as a
     // signal to focus the input field.
     var searchFocusRequested by remember { mutableStateOf(false) }
+    var searchFieldFocused by remember { mutableStateOf(false) }
+    var searchSawKeyboard by remember { mutableStateOf(false) }
+    val searchFocusManager = LocalFocusManager.current
+    val imeVisible = WindowInsets.isImeVisible
+    val searchQueryState by viewModel.query.collectAsStateWithLifecycle()
+    LaunchedEffect(imeVisible, searchFieldFocused, searchQueryState, selectedTab) {
+        if (selectedTab == TAB_SEARCH && searchFieldFocused && searchQueryState.isEmpty()) {
+            if (imeVisible) {
+                searchSawKeyboard = true
+            } else if (searchSawKeyboard) {
+                // Back closed the keyboard while the field was empty: return to Explore.
+                searchSawKeyboard = false
+                searchFocusManager.clearFocus()
+                searchFieldFocused = false
+            }
+        } else {
+            searchSawKeyboard = false
+            if (selectedTab != TAB_SEARCH && searchFieldFocused) {
+                searchFocusManager.clearFocus()
+                searchFieldFocused = false
+            }
+        }
+    }
     val searchFieldFocus = remember { FocusRequester() }
     // The search field's microphone, and the RECORD_AUDIO ask that must come
     // before either of its jobs can listen.
@@ -1524,19 +1556,29 @@ private fun BitChordApp(
         player.song?.videoId, player.durationMs, syncedLyricsEnabled, lyricsSources,
         lyricsSourceOrder, prioritizeSyllableSync,
     ) {
-        player.song?.let {
+        player.song?.let { playing ->
+            // Music videos carry spoken intros and cuts: their lyrics come
+            // from the audio release, and the overlay maps the playhead.
+            val lyricsSong = if (playing.isVideo) {
+                withContext(Dispatchers.IO) {
+                    runCatching { YtMusicRepository.resolveAudio(playing) }.getOrNull()
+                        ?.takeUnless { it.videoId == playing.videoId || it.isVideo }
+                } ?: playing
+            } else {
+                playing
+            }
             viewModel.loadLyrics(
-                it.videoId,
-                it.title,
-                it.artist,
+                lyricsSong.videoId,
+                lyricsSong.title,
+                lyricsSong.artist,
                 // The player's own length, and the catalogue's where it has
-                // none yet. Paused, ExoPlayer never finishes preparing the
-                // track it was skipped to, so it reports no duration at all —
-                // and a lookup that waits for one waits for ever, which left
-                // the lyrics of a paused track loading until it was played.
-                player.durationMs.takeIf { ms -> ms > 0L } ?: it.durationMillis(),
-                it.albumName,
-                it.localUri,
+                // none yet. For a video the audio release's own length is the
+                // one the lyric database matches.
+                lyricsSong.durationMillis().takeIf { ms -> ms > 0L }
+                    ?: player.durationMs.takeIf { ms -> ms > 0L }
+                    ?: playing.durationMillis(),
+                lyricsSong.albumName,
+                lyricsSong.localUri,
             )
         }
     }
@@ -1731,6 +1773,55 @@ private fun BitChordApp(
     }
 
     val scope = rememberCoroutineScope()
+    var localPlaylistUploadCount by remember { mutableStateOf(0) }
+    val localPlaylistUploadAsked by AppSettings.localPlaylistUploadAsked.collectAsStateWithLifecycle()
+    LaunchedEffect(signedIn, localPlaylists, localPlaylistUploadAsked) {
+        if (signedIn && !localPlaylistUploadAsked) {
+            val pending = localPlaylists.count { it.remotePlaylistId == null }
+            if (pending > 0) localPlaylistUploadCount = pending
+        }
+    }
+    val listenTogetherLauncher = remember { ListenTogetherQueueLauncher() }
+    var listenTogetherPrompt by remember { mutableStateOf<ListenTogetherQueuePrompt?>(null) }
+    var listenTogetherSongs by remember { mutableStateOf<List<Song>?>(null) }
+    val startListenTogetherQueue: (List<Song>) -> Unit = { songs ->
+        listenTogetherSongs = songs
+        listenTogetherPrompt = ListenTogetherQueuePrompt.Working
+        scope.launch {
+            val result = listenTogetherWithSongs(songs, listenTogetherLauncher)
+            when (result) {
+                is ListenTogetherQueueResult.Started -> {
+                    listenTogetherPrompt = null
+                    listenTogetherSongs = null
+                    if (result.shortened) {
+                        Toast.makeText(
+                            context,
+                            context.getString(
+                                R.string.listen_together_queue_shortened,
+                                result.sentTracks,
+                                result.totalTracks,
+                            ),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                    navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
+                }
+                ListenTogetherQueueResult.HostOnly -> {
+                    listenTogetherPrompt = null
+                    listenTogetherSongs = null
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.listen_together_host_only_notice),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                ListenTogetherQueueResult.Busy, ListenTogetherQueueResult.Cancelled -> Unit
+                is ListenTogetherQueueResult.Failed -> {
+                    listenTogetherPrompt = ListenTogetherQueuePrompt.Failed(result.message)
+                }
+            }
+        }
+    }
     // The playlist whose overflow launched the photo picker, held across the
     // activity recreation the system picker can cause.
     var pendingPlaylistCoverKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -3426,6 +3517,7 @@ private fun BitChordApp(
             lyricsUnavailable = lyricsChecked && lyrics.isNullOrEmpty(),
             lyricsOffsetOpen = showLyricsOffset,
             onDismissLyricsOffset = { showLyricsOffset = false },
+            onOpenLyricsOffset = { showLyricsOffset = true },
             onListenTogether = {
                 // The player is a sheet over the page, so it has to come down
                 // for the page to be read at all.
@@ -4411,6 +4503,8 @@ private fun BitChordApp(
                                 scrollResetTrigger = searchScrollReset,
                                 focusRequested = searchFocusRequested,
                                 onFocusHandled = { searchFocusRequested = false },
+                                fieldFocused = searchFieldFocused,
+                                onFieldFocusChanged = { focused -> searchFieldFocused = focused },
                                 // Search hits are alternatives to each other, not a running
                                 // order — play the one tapped and build a station from it.
                                 onSongClick = { songs, index ->
@@ -4845,6 +4939,10 @@ private fun BitChordApp(
                                 onQueryChange = viewModel::onQueryChange,
                                 onSubmit = viewModel::submitSearch,
                                 focusRequester = searchFieldFocus,
+                                onFocusChanged = { focused ->
+                                    searchFieldFocused = focused
+                                    if (focused) searchSawKeyboard = false
+                                },
                                 onMic = {
                                     if (ContextCompat.checkSelfPermission(
                                             context,
@@ -5184,7 +5282,7 @@ private fun BitChordApp(
                 // drawn here is exactly what used to be written here.
                 val bottomBars: @Composable () -> Unit = {
                     val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
-                    if (glassActive) Column(
+                    if (glassActive && !desktopShell) Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .widthIn(max = FLOATING_BAR_MAX_WIDTH)
@@ -5239,7 +5337,7 @@ private fun BitChordApp(
                             // there — the tab bar is on the rail.
                             .widthIn(
                                 max = if (desktopShell) {
-                                    com.music.bitchord.ui.desktop.DesktopShell.PLAYER_BAR_MAX_WIDTH
+                                    Dp.Unspecified
                                 } else {
                                     FLOATING_BAR_MAX_WIDTH
                                 },
@@ -5275,6 +5373,12 @@ private fun BitChordApp(
                                 // the wider cap below. A phone passes nothing and
                                 // draws the bar it always has.
                                 desktop = desktopShell,
+                                positionMs = player.position.positionMs,
+                                durationMs = player.durationMs,
+                                onSeek = { controller?.seekTo(it) },
+                                onVolume = { showNowPlaying = true },
+                                onLyrics = { showNowPlaying = true },
+                                onQueue = { showNowPlaying = true },
                                 modifier = Modifier.fillMaxWidth(),
                                 autoMixArtwork = miniArtwork,
                             )
@@ -5588,6 +5692,7 @@ private fun BitChordApp(
                         {
                             songActions = null
                             com.music.bitchord.data.spotify.LocalPlaylistStore.removeSong(id, song)
+                            if (signedIn) scope.launch { LocalPlaylistSync.sync(id) }
                             viewModel.reloadLocalDetail(id)
                         }
                     },
@@ -6428,18 +6533,18 @@ private fun BitChordApp(
                                 ).show()
                                 return@withBrowseSongs
                             }
-                            scope.launch {
-                                listenTogetherWithSongs(context, songs)
-                                    .onSuccess {
-                                        navigator.pushAll(AppRoute.Settings, AppRoute.ListenTogether)
-                                    }
-                                    .onFailure { failure ->
-                                        Toast.makeText(
-                                            context,
-                                            failure.message ?: context.getString(R.string.failed),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                    }
+                            val current = ListenTogether.state.value
+                            if (current.inParty && current.controlsLocked) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.listen_together_host_only_notice),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            } else if (current.inParty) {
+                                listenTogetherPrompt = ListenTogetherQueuePrompt.Replace(songs.size)
+                                listenTogetherSongs = songs
+                            } else {
+                                startListenTogetherQueue(songs)
                             }
                         }
                     }
@@ -6613,6 +6718,7 @@ private fun BitChordApp(
                     { name: String ->
                         browseActions = null
                         com.music.bitchord.data.spotify.LocalPlaylistStore.renamePlaylist(p.browseId, name.trim())
+                        if (signedIn) scope.launch { LocalPlaylistSync.sync(p.browseId) }
                         viewModel.retitleDetail(p.browseId, name.trim())
                     }
                 },
@@ -6721,6 +6827,32 @@ private fun BitChordApp(
                     browseMenuAnchor = null
                     browseRenameInSheet = false
                 }
+            }
+            ListenTogetherQueuePromptDialog(
+                prompt = listenTogetherPrompt,
+                onConfirmReplace = { listenTogetherSongs?.let(startListenTogetherQueue) },
+                onRetry = { listenTogetherSongs?.let(startListenTogetherQueue) },
+                onDismiss = {
+                    listenTogetherPrompt = null
+                    listenTogetherSongs = null
+                },
+            )
+            if (localPlaylistUploadCount > 0) {
+                LocalPlaylistUploadDialog(
+                    count = localPlaylistUploadCount,
+                    onUpload = {
+                        localPlaylistUploadCount = 0
+                        AppSettings.setLocalPlaylistUploadAsked(true)
+                        scope.launch {
+                            LocalPlaylistSync.syncUnsynced()
+                            viewModel.loadLibrary()
+                        }
+                    },
+                    onLater = {
+                        localPlaylistUploadCount = 0
+                        AppSettings.setLocalPlaylistUploadAsked(true)
+                    },
+                )
             }
         }
 
@@ -7963,23 +8095,16 @@ private suspend fun applyImageCover(key: String, source: String): Throwable? =
  * track of the release, including tracks behind continuation pages — the
  * caller hands in the complete list from [MainViewModel.collectSongs].
  *
- * The socket opens asynchronously after [ListenTogether.createParty], so the
- * queue is sent only once the connection is live; otherwise the control frame
- * has no session to go out on.
+ * The server limits the queue to 26 tracks and each WebSocket frame to 16 KB;
+ * the launcher trims the list and reports how many tracks were sent.
  */
 private suspend fun listenTogetherWithSongs(
-    context: Context,
     songs: List<Song>,
-): Result<Unit> = runCatching {
-    val tracks = songs.map { it.toPartyTrack(0L) }
-    if (!ListenTogether.state.value.inParty) {
-        ListenTogether.createParty().getOrThrow()
-        withTimeoutOrNull(8_000L) {
-            ListenTogether.state.first { it.connection == ListenTogether.Connection.LIVE }
-        }
-    }
-    ListenTogether.setQueue(tracks, 0)
-}
+    launcher: ListenTogetherQueueLauncher,
+): ListenTogetherQueueResult = launcher.launch(
+    tracks = songs.map { it.toPartyTrack(0L) },
+    confirmReplace = { true },
+)
 
 /** Writes a picked PNG or GIF as [key]'s title logo, returning the failure to show or null. */
 private suspend fun applyCustomTitleLogo(key: String, source: String): Throwable? =

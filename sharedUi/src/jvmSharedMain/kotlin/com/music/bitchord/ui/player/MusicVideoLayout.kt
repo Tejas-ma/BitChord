@@ -105,6 +105,9 @@ internal fun FullscreenVideoPlayer(
     lyricsPlayhead: LyricPlayhead? = null,
     onSeekToLyric: (Long) -> Unit = {},
     lyricsTint: Color = Color(0xFF101010),
+    /** True when the audio version could not be aligned with the video. */
+    lyricsAlignmentFailed: Boolean = false,
+    onOpenLyricsOffset: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     HideSystemBars(true)
@@ -165,6 +168,8 @@ internal fun FullscreenVideoPlayer(
                 onSeekToLine = onSeekToLyric,
                 subLines = lyricsSubLines,
                 controlsShown = controlsShown,
+                alignmentFailed = lyricsAlignmentFailed,
+                onOpenLyricsOffset = onOpenLyricsOffset,
                 modifier = Modifier.fillMaxSize(),
             )
         }

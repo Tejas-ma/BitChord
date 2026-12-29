@@ -102,6 +102,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.music.bitchord.R
 import com.music.bitchord.data.listentogether.ListenTogether
+import com.music.bitchord.lansync.LanSyncAndroid
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.listentogether.PartyActivity
 import com.music.bitchord.data.listentogether.PartyMember
 import com.music.bitchord.data.listentogether.ServerConnectionState
@@ -576,6 +578,25 @@ fun ListenTogetherScreen(
         // applies to, why it greys out, what becomes of a half-typed address
         // when the page is scrolled away from. Behind a row there is nothing
         // half-typed to explain — the same shape as the ListenBrainz token.
+        // LAN sync stays with the party settings: it is the account's devices
+        // finding each other on the local network for the same listening session.
+        val lanSyncEnabled by AppSettings.lanSyncEnabled.collectAsStateWithLifecycle()
+        SettingsGroup(
+            header = stringResource(R.string.lan_sync),
+            footer = stringResource(R.string.lan_sync_subtitle),
+        ) {
+            SettingsSubRow(
+                title = stringResource(R.string.lan_sync),
+                checked = lanSyncEnabled,
+                onCheckedChange = AppSettings::setLanSyncEnabled,
+                subtitle = stringResource(R.string.lan_sync_subtitle),
+            )
+            if (lanSyncEnabled) {
+                val lanHost by LanSyncAndroid.hostState.collectAsStateWithLifecycle()
+                lanHost?.let { LanSyncHostPanel(it) }
+            }
+        }
+
         SettingsGroup(
             header = stringResource(R.string.listen_together_custom_server),
             footer = stringResource(R.string.listen_together_custom_server_footer),

@@ -101,6 +101,9 @@ internal class LiveWallpaperVideoRenderer(
 
     private val coverVertices = buffer(FloatArray(16))
 
+    /** Full-screen blurred fill behind fitted art. */
+    private val backgroundVertices = buffer(FloatArray(16))
+
     fun start(holder: SurfaceHolder, width: Int, height: Int): Boolean {
         if (started) return true
         if (width <= 0 || height <= 0) return false
@@ -292,7 +295,7 @@ internal class LiveWallpaperVideoRenderer(
         EGL14.eglSwapBuffers(eglDisplay, eglSurface)
     }
 
-    /** Full-screen video when a frame is ready, else the still cover, both center-cropped. */
+    /** Full-screen video when a frame is ready, else the still cover, center-cropped or fitted. */
     private fun drawDepthCover() {
         val showVideo = videoVisible && videoWidth > 0 && videoHeight > 0 &&
             videoFrameAvailable && surfaceTexture != null
@@ -301,7 +304,7 @@ internal class LiveWallpaperVideoRenderer(
             val texMatrix = FloatArray(16)
             runCatching { texture?.updateTexImage() }
             texture?.getTransformMatrix(texMatrix)
-            fillCoverVertices(videoWidth, videoHeight, video = true)
+            val fit = fillCoverVertices(videoWidth, videoHeight, video = true)
             GLES20.glUseProgram(cropVideoProgram)
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, videoTexture)
@@ -313,16 +316,12 @@ internal class LiveWallpaperVideoRenderer(
                 texMatrix,
                 0,
             )
-            val pos = GLES20.glGetAttribLocation(cropVideoProgram, "aPosition")
-            val uv = GLES20.glGetAttribLocation(cropVideoProgram, "aTexCoord")
-            bindQuad(coverVertices, pos, uv)
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-            unbindQuad(pos, uv)
+            drawCoverPass(cropVideoProgram, fit)
             return
         }
         val cover = poster
         if (cover == null || cover.isRecycled) return
-        fillCoverVertices(cover.width, cover.height, video = false)
+        val fit = fillCoverVertices(cover.width, cover.height, video = false)
         GLES20.glUseProgram(cropImageProgram)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, coverTexture)
@@ -338,43 +337,42 @@ internal class LiveWallpaperVideoRenderer(
             identityMatrix,
             0,
         )
-        val pos = GLES20.glGetAttribLocation(cropImageProgram, "aPosition")
-        val uv = GLES20.glGetAttribLocation(cropImageProgram, "aTexCoord")
-        bindQuad(coverVertices, pos, uv)
+        drawCoverPass(cropImageProgram, fit)
+    }
+
+    /** Draws either the single cropped quad, or a blurred fill with the feathered art on top. */
+    private fun drawCoverPass(program: Int, fit: Boolean) {
+        if (!fit) {
+            drawCoverQuad(program, coverVertices, dim = 1f, blur = 0f, feather = 0f)
+            return
+        }
+        GLES20.glDisable(GLES20.GL_BLEND)
+        drawCoverQuad(program, backgroundVertices, dim = 0.45f, blur = 1f, feather = 0f)
+        GLES20.glEnable(GLES20.GL_BLEND)
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        drawCoverQuad(program, coverVertices, dim = 1f, blur = 0f, feather = WallpaperCoverFit.FEATHER)
+        GLES20.glDisable(GLES20.GL_BLEND)
+    }
+
+    private fun drawCoverQuad(program: Int, vertices: FloatBuffer, dim: Float, blur: Float, feather: Float) {
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uDim"), dim)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uBlur"), blur)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uFeather"), feather)
+        val pos = GLES20.glGetAttribLocation(program, "aPosition")
+        val uv = GLES20.glGetAttribLocation(program, "aTexCoord")
+        bindQuad(vertices, pos, uv)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         unbindQuad(pos, uv)
     }
 
     /**
-     * Builds an oversized full-screen quad and its center-crop texture
-     * coordinates, tilted by the current pose. The quad is larger than the
-     * screen so the slight tilt never shows an edge, and the crop is zoomed a
-     * little so the tilt never reaches the content's own edge either.
+     * Recomputes the geometry from the current view and content sizes, so a
+     * rotation or surface resize is picked up on the next frame. Returns true
+     * when the art is fitted over a blurred fill rather than center-cropped.
      */
-    private fun fillCoverVertices(contentWidth: Int, contentHeight: Int, video: Boolean) {
-        val viewAspect = viewWidth.toFloat() / viewHeight
-        val contentAspect = contentWidth.toFloat() / contentHeight
-        var cropW: Float
-        var cropH: Float
-        if (contentAspect > viewAspect) {
-            cropW = viewAspect / contentAspect
-            cropH = 1f
-        } else {
-            cropW = 1f
-            cropH = contentAspect / viewAspect
-        }
-        // A little extra zoom gives the tilt room without showing content edges.
-        cropW /= TILT_ZOOM
-        cropH /= TILT_ZOOM
-        val u0 = (1f - cropW) * 0.5f
-        val u1 = 1f - u0
-        val v0 = (1f - cropH) * 0.5f
-        val v1 = 1f - v0
-
+    private fun fillCoverVertices(contentWidth: Int, contentHeight: Int, video: Boolean): Boolean {
         val cx = viewWidth * 0.5f
         val cy = viewHeight * 0.5f
-        val halfW = cx * (1f + QUAD_MARGIN)
-        val halfH = cy * (1f + QUAD_MARGIN)
         val camDist = max(viewWidth, viewHeight) * 1.8f
 
         val cosY = cos(poseYaw)
@@ -384,12 +382,7 @@ internal class LiveWallpaperVideoRenderer(
         val cosZ = cos(poseRoll)
         val sinZ = sin(poseRoll)
 
-        fun corner(lx: Float, ly: Float, out: FloatArray, offset: Int) {
-            val uNorm = (cx + lx) / viewWidth
-            val vNorm = (cy + ly) / viewHeight
-            val u = (u0 + uNorm * (u1 - u0)).coerceIn(0f, 1f)
-            var v = (v0 + vNorm * (v1 - v0)).coerceIn(0f, 1f)
-            if (video) v = 1f - v
+        fun project(lx: Float, ly: Float, out: FloatArray, offset: Int) {
             // Rotate around Y, then X, then Z; local z starts at zero.
             val x1 = lx * cosY
             val z1 = -lx * sinY
@@ -402,19 +395,62 @@ internal class LiveWallpaperVideoRenderer(
             val sy = cy + y3 * persp
             out[offset] = sx / viewWidth * 2f - 1f
             out[offset + 1] = 1f - sy / viewHeight * 2f
-            out[offset + 2] = u
-            out[offset + 3] = v
         }
 
         val raw = FloatArray(16)
-        // Bottom-left, bottom-right, top-left, top-right; UV origin is top-left.
-        corner(-halfW, halfH, raw, 0)
-        corner(halfW, halfH, raw, 4)
-        corner(-halfW, -halfH, raw, 8)
-        corner(halfW, -halfH, raw, 12)
+        val fit = !WallpaperCoverFit.useCrop(viewWidth, viewHeight, contentWidth, contentHeight)
+
+        // Full-screen fill behind fitted art: same frame, center-cropped (never stretched).
+        val fillUv = WallpaperCoverFit.fillCropUv(viewWidth, viewHeight, contentWidth, contentHeight)
+        fun backgroundCorner(x: Float, y: Float, u: Float, v: Float, offset: Int) {
+            raw[offset] = x
+            raw[offset + 1] = y
+            raw[offset + 2] = u
+            raw[offset + 3] = if (video) 1f - v else v
+        }
+        backgroundCorner(-1f, -1f, fillUv.u0, fillUv.v1, 0)
+        backgroundCorner(1f, -1f, fillUv.u1, fillUv.v1, 4)
+        backgroundCorner(-1f, 1f, fillUv.u0, fillUv.v0, 8)
+        backgroundCorner(1f, 1f, fillUv.u1, fillUv.v0, 12)
+        backgroundVertices.position(0)
+        backgroundVertices.put(raw)
+        backgroundVertices.position(0)
+
+        if (fit) {
+            val rect = WallpaperCoverFit.fitRect(viewWidth, viewHeight, contentWidth, contentHeight)
+            fun artCorner(x: Float, y: Float, u: Float, v: Float, offset: Int) {
+                project(x - cx, y - cy, raw, offset)
+                raw[offset + 2] = u
+                raw[offset + 3] = if (video) 1f - v else v
+            }
+            // Bottom-left, bottom-right, top-left, top-right; UV origin is top-left.
+            artCorner(rect.left, rect.bottom, 0f, 1f, 0)
+            artCorner(rect.right, rect.bottom, 1f, 1f, 4)
+            artCorner(rect.left, rect.top, 0f, 0f, 8)
+            artCorner(rect.right, rect.top, 1f, 0f, 12)
+        } else {
+            val uv = WallpaperCoverFit.tiltCropUv(viewWidth, viewHeight, contentWidth, contentHeight)
+            val halfW = cx * (1f + QUAD_MARGIN)
+            val halfH = cy * (1f + QUAD_MARGIN)
+            fun corner(lx: Float, ly: Float, offset: Int) {
+                val uNorm = (cx + lx) / viewWidth
+                val vNorm = (cy + ly) / viewHeight
+                val u = (uv.u0 + uNorm * (uv.u1 - uv.u0)).coerceIn(0f, 1f)
+                var v = (uv.v0 + vNorm * (uv.v1 - uv.v0)).coerceIn(0f, 1f)
+                if (video) v = 1f - v
+                project(lx, ly, raw, offset)
+                raw[offset + 2] = u
+                raw[offset + 3] = v
+            }
+            corner(-halfW, halfH, 0)
+            corner(halfW, halfH, 4)
+            corner(-halfW, -halfH, 8)
+            corner(halfW, -halfH, 12)
+        }
         coverVertices.position(0)
         coverVertices.put(raw)
         coverVertices.position(0)
+        return fit
     }
 
     private fun drawFullscreenFrame() {
@@ -561,7 +597,7 @@ internal class LiveWallpaperVideoRenderer(
         private const val QUAD_MARGIN = 0.16f
 
         /** Extra center-crop so the tilt never reaches the content's own edge. */
-        private const val TILT_ZOOM = 1.10f
+        private const val TILT_ZOOM = WallpaperCoverFit.TILT_ZOOM
 
         private fun buffer(data: FloatArray): FloatBuffer =
             ByteBuffer.allocateDirect(data.size * 4)
@@ -598,8 +634,10 @@ internal class LiveWallpaperVideoRenderer(
             attribute vec2 aTexCoord;
             uniform mat4 uTexMatrix;
             varying vec2 vTexCoord;
+            varying vec2 vRawCoord;
             void main() {
                 gl_Position = vec4(aPosition, 0.0, 1.0);
+                vRawCoord = aTexCoord;
                 vTexCoord = (uTexMatrix * vec4(aTexCoord, 0.0, 1.0)).xy;
             }
         """
@@ -607,9 +645,32 @@ internal class LiveWallpaperVideoRenderer(
         private const val CROP_IMAGE_FRAGMENT_SHADER = """
             precision mediump float;
             varying vec2 vTexCoord;
+            varying vec2 vRawCoord;
             uniform sampler2D uTexture;
+            uniform float uDim;
+            uniform float uBlur;
+            uniform float uFeather;
+            vec4 blurred(vec2 uv) {
+                vec2 step = vec2(0.006, 0.006);
+                vec4 sum = texture2D(uTexture, uv) * 0.20;
+                sum += texture2D(uTexture, uv + vec2(step.x, 0.0)) * 0.10;
+                sum += texture2D(uTexture, uv - vec2(step.x, 0.0)) * 0.10;
+                sum += texture2D(uTexture, uv + vec2(0.0, step.y)) * 0.10;
+                sum += texture2D(uTexture, uv - vec2(0.0, step.y)) * 0.10;
+                sum += texture2D(uTexture, uv + step) * 0.10;
+                sum += texture2D(uTexture, uv - step) * 0.10;
+                sum += texture2D(uTexture, uv + vec2(step.x, -step.y)) * 0.10;
+                sum += texture2D(uTexture, uv + vec2(-step.x, step.y)) * 0.10;
+                return sum;
+            }
             void main() {
-                gl_FragColor = texture2D(uTexture, vTexCoord);
+                vec4 color = uBlur > 0.5 ? blurred(vTexCoord) : texture2D(uTexture, vTexCoord);
+                float alpha = 1.0;
+                if (uFeather > 0.0) {
+                    float edge = min(min(vRawCoord.x, 1.0 - vRawCoord.x), min(vRawCoord.y, 1.0 - vRawCoord.y));
+                    alpha = smoothstep(0.0, uFeather, edge);
+                }
+                gl_FragColor = vec4(color.rgb * uDim, color.a * alpha);
             }
         """
 
@@ -617,9 +678,32 @@ internal class LiveWallpaperVideoRenderer(
             #extension GL_OES_EGL_image_external : require
             precision mediump float;
             varying vec2 vTexCoord;
+            varying vec2 vRawCoord;
             uniform samplerExternalOES uTexture;
+            uniform float uDim;
+            uniform float uBlur;
+            uniform float uFeather;
+            vec4 blurred(vec2 uv) {
+                vec2 step = vec2(0.006, 0.006);
+                vec4 sum = texture2D(uTexture, uv) * 0.20;
+                sum += texture2D(uTexture, uv + vec2(step.x, 0.0)) * 0.10;
+                sum += texture2D(uTexture, uv - vec2(step.x, 0.0)) * 0.10;
+                sum += texture2D(uTexture, uv + vec2(0.0, step.y)) * 0.10;
+                sum += texture2D(uTexture, uv - vec2(0.0, step.y)) * 0.10;
+                sum += texture2D(uTexture, uv + step) * 0.10;
+                sum += texture2D(uTexture, uv - step) * 0.10;
+                sum += texture2D(uTexture, uv + vec2(step.x, -step.y)) * 0.10;
+                sum += texture2D(uTexture, uv + vec2(-step.x, step.y)) * 0.10;
+                return sum;
+            }
             void main() {
-                gl_FragColor = texture2D(uTexture, vTexCoord);
+                vec4 color = uBlur > 0.5 ? blurred(vTexCoord) : texture2D(uTexture, vTexCoord);
+                float alpha = 1.0;
+                if (uFeather > 0.0) {
+                    float edge = min(min(vRawCoord.x, 1.0 - vRawCoord.x), min(vRawCoord.y, 1.0 - vRawCoord.y));
+                    alpha = smoothstep(0.0, uFeather, edge);
+                }
+                gl_FragColor = vec4(color.rgb * uDim, color.a * alpha);
             }
         """
     }

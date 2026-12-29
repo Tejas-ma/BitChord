@@ -95,6 +95,15 @@ object LiveWallpaperBridge {
     val coverStatus = MutableStateFlow<LiveCoverStatus?>(null)
 
     private val canvasRequestFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val canvasFailureFlow = MutableSharedFlow<String>(extraBufferCapacity = 4)
+
+    /** A clip URL the wallpaper player failed on twice, so the next source can be tried. */
+    val canvasFailures: SharedFlow<String> = canvasFailureFlow.asSharedFlow()
+
+    /** Reports a clip that still failed after its one retry. */
+    fun reportCanvasFailure(url: String) {
+        canvasFailureFlow.tryEmit(url)
+    }
 
     /**
      * The engine asking for the clip again, when it is shown and has none.

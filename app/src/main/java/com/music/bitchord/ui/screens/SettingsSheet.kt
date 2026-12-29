@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -517,9 +519,11 @@ fun SettingsScreen(
     // A category page shows all of its rows, so it searches for nothing. The
     // main page searches every category at once: typed into, it lays out the
     // rows that answer from all of them, as the single page Settings once was.
-    val search = SettingsSearch(if (section == null) searchQuery else "", inPage = section != null)
-    val searching = section == null && searchQuery.isNotBlank()
-    fun shows(category: SettingsCategory) = section == category || searching
+    val desktopPane = LocalDesktopContentHeader.current
+    val activeSection = section ?: if (desktopPane) SettingsCategory.ACCOUNT_SYNC else null
+    val search = SettingsSearch(if (activeSection == null) searchQuery else "", inPage = activeSection != null)
+    val searching = activeSection == null && searchQuery.isNotBlank()
+    fun shows(category: SettingsCategory) = activeSection == category || searching
     val watchAvailable = remember { WatchInstaller.available(context) }
 
     // What is left after a keystroke is a different list, and the offset the
@@ -538,17 +542,31 @@ fun SettingsScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            // The themed picture, when one is in force, is part of the page's
-            // own background — never a card over the rows.
-            .themeBackdrop(activeTheme)
-            .verticalScroll(scrollState)
-            .padding(contentPadding),
-    ) {
-        SettingsPageTitle(stringResource(section?.title ?: R.string.settings))
-        if (section == null) {
+    Box(modifier = modifier.fillMaxSize()) {
+        if (desktopPane) {
+            DesktopSettingsSidebar(
+                activeSection = activeSection,
+                onSelect = onOpenSection,
+                onListenTogether = onListenTogether,
+                party = party,
+                searchQuery = searchQuery,
+                onQueryChange = { searchQuery = it },
+                modifier = Modifier.align(Alignment.TopStart),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .then(if (desktopPane) Modifier.padding(start = 264.dp) else Modifier)
+                // The themed picture, when one is in force, is part of the page's
+                // own background — never a card over the rows.
+                .themeBackdrop(activeTheme)
+                .verticalScroll(scrollState)
+                .padding(contentPadding),
+        ) {
+        SettingsPageTitle(stringResource(activeSection?.title ?: R.string.settings))
+        if (activeSection == null) {
             SearchField(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
@@ -557,168 +575,146 @@ fun SettingsScreen(
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
             )
 
-            SearchableSettingsGroup(search) {
-                val accountTitle = stringResource(R.string.account_integrations)
-                // What the row opens is the scrobbling screen, so the services it
-                // signs into are worth typing at this field even though none of
-                // them is named on the row itself.
-                row(accountTitle, "scrobbling", "last.fm", "listenbrainz") {
-                    val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
-                    SettingsRow(
-                        icon = SfIcons.Person,
-                        iconContent = avatarUrl?.let { url ->
-                            {
-                                AsyncImage(
-                                    model = url,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(ICON_SIZE).clip(CircleShape),
-                                )
-                            }
-                        },
-                        title = accountTitle,
-                        subtitle = account?.email?.takeIf { it.isNotBlank() }
-                            ?: stringResource(if (signedIn) R.string.signed_in else R.string.not_signed_in),
-                        onClick = onAccountScrobbling,
-                    )
-                }
-                // Sits with the account rather than with Playback: a party is up to
-                // five signed-in people, and being signed in is the whole of what
-                // the row needs before it will do anything.
-                val listenTogetherTitle = stringResource(R.string.listen_together)
-                row(listenTogetherTitle, "jam", "party", "sync", "friends") {
-                    SettingsRow(
-                        icon = SfIcons.Groups,
-                        title = listenTogetherTitle,
-                        subtitle = party.code?.let {
-                            stringResource(R.string.listen_together_in_party, it)
-                        } ?: stringResource(R.string.listen_together_subtitle),
-                        badge = party.members.size.takeIf { party.inParty && it > 1 }?.toString(),
-                        onClick = onListenTogether,
-                    )
-                }
-                // The account is the pairing: two devices signed into the same one find
-                // each other on the Wi-Fi, so there is no code or PIN to enter here.
-                val lanSyncTitle = stringResource(R.string.lan_sync)
-                row(lanSyncTitle, "wi-fi", "sync", "devices", "lan", "queue") {
-                    SettingsSubRow(
-                        title = lanSyncTitle,
-                        checked = lanSyncEnabled,
-                        onCheckedChange = AppSettings::setLanSyncEnabled,
-                        subtitle = stringResource(R.string.lan_sync_subtitle),
-                    )
-                }
-                if (lanSyncEnabled) {
-                    val lanHost by LanSyncAndroid.hostState.collectAsStateWithLifecycle()
-                    lanHost?.let { LanSyncHostPanel(it) }
-                }
-                // The other way to play with another device: your own PC, on
-                // the same network, as Spotify Connect does it.
-                val connectTitle = stringResource(R.string.connect_to_pc)
-                row(connectTitle, "pc", "desktop", "computer", "laptop", "devices", "connect", "transfer") {
-                    ConnectSettingsRow(onClick = onConnect)
-                }
-            }
-
-            // The row that used to sit at the top of this group was called
-            // "Lossless / HQ Audio" and toggled `SourceRegistry.setModuleEnabled` —
-            // it switched the *module source* on and off, not lossless. Sources
-            // above lists that as the module's own row now. Lossless itself is no
-            // longer a setting at all — see
-            // [SourceResolver.requestForNow][com.music.bitchord.data.sources.SourceResolver.requestForNow].
-            SearchableSettingsGroup(search, header = stringResource(R.string.audio_quality)) {
-                val sourceTitle = stringResource(R.string.source)
-                val sourceSubtitle = stringResource(R.string.sources_subtitle)
-                row(sourceTitle, sourceSubtitle, "addon", "lossless") {
-                    SettingsRow(
-                        icon = SfIcons.Extension,
-                        title = sourceTitle,
-                        subtitle = sourceSubtitle,
-                        onClick = onSources,
-                    )
-                }
-                // One line on purpose: it qualifies the row above rather than
-                // being a setting of its own, so it reads as part of Sources.
-                val directSourceTitle = stringResource(R.string.direct_source_stream)
-                // Drawn like the animated-cover cellular line: no icon, no divider.
-                row(directSourceTitle, "addon", "direct", "prefetch", "read-ahead", divided = false) {
-                    // Off for the length of a party: holding every fetch until a
-                    // track is about to play would leave this phone behind the
-                    // others at each sync — see [DirectSourceGate.isActive].
-                    SettingsSubRow(
-                        title = directSourceTitle,
-                        checked = directSourceStream && !party.inParty,
-                        onCheckedChange = AppSettings::setDirectSourceStream,
-                        subtitle = stringResource(R.string.direct_source_stream_in_party).takeIf { party.inParty },
-                        enabled = !party.inParty,
-                    )
-                }
-                val onWifiTitle = stringResource(R.string.on_wifi)
-                row(onWifiTitle, "wi-fi", "streaming quality") {
-                    SettingsRow(
-                        icon = SfIcons.Wifi,
-                        title = onWifiTitle,
-                        badge = stringResource(R.string.in_use).takeIf { metered == false },
-                        value = wifiQuality.localizedLabel(),
-                        onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_WIFI) },
-                    )
-                }
-                val onMobileDataTitle = stringResource(R.string.on_mobile_data)
-                row(onMobileDataTitle, "cellular", "streaming quality") {
-                    SettingsRow(
-                        icon = SfIcons.SignalCellularAlt,
-                        title = onMobileDataTitle,
-                        badge = stringResource(R.string.in_use).takeIf { metered == true },
-                        value = cellularQuality.localizedLabel(),
-                        onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_CELLULAR) },
-                    )
-                }
-                // Sits with the quality ceilings rather than with Playback: it
-                // decides which version of a track gets fetched, the same question
-                // the two rows above answer, and not how one is played back.
-                //
-                // Greyed rather than hidden where the device can't decode E-AC-3.
-                // A missing row reads as a feature the app doesn't have; a disabled
-                // one with a reason under it is the difference between "BitChord
-                // has no Atmos" and "this phone has no Dolby decoder", and only the
-                // second is true. The stored preference is left untouched either
-                // way — see [AppSettings.dolbyAtmos].
-                val dolbyAtmosTitle = stringResource(R.string.dolby_atmos)
-                row(dolbyAtmosTitle, "surround", "e-ac-3") {
-                    BypassedByBitPerfect(bitPerfectReady) {
-                        SettingsRow(
-                            iconPainter = painterResource(R.drawable.ic_dolby_atmos),
-                            title = dolbyAtmosTitle,
-                            subtitle = stringResource(
-                                if (dolbyAtmosSupported) {
-                                    R.string.dolby_atmos_subtitle
-                                } else {
-                                    R.string.dolby_atmos_unavailable
-                                },
-                            ),
-                            enabled = dolbyAtmosSupported,
-                            trailing = {
-                                IosSwitch(
-                                    checked = dolbyAtmos && dolbyAtmosSupported,
-                                    onCheckedChange = AppSettings::setDolbyAtmos,
-                                    enabled = dolbyAtmosSupported,
-                                )
-                            },
-                            onClick = { AppSettings.setDolbyAtmos(!dolbyAtmos) },
-                        )
-                    }
-                }
-            }
-
             // The categories, each a page of its own — until there is a query,
             // when their rows answer here instead (below).
             if (!searching) {
-                SettingsCategoryList(onOpen = onOpenSection)
-                if (watchAvailable) {
-                    SettingsGroup {
-                        WearOsSettingsRow(onClick = onWearOs)
+                val listenTitle = stringResource(R.string.listen_together)
+                SettingsCategoryList(
+                    onOpen = onOpenSection,
+                    listenTogetherTitle = listenTitle,
+                    listenTogetherSubtitle = party.code?.let {
+                        stringResource(R.string.listen_together_in_party, it)
+                    } ?: stringResource(R.string.listen_together_subtitle),
+                    listenTogetherBadge = party.members.size.takeIf { party.inParty && it > 1 }?.toString(),
+                    onListenTogether = onListenTogether,
+                )
+            }
+        }
+
+        if (shows(SettingsCategory.ACCOUNT_SYNC)) {
+                SearchableSettingsGroup(search) {
+                    val accountTitle = stringResource(R.string.account_integrations)
+                    // What the row opens is the scrobbling screen, so the services it
+                    // signs into are worth typing at this field even though none of
+                    // them is named on the row itself.
+                    row(accountTitle, "scrobbling", "last.fm", "listenbrainz") {
+                        val avatarUrl = account?.thumbnailUrl?.takeIf { signedIn }
+                        SettingsRow(
+                            icon = SfIcons.Person,
+                            iconContent = avatarUrl?.let { url ->
+                                {
+                                    AsyncImage(
+                                        model = url,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(ICON_SIZE).clip(CircleShape),
+                                    )
+                                }
+                            },
+                            title = accountTitle,
+                            subtitle = account?.email?.takeIf { it.isNotBlank() }
+                                ?: stringResource(if (signedIn) R.string.signed_in else R.string.not_signed_in),
+                            onClick = onAccountScrobbling,
+                        )
+                    }
+                    // The other way to play with another device: your own PC, on
+                    // the same network, as Spotify Connect does it.
+                    val connectTitle = stringResource(R.string.connect_to_pc)
+                    row(connectTitle, "pc", "desktop", "computer", "laptop", "devices", "connect", "transfer") {
+                        ConnectSettingsRow(onClick = onConnect)
                     }
                 }
+        }
+
+        if (shows(SettingsCategory.PLAYBACK_AUDIO)) {
+                SearchableSettingsGroup(search, header = stringResource(R.string.audio_quality)) {
+                    val sourceTitle = stringResource(R.string.source)
+                    val sourceSubtitle = stringResource(R.string.sources_subtitle)
+                    row(sourceTitle, sourceSubtitle, "addon", "lossless") {
+                        SettingsRow(
+                            icon = SfIcons.Extension,
+                            title = sourceTitle,
+                            subtitle = sourceSubtitle,
+                            onClick = onSources,
+                        )
+                    }
+                    // One line on purpose: it qualifies the row above rather than
+                    // being a setting of its own, so it reads as part of Sources.
+                    val directSourceTitle = stringResource(R.string.direct_source_stream)
+                    // Drawn like the animated-cover cellular line: no icon, no divider.
+                    row(directSourceTitle, "addon", "direct", "prefetch", "read-ahead", divided = false) {
+                        // Off for the length of a party: holding every fetch until a
+                        // track is about to play would leave this phone behind the
+                        // others at each sync — see [DirectSourceGate.isActive].
+                        SettingsSubRow(
+                            title = directSourceTitle,
+                            checked = directSourceStream && !party.inParty,
+                            onCheckedChange = AppSettings::setDirectSourceStream,
+                            subtitle = stringResource(R.string.direct_source_stream_in_party).takeIf { party.inParty },
+                            enabled = !party.inParty,
+                        )
+                    }
+                    val onWifiTitle = stringResource(R.string.on_wifi)
+                    row(onWifiTitle, "wi-fi", "streaming quality") {
+                        SettingsRow(
+                            icon = SfIcons.Wifi,
+                            title = onWifiTitle,
+                            badge = stringResource(R.string.in_use).takeIf { metered == false },
+                            value = wifiQuality.localizedLabel(),
+                            onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_WIFI) },
+                        )
+                    }
+                    val onMobileDataTitle = stringResource(R.string.on_mobile_data)
+                    row(onMobileDataTitle, "cellular", "streaming quality") {
+                        SettingsRow(
+                            icon = SfIcons.SignalCellularAlt,
+                            title = onMobileDataTitle,
+                            badge = stringResource(R.string.in_use).takeIf { metered == true },
+                            value = cellularQuality.localizedLabel(),
+                            onClick = { onOpenChoice(SettingsChoiceKind.AUDIO_QUALITY_CELLULAR) },
+                        )
+                    }
+                    // Sits with the quality ceilings rather than with Playback: it
+                    // decides which version of a track gets fetched, the same question
+                    // the two rows above answer, and not how one is played back.
+                    //
+                    // Greyed rather than hidden where the device can't decode E-AC-3.
+                    // A missing row reads as a feature the app doesn't have; a disabled
+                    // one with a reason under it is the difference between "BitChord
+                    // has no Atmos" and "this phone has no Dolby decoder", and only the
+                    // second is true. The stored preference is left untouched either
+                    // way — see [AppSettings.dolbyAtmos].
+                    val dolbyAtmosTitle = stringResource(R.string.dolby_atmos)
+                    row(dolbyAtmosTitle, "surround", "e-ac-3") {
+                        BypassedByBitPerfect(bitPerfectReady) {
+                            SettingsRow(
+                                iconPainter = painterResource(R.drawable.ic_dolby_atmos),
+                                title = dolbyAtmosTitle,
+                                subtitle = stringResource(
+                                    if (dolbyAtmosSupported) {
+                                        R.string.dolby_atmos_subtitle
+                                    } else {
+                                        R.string.dolby_atmos_unavailable
+                                    },
+                                ),
+                                enabled = dolbyAtmosSupported,
+                                trailing = {
+                                    IosSwitch(
+                                        checked = dolbyAtmos && dolbyAtmosSupported,
+                                        onCheckedChange = AppSettings::setDolbyAtmos,
+                                        enabled = dolbyAtmosSupported,
+                                    )
+                                },
+                                onClick = { AppSettings.setDolbyAtmos(!dolbyAtmos) },
+                            )
+                        }
+                    }
+                }
+        }
+
+        if (shows(SettingsCategory.LIBRARY_STORAGE) && watchAvailable) {
+            SettingsGroup {
+                WearOsSettingsRow(onClick = onWearOs)
             }
         }
 
@@ -727,7 +723,7 @@ fun SettingsScreen(
         // does this minute cost"; these answer "what am I keeping, and when may
         // it be fetched" — and those two questions only make sense read
         // together, which is what puts them side by side here.
-        if (shows(SettingsCategory.DOWNLOADS)) SearchableSettingsGroup(search, header = stringResource(R.string.downloads)) {
+        if (shows(SettingsCategory.LIBRARY_STORAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.downloads)) {
             val downloadQualityTitle = stringResource(R.string.download_quality)
             row(downloadQualityTitle, "offline", "lossless") {
                 SettingsRow(
@@ -779,7 +775,7 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
+        if (shows(SettingsCategory.PLAYBACK_AUDIO)) SearchableSettingsGroup(
             search,
             header = stringResource(R.string.playback),
             footer = stringResource(R.string.bit_perfect_bypassed_footer).takeIf { bitPerfectReady },
@@ -1244,7 +1240,7 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.CONTENT_PREFERENCES)) SearchableSettingsGroup(search, header = stringResource(R.string.content_preferences)) {
+        if (shows(SettingsCategory.PLAYER_LYRICS)) SearchableSettingsGroup(search, header = stringResource(R.string.content_preferences)) {
             val customizeHomeTitle = stringResource(R.string.customize_home)
             row(customizeHomeTitle, "home", "feed", "sections", "reorder", "layout") {
                 SettingsRow(
@@ -2028,7 +2024,7 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.PERFORMANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.performance)) {
+        if (shows(SettingsCategory.PRIVACY_ADVANCED)) SearchableSettingsGroup(search, header = stringResource(R.string.performance)) {
             val highPerformanceModeTitle = stringResource(R.string.high_performance_mode)
             row(highPerformanceModeTitle, "frame rate", "refresh rate", "hz", "battery", "smooth") {
                 SettingsRow(
@@ -2083,7 +2079,7 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.LOCAL_MUSIC)) SearchableSettingsGroup(search, header = stringResource(R.string.local_music)) {
+        if (shows(SettingsCategory.LIBRARY_STORAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.local_music)) {
             val localMusicFolderTitle = stringResource(R.string.local_music_folder)
             row(localMusicFolderTitle, "folder", "offline", "files") {
                 SettingsRow(
@@ -2128,7 +2124,7 @@ fun SettingsScreen(
         val cacheLimitMb = if (cacheUnlimited) CACHE_UNLIMITED_STOP_MB else (cacheLimitBytes / (1024 * 1024)).toInt()
         val unlimitedLabel = stringResource(R.string.song_cache_unlimited)
         val cacheLimitLabel = if (cacheUnlimited) unlimitedLabel else formatCacheSize(cacheLimitMb)
-        if (shows(SettingsCategory.STORAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.storage)) {
+        if (shows(SettingsCategory.LIBRARY_STORAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.storage)) {
             val showCacheFolderTitle = stringResource(R.string.show_cache_folder)
             row(showCacheFolderTitle, "cache", "cached songs", "library", "folder") {
                 SettingsRow(
@@ -2201,7 +2197,7 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.NETWORK)) SearchableSettingsGroup(search, header = stringResource(R.string.network)) {
+        if (shows(SettingsCategory.PRIVACY_ADVANCED)) SearchableSettingsGroup(search, header = stringResource(R.string.network)) {
             val proxyTitle = stringResource(R.string.proxy)
             row(proxyTitle, "proxy", "http", "https", "socks5", "network", "connection") {
                 SettingsRow(
@@ -2221,7 +2217,7 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.YOUR_DATA)) SearchableSettingsGroup(search, header = stringResource(R.string.your_data)) {
+        if (shows(SettingsCategory.ACCOUNT_SYNC)) SearchableSettingsGroup(search, header = stringResource(R.string.your_data)) {
             val replayTitle = stringResource(R.string.replay)
             row(replayTitle, "stats", "history", "wrapped") {
                 SettingsRow(
@@ -2276,7 +2272,7 @@ fun SettingsScreen(
 
         // No footer: it only restated the stop-on-close row's own subtitle,
         // which sits four rows above it and says the same thing in fewer words.
-        if (shows(SettingsCategory.SECURITY)) SearchableSettingsGroup(
+        if (shows(SettingsCategory.PRIVACY_ADVANCED)) SearchableSettingsGroup(
             search,
             header = stringResource(R.string.security_privacy),
         ) {
@@ -2381,7 +2377,7 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.MISCELLANEOUS)) SearchableSettingsGroup(search, header = stringResource(R.string.miscellaneous)) {
+        if (shows(SettingsCategory.PLAYER_LYRICS)) SearchableSettingsGroup(search, header = stringResource(R.string.settings_player_lyrics)) {
             val playNextOnSwipeTitle = stringResource(R.string.play_next_on_swipe)
             row(playNextOnSwipeTitle, "swipe", "queue") {
                 SettingsRow(
@@ -2644,7 +2640,7 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.LANGUAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.language)) {
+        if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.language)) {
             val appLanguageTitle = stringResource(R.string.app_language)
             row(appLanguageTitle, "locale", "translate") {
                 val selectedLanguage = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
@@ -2668,7 +2664,7 @@ fun SettingsScreen(
         // only track-specific actions. The lines are held in memory
         // (TrackLog), so copying is how they leave the process — no file, no
         // network, no permission. Debug builds also keep the canvas log rows.
-        if (section == null && searchQuery.isBlank()) {
+        if (activeSection == null && searchQuery.isBlank()) {
             val clipboard = LocalClipboardManager.current
             SettingsGroup(header = stringResource(R.string.developer)) {
                 SettingsRow(
@@ -2730,7 +2726,7 @@ fun SettingsScreen(
 
         // The version line is the page's colophon, not a setting: it belongs to
         // the whole list, so it goes when the list is narrowed to a few rows.
-        if (section == null && searchQuery.isBlank()) {
+        if (activeSection == null && searchQuery.isBlank()) {
         Text(
             text = buildAnnotatedString {
                 append("bitchord $version  ")
@@ -2765,6 +2761,7 @@ fun SettingsScreen(
                 .padding(top = 24.dp, bottom = 8.dp),
         )
         }
+    }
     }
 
     // Everything in the Cached songs folder goes with it, so say so first.
@@ -3803,34 +3800,22 @@ internal fun SegmentedControl(
  * they stay on the main page, where they always were.
  */
 enum class SettingsCategory(@param:StringRes val title: Int) {
-    DOWNLOADS(R.string.downloads),
-    PLAYBACK(R.string.playback),
-    SECURITY(R.string.security_privacy),
-    CONTENT_PREFERENCES(R.string.content_preferences),
+    ACCOUNT_SYNC(R.string.settings_account_sync),
+    PLAYBACK_AUDIO(R.string.settings_playback_audio),
+    PLAYER_LYRICS(R.string.settings_player_lyrics),
     APPEARANCE(R.string.appearance),
-    PERFORMANCE(R.string.performance),
-    LOCAL_MUSIC(R.string.local_music),
-    STORAGE(R.string.storage),
-    NETWORK(R.string.network),
-    YOUR_DATA(R.string.your_data),
-    MISCELLANEOUS(R.string.miscellaneous),
-    LANGUAGE(R.string.language),
+    LIBRARY_STORAGE(R.string.settings_library_storage),
+    PRIVACY_ADVANCED(R.string.settings_privacy_advanced),
     ;
 
     val icon: ImageVector
         get() = when (this) {
-            DOWNLOADS -> SfIcons.Download
-            PLAYBACK -> SfIcons.PlayCircle
-            SECURITY -> SfIcons.Lock
-            CONTENT_PREFERENCES -> SfIcons.Video
+            ACCOUNT_SYNC -> SfIcons.Person
+            PLAYBACK_AUDIO -> SfIcons.PlayCircle
+            PLAYER_LYRICS -> SfIcons.Video
             APPEARANCE -> SfIcons.Appearance
-            PERFORMANCE -> SfIcons.Performance
-            LOCAL_MUSIC -> SfIcons.LibraryMusic
-            STORAGE -> SfIcons.Storage
-            NETWORK -> SfIcons.Dns
-            YOUR_DATA -> SfIcons.YourData
-            MISCELLANEOUS -> SfIcons.Miscellaneous
-            LANGUAGE -> SfIcons.Language
+            LIBRARY_STORAGE -> SfIcons.LibraryMusic
+            PRIVACY_ADVANCED -> SfIcons.Lock
         }
 }
 
@@ -3857,12 +3842,79 @@ enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     FONT(R.string.font),
 }
 
+/** Desktop settings: categories stay on the left while the chosen page is on the right. */
+@Composable
+private fun DesktopSettingsSidebar(
+    activeSection: SettingsCategory?,
+    onSelect: (SettingsCategory) -> Unit,
+    onListenTogether: () -> Unit,
+    party: com.music.bitchord.data.listentogether.ListenTogether.State,
+    searchQuery: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .width(264.dp)
+            .fillMaxHeight()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(top = 12.dp, bottom = 12.dp),
+    ) {
+        SearchField(
+            query = searchQuery,
+            onQueryChange = onQueryChange,
+            onSubmit = {},
+            placeholder = stringResource(R.string.settings_search_hint),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            SettingsGroup {
+                SettingsRow(
+                    icon = SfIcons.Groups,
+                    title = stringResource(R.string.listen_together),
+                    subtitle = party.code?.let {
+                        stringResource(R.string.listen_together_in_party, it)
+                    } ?: stringResource(R.string.listen_together_subtitle),
+                    onClick = onListenTogether,
+                )
+                SettingsCategory.entries.forEach { category ->
+                    RowDivider()
+                    SettingsRow(
+                        icon = category.icon,
+                        title = stringResource(category.title),
+                        badge = stringResource(R.string.in_use).takeIf { activeSection == category },
+                        onClick = { onSelect(category) },
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** The main page's list of categories: a glyph and a name each, and a chevron into it. */
 @Composable
-private fun SettingsCategoryList(onOpen: (SettingsCategory) -> Unit) {
+private fun SettingsCategoryList(
+    onOpen: (SettingsCategory) -> Unit,
+    listenTogetherTitle: String,
+    listenTogetherSubtitle: String,
+    listenTogetherBadge: String?,
+    onListenTogether: () -> Unit,
+) {
     SettingsGroup {
+        SettingsRow(
+            icon = SfIcons.Groups,
+            title = listenTogetherTitle,
+            subtitle = listenTogetherSubtitle,
+            badge = listenTogetherBadge,
+            onClick = onListenTogether,
+        )
         SettingsCategory.entries.forEachIndexed { index, category ->
-            if (index > 0) RowDivider()
+            RowDivider()
             SettingsRow(
                 icon = category.icon,
                 title = stringResource(category.title),
@@ -4106,7 +4158,7 @@ private fun karaokeShortfallText(shortfall: com.music.bitchord.playback.karaoke.
 
 /** Hosting controls: the code other devices type, pending approvals and approved devices. */
 @Composable
-private fun LanSyncHostPanel(host: LanSyncHost) {
+internal fun LanSyncHostPanel(host: LanSyncHost) {
     val code by host.code.collectAsStateWithLifecycle()
     val pending by host.pending.collectAsStateWithLifecycle()
     val devices by host.devices.collectAsStateWithLifecycle()

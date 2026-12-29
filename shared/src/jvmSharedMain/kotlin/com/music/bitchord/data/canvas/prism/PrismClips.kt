@@ -44,8 +44,8 @@ class PrismClips(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val inFlight = ConcurrentHashMap<String, Deferred<Outcome>>()
 
-    /** What a run found: the artwork, and the row it stored. */
-    class Stored(val artwork: CanvasArtwork, val clip: VideoClip)
+    /** What a run found: the artwork, the row it stored, and whether a new clip was saved. */
+    class Stored(val artwork: CanvasArtwork, val clip: VideoClip, val fresh: Boolean = false)
 
     /** Why a run left without a loop, when the caller needs to tell a miss from a failure. */
     enum class Miss { NONE, STILL, NETWORK, BLOCKED }
@@ -127,7 +127,9 @@ class PrismClips(
                 Outcome(null, miss.reason)
             } else {
                 times.handed(run, stored.artwork.url)
-                onClip(song.videoId)
+                // A cache hit is not a new clip: waking listeners again would
+                // reload the same row and feed back into this lookup for ever.
+                if (stored.fresh) onClip(song.videoId)
                 Outcome(stored.artwork, Miss.NONE)
             }
         } catch (cancelled: CancellationException) {
@@ -265,6 +267,7 @@ class PrismClips(
                 )
             }
         }
+        var wrote = false
         if (loop.startMs != current.startMs || loop.endMs != current.endMs || got.height != current.height ||
             got.itag != current.itag || loop.cropX != current.cropX || loop.refined != current.refined ||
             SceneCrop.encode(loop.crops) != current.crops
@@ -282,6 +285,7 @@ class PrismClips(
                 ),
                 file = got.file,
             )
+            wrote = true
         }
         run.step("write")
         log(
@@ -297,6 +301,9 @@ class PrismClips(
                 source = CanvasSource.BITCHORD,
             ),
             clip = loop,
+            // Only a newly fetched or newly written loop is a new clip; a row
+            // read straight back from the cache is not.
+            fresh = got.fromNetwork || wrote,
         )
     }
 

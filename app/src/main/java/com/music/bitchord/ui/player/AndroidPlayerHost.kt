@@ -5,6 +5,7 @@ import com.music.bitchord.connect.LanConnect
 import android.content.Context
 import android.database.ContentObserver
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -25,7 +26,10 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.LastPlayerScreen
 import com.music.bitchord.playback.MusicOnlyPlayback
+import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.playback.AudioOutputStatus
+import com.music.bitchord.playback.smart.AutomixAnalysisSource
+import com.music.bitchord.playback.smart.VersionAudioAligner
 import com.music.bitchord.playback.AudioRouting
 import com.music.bitchord.playback.AutoMixVisualFeed
 import com.music.bitchord.playback.audio.bitperfect.BitPerfectOutput
@@ -40,6 +44,10 @@ import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -152,6 +160,32 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override fun cachedCanvas(song: Song): CanvasArtwork? = CanvasRepository.cached(song)
 
     override suspend fun canvasFor(song: Song): CanvasArtwork? = CanvasRepository.canvasFor(song)
+
+    override suspend fun versionAlignmentOffsetMs(videoSong: Song, audioSong: Song): Long? {
+        if (videoSong.videoId == audioSong.videoId) return 0L
+        VersionAudioAligner.getCachedOffsetMs(videoSong.videoId, audioSong.videoId)?.let { return it }
+        return try {
+            withContext(Dispatchers.IO) {
+                coroutineScope {
+                    val sourceUri = Uri.parse(videoSong.localUri ?: AutomixAnalysisSource.opusUri(videoSong.videoId))
+                    val targetUri = Uri.parse(audioSong.localUri ?: AutomixAnalysisSource.opusUri(audioSong.videoId))
+                    val sourceHead = async {
+                        videoSong.localUri != null || AudioCache.awaitAnalysisHead(sourceUri, 8_000L)
+                    }
+                    val targetHead = async {
+                        audioSong.localUri != null || AudioCache.awaitAnalysisHead(targetUri, 8_000L)
+                    }
+                    sourceHead.await()
+                    targetHead.await()
+                }
+            }
+            withTimeoutOrNull(15_000L) {
+                VersionAudioAligner.findOffsetMs(app, videoSong, audioSong)
+            }
+        } catch (failure: Exception) {
+            null
+        }
+    }
 
     override val canvasRevision: StateFlow<Int> get() = CanvasRepository.canvasRevision
 

@@ -123,7 +123,29 @@ object CanvasRepository {
     suspend fun canvasFor(song: Song): CanvasArtwork? = canvasForResult(song).artwork
 
     /** Like [canvasFor], but also says why the BitChord source left without a clip. */
-    internal suspend fun canvasForResult(song: Song): CanvasResult {
+    internal suspend fun canvasForResult(song: Song): CanvasResult = resolveSong(song)
+
+    /**
+     * A late answer after any provider saved a clip: use the same priority
+     * chain as the player. A cached hit is returned as-is (it is what the
+     * player is showing); a cached miss is looked up again now that a clip
+     * exists.
+     */
+    internal suspend fun lateCanvasFor(song: Song): CanvasArtwork? {
+        cached(song)?.let { return it }
+        return resolveSong(song, bypassMissCache = true).artwork
+    }
+
+    /** The best cover for [song] that is not [excludeUrl], for the next source after a player error. */
+    internal suspend fun canvasForExcluding(song: Song, excludeUrl: String): CanvasArtwork? =
+        resolveSong(song, excludeUrl = excludeUrl, bypassMissCache = true, writeCache = false).artwork
+
+    private suspend fun resolveSong(
+        song: Song,
+        excludeUrl: String? = null,
+        bypassMissCache: Boolean = false,
+        writeCache: Boolean = true,
+    ): CanvasResult {
         // Only skip when there is no catalogue identity to search on.
         if (song.videoId.isBlank() && (song.localUri != null || song.localPath != null)) return CanvasResult(null)
 
@@ -149,6 +171,7 @@ object CanvasRepository {
         val local = OfflineCanvasStore.artworkFor(song)
             ?.takeUnless { spotifyDisabled && it.source == CanvasSource.SPOTIFY }
             ?.takeIf { if (it.source == CanvasSource.BITCHORD) bitChord else animated }
+            ?.takeIf { excludeUrl == null || !it.containsUrl(excludeUrl) }
         if (local != null) return CanvasResult(local)
         // One cellular gate for every provider — Spotify, Apple, Tidal, the
         // community index and BitChord's own highlight. A cached clip is
@@ -157,7 +180,7 @@ object CanvasRepository {
         if (!networkAllowed()) return CanvasResult(cached(song))
         val key = cacheKey("song|${song.videoId}", spotifyFirst, spotifyDisabled, animated, bitChord)
 
-        return resolve(key, album != null) {
+        return resolve(key, album != null, excludeUrl, bypassMissCache, writeCache) {
             var bitChordMiss = YoutubeHighlightCanvas.Miss.NONE
             // BitChord's own highlight, reached only while its switch is on. In
             // the Spotify-first order it is the first fallback, before the
@@ -174,8 +197,9 @@ object CanvasRepository {
             val found = when {
                 // Animated artwork off, BitChord's Canvas still on: nothing else
                 // may answer, so there is no catalogue chain to run.
-                !animated -> firstHit(bitChordSource) { it.matches(title, artist, album) }
+                !animated -> firstHit(excludeUrl, bitChordSource) { it.matches(title, artist, album) }
                 spotifyFirst -> firstHit(
+                    excludeUrl,
                     { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.search(title, artist, album) },
                     { AppleMusicCanvas.search(title, artist, album) },
                     { M8tecCanvas.search(title, artist, album) },
@@ -189,6 +213,7 @@ object CanvasRepository {
                     // index, Spotify's original Canvas, then BitChord's own
                     // highlight last when it is enabled.
                     firstHit(
+                        excludeUrl,
                         { AppleMusicCanvas.search(title, artist, album) },
                         { M8tecCanvas.search(title, artist, album) },
                         { TidalCanvas.search(title, artist, album) },
@@ -325,6 +350,7 @@ object CanvasRepository {
         ) {
             val found = if (spotifyFirst) {
                 firstHit(
+                    null,
                     { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.searchAlbum(name, credit) },
                     { AppleMusicCanvas.searchAlbum(name, credit) },
                     { M8tecCanvas.searchAlbum(name, credit) },
@@ -333,6 +359,7 @@ object CanvasRepository {
                 ) { it.matches(name, credit, name) }
             } else {
                 firstHit(
+                    null,
                     { AppleMusicCanvas.searchAlbum(name, credit) },
                     { M8tecCanvas.searchAlbum(name, credit) },
                     { TidalCanvas.searchAlbum(name, credit) },
@@ -357,17 +384,22 @@ object CanvasRepository {
     private suspend fun resolve(
         key: String,
         withAlbum: Boolean,
+        excludeUrl: String? = null,
+        bypassMissCache: Boolean = false,
+        writeCache: Boolean = true,
         lookUp: suspend () -> CanvasResult,
     ): CanvasResult = lock.withLock {
-        synchronized(cache) {
-            cache[key]?.let {
-                if (it.reusable() &&
-                    !(AppSettings.disableSpotifyCanvas.value && it.artwork?.source == CanvasSource.SPOTIFY)
-                ) {
-                    return@withLock CanvasResult(
-                        it.artwork,
-                        if (it.artwork == null) it.miss else YoutubeHighlightCanvas.Miss.NONE,
-                    )
+        if (!bypassMissCache) {
+            synchronized(cache) {
+                cache[key]?.let {
+                    if (it.reusable(withAlbum) &&
+                        !(AppSettings.disableSpotifyCanvas.value && it.artwork?.source == CanvasSource.SPOTIFY)
+                    ) {
+                        return@withLock CanvasResult(
+                            it.artwork,
+                            if (it.artwork == null) it.miss else YoutubeHighlightCanvas.Miss.NONE,
+                        )
+                    }
                 }
             }
         }
@@ -388,7 +420,9 @@ object CanvasRepository {
         }
         val miss = if (found == null) result.miss else YoutubeHighlightCanvas.Miss.NONE
         val ttlMs = if (found == null) missTtlFor(miss) else MISS_TTL_MS
-        synchronized(cache) { cache[key] = Entry(found, withAlbum, miss = miss, ttlMs = ttlMs) }
+        if (writeCache && excludeUrl == null) {
+            synchronized(cache) { cache[key] = Entry(found, withAlbum, miss = miss, ttlMs = ttlMs) }
+        }
         CanvasResult(found, miss)
     }
 
@@ -399,10 +433,17 @@ object CanvasRepository {
      * good while it is recent: the lookup may have failed rather than found
      * nothing, and a track's canvas can appear later.
      */
-    private fun Entry.reusable(): Boolean {
+    private fun Entry.reusable(withAlbumNow: Boolean): Boolean {
         if (artwork != null) return true
+        // The album arriving turns the earlier provisional miss into a
+        // different question: retry once, then this entry is final.
+        if (withAlbumNow && !withAlbum) return false
         return missIsFresh(atMs, System.currentTimeMillis(), ttlMs)
     }
+
+    /** Whether a cached miss should be asked again because the album just arrived. */
+    internal fun missNeedsAlbumRetry(artwork: CanvasArtwork?, cachedWithAlbum: Boolean, albumNow: Boolean): Boolean =
+        artwork == null && albumNow && !cachedWithAlbum
 
     /**
      * [Entry.reusable]'s rule for a miss, as a function of the two times, so
@@ -429,6 +470,7 @@ object CanvasRepository {
      * canvas is not worth surfacing as an error.
      */
     private suspend fun firstHit(
+        excludeUrl: String?,
         vararg sources: suspend () -> CanvasArtwork?,
         accept: (CanvasArtwork) -> Boolean,
     ): CanvasArtwork? {
@@ -436,7 +478,7 @@ object CanvasRepository {
             // A failure is treated as an empty answer, but the cancellation of
             // the lookup is not: a source asked for a track that has been
             // skipped past must abandon its request, not report one.
-            val found = try {
+            var found = try {
                 source()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -444,6 +486,14 @@ object CanvasRepository {
                 Log.d(TAG, "source failed: ${failure.message}")
                 null
             } ?: continue
+            if (excludeUrl != null && found.containsUrl(excludeUrl)) {
+                val alternate = found.fallbackUrl?.takeIf { it.isNotBlank() && it != excludeUrl }
+                if (alternate != null) {
+                    found = found.copy(url = alternate, fallbackUrl = null, portraitUrl = null)
+                } else {
+                    continue
+                }
+            }
             // BitChord's own highlight is already the track that is playing: the
             // loop was found by video id, and its metadata is the raw YouTube
             // Music title that [String.cleaned] strips tags from before the
@@ -458,6 +508,9 @@ object CanvasRepository {
         }
         return null
     }
+
+    private fun CanvasArtwork.containsUrl(url: String): Boolean =
+        url == this.url || url == portraitUrl || url == fallbackUrl
 
     /**
      * YouTube Music titles carry packaging the catalogue services never see —

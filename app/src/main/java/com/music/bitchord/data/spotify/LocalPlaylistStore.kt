@@ -18,6 +18,10 @@ data class LocalPlaylist(
     val customCoverPath: String? = null,
     /** SHA-256 of [customCoverPath], used to bypass a stale image-cache entry. */
     val coverHash: String? = null,
+    /** YouTube Music's id once this playlist has been uploaded. */
+    val remotePlaylistId: String? = null,
+    /** Local edits not yet sent to YouTube Music. */
+    val pendingSync: Boolean = false,
 ) {
     val browseId: String get() = "local:playlist:$id"
 }
@@ -50,6 +54,9 @@ object LocalPlaylistStore {
                     .takeIf { it.isNotBlank() && it != "null" }
                 val coverHash = obj.optString("coverHash", "")
                     .takeIf { it.isNotBlank() && it != "null" }
+                val remoteId = obj.optString("remotePlaylistId", "")
+                    .takeIf { it.isNotBlank() && it != "null" }
+                val pending = obj.optBoolean("pendingSync", false)
                 val songsArray = obj.getJSONArray("songs")
                 val songs = mutableListOf<Song>()
                 for (j in 0 until songsArray.length()) {
@@ -67,7 +74,7 @@ object LocalPlaylistStore {
                     )
                     songs.add(song)
                 }
-                list.add(LocalPlaylist(id, title, songs, customCoverPath, coverHash))
+                list.add(LocalPlaylist(id, title, songs, customCoverPath, coverHash, remoteId, pending || remoteId == null))
             }
             _playlists.value = list
         }
@@ -90,7 +97,7 @@ object LocalPlaylistStore {
             suffix += 1
             id = "sp_local_${stamp}_$suffix"
         }
-        val playlist = LocalPlaylist(id = id, title = title, songs = songs)
+        val playlist = LocalPlaylist(id = id, title = title, songs = songs, pendingSync = true)
         val updated = listOf(playlist) + _playlists.value.filterNot { it.id == id }
         _playlists.value = updated
         persist(updated)
@@ -107,7 +114,7 @@ object LocalPlaylistStore {
         val cleanId = id.removePrefix("local:playlist:").removePrefix("VL")
         val updated = _playlists.value.map {
             if (it.id == cleanId || it.id == id || it.browseId == id) {
-                it.copy(title = newTitle)
+                it.copy(title = newTitle, pendingSync = true)
             } else it
         }
         _playlists.value = updated
@@ -123,7 +130,10 @@ object LocalPlaylistStore {
         val updated = _playlists.value.map { playlist ->
             if (playlist.browseId != browseId) return@map playlist
             val index = playlist.songs.indexOfFirst { it.videoId == song.videoId }
-            if (index < 0) playlist else playlist.copy(songs = playlist.songs.filterIndexed { i, _ -> i != index })
+            if (index < 0) playlist else playlist.copy(
+                songs = playlist.songs.filterIndexed { i, _ -> i != index },
+                pendingSync = true,
+            )
         }
         _playlists.value = updated
         persist(updated)
@@ -136,7 +146,7 @@ object LocalPlaylistStore {
             if (playlist.id != target || playlist.songs.any { it.videoId == song.videoId }) {
                 playlist
             } else {
-                playlist.copy(songs = playlist.songs + song)
+                playlist.copy(songs = playlist.songs + song, pendingSync = true)
             }
         }
         _playlists.value = updated
@@ -196,6 +206,33 @@ object LocalPlaylistStore {
         persist(updated)
     }
 
+    /** Saves a new running order on the device immediately. */
+    fun setSongs(browseId: String, songs: List<Song>): LocalPlaylist? {
+        val cleanId = browseId.removePrefix("local:playlist:").removePrefix("VL")
+        val existing = _playlists.value.firstOrNull { it.id == cleanId || it.browseId == browseId } ?: return null
+        val updated = existing.copy(songs = songs, pendingSync = true)
+        replacePlaylist(updated)
+        return updated
+    }
+
+    /** Marks a local edit as waiting for the next background sync. */
+    fun markPending(id: String) {
+        val cleanId = id.removePrefix("local:playlist:").removePrefix("VL")
+        val existing = _playlists.value.firstOrNull { it.id == cleanId || it.browseId == id } ?: return
+        if (existing.pendingSync) return
+        replacePlaylist(existing.copy(pendingSync = true))
+    }
+
+    /** Remembers the YouTube id a playlist was uploaded to and clears its pending mark. */
+    fun markSynced(id: String, remotePlaylistId: String) {
+        val cleanId = id.removePrefix("local:playlist:").removePrefix("VL")
+        val existing = _playlists.value.firstOrNull { it.id == cleanId || it.browseId == id } ?: return
+        replacePlaylist(existing.copy(remotePlaylistId = remotePlaylistId, pendingSync = false))
+    }
+
+    /** Local playlists that have not been uploaded yet. */
+    fun unsynced(): List<LocalPlaylist> = _playlists.value.filter { it.remotePlaylistId == null }
+
     private fun replacePlaylist(updated: LocalPlaylist) {
         val next = _playlists.value.map { if (it.id == updated.id) updated else it }
         _playlists.value = next
@@ -212,6 +249,8 @@ object LocalPlaylistStore {
                 pObj.put("title", playlist.title)
                 pObj.put("customCoverPath", playlist.customCoverPath)
                 pObj.put("coverHash", playlist.coverHash)
+                pObj.put("remotePlaylistId", playlist.remotePlaylistId)
+                pObj.put("pendingSync", playlist.pendingSync)
                 val songsArray = JSONArray()
                 for (song in playlist.songs) {
                     val sObj = JSONObject()

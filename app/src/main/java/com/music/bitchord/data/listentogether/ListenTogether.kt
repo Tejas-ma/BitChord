@@ -1201,14 +1201,28 @@ object ListenTogether {
             put("isPlaying", isPlaying)
         }
 
-    fun setQueue(queue: List<PartyTrack>, index: Int) = control("setQueue") {
-        put("queue", json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(PartyTrack.serializer()), queue))
-        put("queueIndex", index)
+    fun setQueue(queue: List<PartyTrack>, index: Int): PartyQueuePlan {
+        val plan = PartyQueueLimits.planSetQueue(queue, index)
+        if (plan.shortened) {
+            Log.w(TAG, "setQueue shortened ${plan.total} to ${plan.tracks.size} tracks")
+        }
+        control("setQueue") {
+            put("queue", json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(PartyTrack.serializer()), plan.tracks))
+            put("queueIndex", plan.index)
+        }
+        return plan
     }
 
-    fun queueAdd(tracks: List<PartyTrack>, playNext: Boolean = false) = control("queueAdd") {
-        put("tracks", json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(PartyTrack.serializer()), tracks))
-        put("playNext", playNext)
+    fun queueAdd(tracks: List<PartyTrack>, playNext: Boolean = false): PartyQueueAddPlan {
+        val plan = PartyQueueLimits.planQueueAdd(tracks, playNext)
+        if (plan.shortened) {
+            Log.w(TAG, "queueAdd shortened ${plan.total} to ${plan.tracks.size} tracks")
+        }
+        control("queueAdd") {
+            put("tracks", json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(PartyTrack.serializer()), plan.tracks))
+            put("playNext", playNext)
+        }
+        return plan
     }
 
     fun queueRemove(videoId: String) = control("queueRemove") {

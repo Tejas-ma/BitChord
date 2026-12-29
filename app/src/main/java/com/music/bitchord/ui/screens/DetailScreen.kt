@@ -69,6 +69,8 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -119,6 +121,7 @@ import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.data.spotify.LocalPlaylistStore
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.compose.AsyncImagePainter
@@ -136,10 +139,12 @@ import com.music.bitchord.data.OfflinePlaylists
 import com.music.bitchord.data.PlaylistCover
 import com.music.bitchord.data.PlaylistCoverStore
 import com.music.bitchord.data.PlaylistCoverVideoStore
+import com.music.bitchord.data.CoverVideoGeometry
 import android.graphics.Matrix
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.view.TextureView
+import android.widget.Toast
 import android.view.View
 import android.view.ViewGroup
 import androidx.media3.common.PlaybackException
@@ -415,6 +420,8 @@ fun DetailScreen(
     // page, so they need the same overlay the album's own page uses — otherwise
     // a cover set on an album would show in its header and be missing from
     // every card linking to it.
+    val localPlaylists by LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
+    val localPlaylistState = localPlaylists.firstOrNull { it.browseId == page.browseId }
     val albumCovers by PlaylistCoverStore.covers.collectAsStateWithLifecycle()
     // An album's own cover, when one is set and its file is still there. The
     // caller's [customCoverPath] is a playlist's or a folder's, never an album's.
@@ -427,8 +434,8 @@ fun DetailScreen(
     // Cards on home and library keep the normal artwork.
     val coverVideoKey = remember(page.browseId, page.type) {
         when (page.type) {
-            BrowseType.ALBUM -> PlaylistCoverStore.albumKeyFor(page.browseId)
-            BrowseType.PLAYLIST -> PlaylistCoverStore.keyFor(page.browseId)
+            BrowseType.ALBUM -> PlaylistCoverVideoStore.keyFor(PlaylistCoverStore.albumKeyFor(page.browseId))
+            BrowseType.PLAYLIST -> PlaylistCoverVideoStore.keyFor(page.browseId)
             else -> null
         }
     }
@@ -438,7 +445,7 @@ fun DetailScreen(
     }
     // Portrait cover videos get a taller, 3:4 full-width header; square and
     // landscape ones keep the header shape they already had.
-    val coverVideoPortrait = rememberPortraitVideo(coverVideo?.path)
+    val coverVideoPortrait = rememberPortraitVideo(coverVideo?.path, coverVideo?.hash)
     val rawSongs = (page.songs as? UiState.Success)?.data.orEmpty()
     // A folder keeps its own sort — the one its top bar menu sets — rather
     // than the per-page one a release takes.
@@ -701,6 +708,7 @@ fun DetailScreen(
                         customCoverPath = customCoverPath ?: albumCover?.path,
                         customCoverHash = customCoverHash ?: albumCover?.hash,
                         customVideoPath = coverVideo?.path,
+                        customVideoHash = coverVideo?.hash,
                     )
                 }
             }
@@ -1046,6 +1054,8 @@ private fun ReleaseHeader(
     customCoverHash: String? = null,
     /** A looping muted cover video for this page, when one is set. */
     customVideoPath: String? = null,
+    /** Hash of [customVideoPath], so replacing it restarts the player. */
+    customVideoHash: String? = null,
     /** True when that cover video is portrait: both layouts use a 3:4 full-width header. */
     portraitVideo: Boolean = false,
     /** Height of that portrait header, capped by the page. */
@@ -1054,6 +1064,8 @@ private fun ReleaseHeader(
     // The same registry the collection's own menu writes to, read here so the
     // page's sleeve carries the lock marker the card behind it already had.
     val lockBadge = isCollectionLocked(page.browseId)
+    val localPlaylists by LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
+    val localPlaylistState = localPlaylists.firstOrNull { it.browseId == page.browseId }
     val (credit, meta) = page.headerLines(songs.size, songs.playtime())
     // Every row on a release carries the same credit — see [pageCredit] — so
     // the first one speaks for the whole page, the same source the rows'
@@ -1122,7 +1134,7 @@ private fun ReleaseHeader(
                     .let { if (headerHeight != null) it.height(headerHeight) else it.aspectRatio(1f) },
             ) {
                 var canvasCover by remember(canvas) { mutableStateOf(0f) }
-                var videoVisible by remember(customVideoPath) { mutableStateOf(false) }
+                var videoVisible by remember(customVideoPath, customVideoHash) { mutableStateOf(false) }
                 AsyncImage(
                     model = coverModel,
                     contentDescription = null,
@@ -1164,6 +1176,7 @@ private fun ReleaseHeader(
                 customVideoPath?.let { path ->
                     MutedLoopingVideo(
                         path = path,
+                        version = customVideoHash,
                         onRenderedChanged = { videoVisible = it },
                         modifier = Modifier
                             .matchParentSize()
@@ -1239,6 +1252,7 @@ private fun ReleaseHeader(
             customVideoPath?.let { path ->
                 MutedLoopingVideo(
                     path = path,
+                    version = customVideoHash,
                     modifier = Modifier.matchParentSize(),
                 )
             }
@@ -1296,6 +1310,33 @@ private fun ReleaseHeader(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = HEADER_GUTTER),
             )
+        }
+        if (localPlaylistState != null) {
+            Spacer(Modifier.height(2.dp))
+            Row(
+                modifier = Modifier.padding(horizontal = HEADER_GUTTER),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    imageVector = if (localPlaylistState.pendingSync) Icons.Rounded.Cloud else Icons.Rounded.CloudDone,
+                    contentDescription = stringResource(
+                        if (localPlaylistState.pendingSync) R.string.local_playlist_sync_pending
+                        else R.string.local_playlist_synced,
+                    ),
+                    tint = palette.onBackgroundVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(
+                        if (localPlaylistState.pendingSync) R.string.local_playlist_sync_pending
+                        else R.string.local_playlist_synced,
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.onBackgroundVariant,
+                )
+            }
         }
         if (credit.isNotBlank()) {
             Spacer(Modifier.height(2.dp))
@@ -2707,16 +2748,12 @@ private fun videoIsPortrait(path: String): Boolean {
     val retriever = MediaMetadataRetriever()
     return try {
         retriever.setDataSource(path)
-        var width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
-        var height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+        val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+        val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
         val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
-        if (rotation % 180 != 0) {
-            val swap = width
-            width = height
-            height = swap
-        }
-        width > 0 && height > width
-    } catch (_: Exception) {
+        CoverVideoGeometry.isPortrait(width, height, rotation)
+    } catch (error: Exception) {
+        Log.w(COVER_VIDEO_TAG, "could not read orientation of $path", error)
         false
     } finally {
         runCatching { retriever.release() }
@@ -2725,35 +2762,42 @@ private fun videoIsPortrait(path: String): Boolean {
 
 /** Reads the video's orientation off the main thread; false until it is known. */
 @Composable
-private fun rememberPortraitVideo(path: String?): Boolean {
-    var portrait by remember(path) { mutableStateOf(false) }
-    LaunchedEffect(path) {
+private fun rememberPortraitVideo(path: String?, version: String?): Boolean {
+    var portrait by remember(path, version) { mutableStateOf(false) }
+    LaunchedEffect(path, version) {
         portrait = if (path == null) false else withContext(Dispatchers.IO) { videoIsPortrait(path) }
     }
     return portrait
 }
 
+private const val COVER_VIDEO_TAG = "CoverVideo"
+
 /**
  * A cover video drawn in the page header: silent, looping, center-cropped, and
  * paused while the app is not in the foreground. A TextureView lets the same
  * player draw in both the square sleeve and the taller full-width header.
- * The static cover stays visible until the first frame arrives, and again if
- * playback fails. The player is released when the header leaves composition.
+ *
+ * The TextureView stays opaque to input and fully visible (alpha 1) with
+ * isOpaque = false. An alpha-0 TextureView may never create its surface; with
+ * isOpaque = false the still cover shows through until the first frame arrives,
+ * and again if playback fails. The player is released when the header leaves
+ * composition.
  */
 @OptIn(UnstableApi::class)
 @Composable
 private fun MutedLoopingVideo(
     path: String,
+    version: String? = null,
     modifier: Modifier = Modifier,
     onRenderedChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var textureView by remember { mutableStateOf<TextureView?>(null) }
-    var rendered by remember(path) { mutableStateOf(false) }
+    var rendered by remember(path, version) { mutableStateOf(false) }
     val report by rememberUpdatedState(onRenderedChanged)
-    LaunchedEffect(rendered) { report(rendered) }
-    DisposableEffect(path) { onDispose { report(false) } }
+    LaunchedEffect(rendered, path, version) { report(rendered) }
+    DisposableEffect(path, version) { onDispose { report(false) } }
 
     AndroidView(
         factory = { ctx ->
@@ -2762,29 +2806,59 @@ private fun MutedLoopingVideo(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 )
-                // Transparent until the first frame so the still cover shows through.
+                // Never alpha 0: a hidden TextureView may never make its surface.
+                // isOpaque = false keeps it transparent until the first frame, so
+                // the still cover behind stays visible meanwhile.
                 isOpaque = false
-                alpha = 0f
+                alpha = 1f
+                setSurfaceTextureListener(object : TextureView.SurfaceTextureListener {
+                    override fun onSurfaceTextureAvailable(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
+                        Log.d(COVER_VIDEO_TAG, "surface created ${width}x${height}")
+                    }
+
+                    override fun onSurfaceTextureSizeChanged(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
+                        Log.d(COVER_VIDEO_TAG, "surface resized ${width}x${height}")
+                    }
+
+                    override fun onSurfaceTextureDestroyed(surface: android.graphics.SurfaceTexture): Boolean {
+                        Log.d(COVER_VIDEO_TAG, "surface destroyed")
+                        return true
+                    }
+
+                    override fun onSurfaceTextureUpdated(surface: android.graphics.SurfaceTexture) = Unit
+                })
                 textureView = this
             }
         },
         update = { view ->
             if (textureView !== view) textureView = view
-            view.alpha = if (rendered) 1f else 0f
+            view.isOpaque = false
+            view.alpha = 1f
         },
         onRelease = { view -> if (textureView === view) textureView = null },
         modifier = modifier,
     )
 
-    DisposableEffect(path, textureView, lifecycleOwner) {
+    DisposableEffect(path, version, textureView, lifecycleOwner) {
         val view = textureView ?: return@DisposableEffect onDispose {}
+        var failed = false
+        fun showFailure(message: String, error: Throwable?) {
+            if (error != null) Log.e(COVER_VIDEO_TAG, message, error) else Log.e(COVER_VIDEO_TAG, message)
+            if (!failed) {
+                failed = true
+                rendered = false
+                Toast.makeText(context, R.string.cover_video_unplayable, Toast.LENGTH_SHORT).show()
+            }
+        }
         val player = runCatching {
             ExoPlayer.Builder(context)
                 // Never asks for audio focus: the cover is silent.
                 .setAudioAttributes(AudioAttributes.DEFAULT, false)
                 .build()
+        }.onFailure { error ->
+            showFailure("player build failed path=$path version=$version", error)
         }.getOrNull() ?: return@DisposableEffect onDispose {}
-        var failed = false
+        Log.d(COVER_VIDEO_TAG, "player created path=$path version=$version")
         var videoAspect = 0f
         fun applyTransform() = view.applyCenterCrop(videoAspect)
         val layoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyTransform() }
@@ -2797,25 +2871,36 @@ private fun MutedLoopingVideo(
                 } else {
                     0f
                 }
+                Log.d(
+                    COVER_VIDEO_TAG,
+                    "video size ${videoSize.width}x${videoSize.height} ratio=${videoSize.pixelWidthHeightRatio} aspect=$videoAspect path=$path",
+                )
                 view.applyCenterCrop(videoAspect)
             }
 
             override fun onRenderedFirstFrame() {
+                Log.d(COVER_VIDEO_TAG, "first frame path=$path version=$version")
                 if (!failed) rendered = true
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                failed = true
-                rendered = false
-                view.alpha = 0f
+                showFailure(
+                    "player error path=$path code=${error.errorCodeName} cause=${error.cause?.message}",
+                    error,
+                )
+                runCatching { player.clearVideoTextureView(view) }
             }
         }
         player.addListener(listener)
-        player.volume = 0f
-        player.repeatMode = Player.REPEAT_MODE_ONE
-        player.setVideoTextureView(view)
-        player.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path))))
-        player.prepare()
+        runCatching {
+            player.volume = 0f
+            player.repeatMode = Player.REPEAT_MODE_ONE
+            player.setVideoTextureView(view)
+            player.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path))))
+            player.prepare()
+        }.onFailure { error ->
+            showFailure("player setup failed path=$path version=$version", error)
+        }
 
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -2825,18 +2910,20 @@ private fun MutedLoopingVideo(
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+        if (!failed && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             player.playWhenReady = true
         }
 
         onDispose {
+            Log.d(COVER_VIDEO_TAG, "dispose path=$path version=$version")
             lifecycleOwner.lifecycle.removeObserver(observer)
             view.removeOnLayoutChangeListener(layoutListener)
             player.removeListener(listener)
             player.clearVideoTextureView(view)
             player.release()
             rendered = false
-            view.alpha = 0f
+            view.isOpaque = false
+            view.alpha = 1f
         }
     }
 }
@@ -2846,19 +2933,13 @@ private fun MutedLoopingVideo(
  * so the video covers the whole header with no gaps and no distortion.
  */
 private fun TextureView.applyCenterCrop(videoAspect: Float) {
-    val boundsWidth = width
-    val boundsHeight = height
-    if (boundsWidth <= 0 || boundsHeight <= 0 || !videoAspect.isFinite() || videoAspect <= 0f) {
+    val scale = CoverVideoGeometry.centerCropScale(videoAspect, width, height)
+    if (scale == null) {
         setTransform(Matrix())
         return
     }
-    val viewAspect = boundsWidth.toFloat() / boundsHeight
     val matrix = Matrix()
-    if (videoAspect > viewAspect) {
-        matrix.setScale(videoAspect / viewAspect, 1f, boundsWidth / 2f, boundsHeight / 2f)
-    } else {
-        matrix.setScale(1f, viewAspect / videoAspect, boundsWidth / 2f, boundsHeight / 2f)
-    }
+    matrix.setScale(scale.x, scale.y, width / 2f, height / 2f)
     setTransform(matrix)
 }
 

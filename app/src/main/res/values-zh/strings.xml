@@ -1976,4 +1976,25 @@
     <string name="choose_another_video_current">Current video</string>
     <string name="choose_another_video_unavailable">No other videos are available for this song.</string>
     <string name="choose_another_video_official">Official</string>
+    <string name="cover_video_unplayable">This cover video can’t play</string>
+    <string name="listen_together_creating_room">Creating room…</string>
+    <string name="listen_together_queue_shortened">Queue shortened to %1$d of %2$d songs</string>
+    <string name="listen_together_replace_queue_title">Replace the party queue?</string>
+    <string name="listen_together_replace_queue_message">You’re already in a party. Replace its queue with %1$d songs and start the first one?</string>
+    <string name="listen_together_replace_queue_action">Replace queue</string>
+    <string name="listen_together_queue_failed_title">Couldn’t start the queue</string>
+    <string name="listen_together_queue_failed_message">The party queue could not be sent. Check your connection and try again.</string>
+    <string name="settings_account_sync">Account &amp; sync</string>
+    <string name="settings_playback_audio">Playback &amp; audio</string>
+    <string name="settings_player_lyrics">Player &amp; lyrics</string>
+    <string name="settings_library_storage">Library &amp; storage</string>
+    <string name="settings_privacy_advanced">Privacy &amp; advanced</string>
+    <string name="local_playlist_upload_title">Upload local playlists?</string>
+    <string name="local_playlist_upload_message">You have %1$d playlists on this device. Upload them to YouTube Music?</string>
+    <string name="local_playlist_upload_action">Upload</string>
+    <string name="local_playlist_upload_later">Not now</string>
+    <string name="local_playlist_sync_pending">Waiting to sync</string>
+    <string name="local_playlist_synced">Synced</string>
+    <string name="volume">Volume</string>
+    <string name="lyrics">Lyrics</string>
 </resources>
