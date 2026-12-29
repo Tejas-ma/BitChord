@@ -305,25 +305,6 @@ fun SettingsScreen(
     val liveMediaCover by AppSettings.liveMediaCoverEnabled.collectAsStateWithLifecycle()
     val animatedLiveCover by AppSettings.animatedLiveCoverEnabled.collectAsStateWithLifecycle()
     val liveCoverLyrics by AppSettings.liveCoverLyricsEnabled.collectAsStateWithLifecycle()
-    var liveWallpaperActive by remember { mutableStateOf(false) }
-    var shareArtwork by remember {
-        mutableStateOf(com.music.bitchord.playback.SharedMediaShare.isEnabled(context))
-    }
-    var shareApproved by remember {
-        mutableStateOf(
-            com.music.bitchord.playback.SharedMediaShare.isApproved(
-                context,
-                com.music.bitchord.playback.SharedMediaShare.TARGET_PACKAGE,
-            ),
-        )
-    }
-    LaunchedEffect(Unit) {
-        while (true) {
-            liveWallpaperActive =
-                com.music.bitchord.playback.LiveWallpaperLauncher.isActive(context)
-            delay(1_000L)
-        }
-    }
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val disableBlendEffects by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
