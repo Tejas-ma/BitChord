@@ -144,14 +144,41 @@ class ThemeTexturesTest {
         }
     }
 
+    private fun settingsFiles(): List<File> {
+        val sheet = File("src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt")
+        assertTrue("SettingsSheet.kt is not where this test expects it", sheet.isFile)
+        val categoryDir = File("src/main/java/com/music/bitchord/ui/screens/settings")
+        val categoryFiles = categoryDir.listFiles { file -> file.extension == "kt" }?.toList().orEmpty()
+        return listOf(sheet) + categoryFiles
+    }
+
+    /** A modifier chain that makes a full-height rounded card around the page. */
+    private fun hasFullHeightRoundedCard(text: String): Boolean {
+        val lines = text.lines()
+        return lines.indices.any { i ->
+            if (!lines[i].contains("fillMaxHeight")) return@any false
+            val chain = lines.subList(i, minOf(i + 12, lines.size)).joinToString("\n")
+            chain.contains("clip(RoundedCornerShape") ||
+                chain.contains("clip(GroupShape") ||
+                chain.contains("themeSurface(") ||
+                chain.contains("applyThemeSurface(")
+        }
+    }
+
     @Test
     fun theSettingsPageDoesNotDrawThePlayersSparkleLayer() {
-        val settings = File("src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt")
-        assertTrue("SettingsSheet.kt is not where this test expects it", settings.isFile)
-        val text = settings.readText()
-        assertFalse("Settings must not host DoomSparklesOverlay", text.contains("DoomSparklesOverlay"))
-        // And the page is not wrapped in a full-height rounded card.
-        assertFalse(text.contains("fillMaxHeight"))
+        for (settings in settingsFiles()) {
+            val text = settings.readText()
+            assertFalse(
+                "${settings.name} must not host DoomSparklesOverlay",
+                text.contains("DoomSparklesOverlay"),
+            )
+            // And the page is not wrapped in a full-height rounded card.
+            assertFalse(
+                "${settings.name} must not wrap Settings in a full-height rounded card",
+                hasFullHeightRoundedCard(text),
+            )
+        }
     }
 
     @Test

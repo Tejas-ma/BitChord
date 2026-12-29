@@ -33,7 +33,8 @@ class CoverVideoGeometryTest {
         assertFalse(CoverVideoGeometry.isPortrait(1920, 1080, 0))
         assertFalse(CoverVideoGeometry.isPortrait(1080, 1080, 0))
         assertTrue(CoverVideoGeometry.isPortrait(1920, 1080, 90))
-        assertTrue(CoverVideoGeometry.isPortrait(1080, 1920, 270))
+        assertFalse(CoverVideoGeometry.isPortrait(1080, 1920, 270))
+        assertTrue(CoverVideoGeometry.isPortrait(1920, 1080, 270))
         assertFalse(CoverVideoGeometry.isPortrait(1920, 1080, 180))
         assertEquals(9f / 16f, CoverVideoGeometry.aspectRatio(1920, 1080, 90), 0.0001f)
     }
