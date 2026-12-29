@@ -38,6 +38,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.canvas.SpotifyToken
 import com.music.bitchord.R
+import com.music.bitchord.ui.screens.settings.ICON_SIZE
+import com.music.bitchord.ui.screens.settings.ICON_GAP
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

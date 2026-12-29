@@ -41,6 +41,13 @@ import com.music.bitchord.data.model.Account
 import com.music.bitchord.data.scrobbling.ResonanceManager
 import com.music.bitchord.data.settings.AppSettings
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.screens.settings.SettingsPageTitle
+import com.music.bitchord.ui.screens.settings.SettingsGroup
+import com.music.bitchord.ui.screens.settings.RowDivider
+import com.music.bitchord.ui.screens.settings.SettingsRow
+import com.music.bitchord.ui.screens.settings.SliderRow
+import com.music.bitchord.ui.screens.settings.DestructiveRow
+import com.music.bitchord.ui.screens.settings.AccountCard
 
 @Composable
 fun AccountAndScrobblingScreen(

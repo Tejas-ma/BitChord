@@ -23,7 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.ui.components.LocalDesktopContentHeader
 import com.music.bitchord.ui.screens.SectionHeader
-import com.music.bitchord.ui.screens.SettingsPageTitle
+import com.music.bitchord.ui.screens.settings.SettingsPageTitle
 import com.music.bitchord.ui.theme.BitChordTheme
 
 /*

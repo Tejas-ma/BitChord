@@ -7,7 +7,6 @@ import androidx.compose.ui.draw.blur
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasRepository
 import com.music.bitchord.data.canvas.CanvasSource
-import com.music.bitchord.ui.screens.SegmentedControl
 import java.io.File
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -75,6 +74,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.music.bitchord.ui.screens.settings.SegmentedControl
 
 /**
  * The picked lines, drawn, with the two things you can do to the picture.

@@ -49,6 +49,10 @@ import com.music.bitchord.wear.WatchEntry
 import com.music.bitchord.wear.WatchInstaller
 import com.music.bitchord.wear.WatchPairingState
 import com.music.bitchord.wear.WatchUpdateState
+import com.music.bitchord.ui.screens.settings.SettingsPageTitle
+import com.music.bitchord.ui.screens.settings.SettingsGroup
+import com.music.bitchord.ui.screens.settings.RowDivider
+import com.music.bitchord.ui.screens.settings.SettingsRow
 
 /**
  * Settings' way in: one row, with what is true of the watches right now on the

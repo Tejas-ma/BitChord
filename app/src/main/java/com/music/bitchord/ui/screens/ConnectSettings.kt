@@ -30,6 +30,10 @@ import com.music.bitchord.connect.PairedDevice
 import com.music.bitchord.ui.components.IosSwitch
 import com.music.bitchord.ui.components.PillTextField
 import com.music.bitchord.ui.icons.SfIcons
+import com.music.bitchord.ui.screens.settings.SettingsPageTitle
+import com.music.bitchord.ui.screens.settings.SettingsGroup
+import com.music.bitchord.ui.screens.settings.RowDivider
+import com.music.bitchord.ui.screens.settings.SettingsRow
 
 /**
  * Settings' way in to BitChord Connect, under Listen Together: the PCs this

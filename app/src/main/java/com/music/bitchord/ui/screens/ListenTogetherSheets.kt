@@ -54,6 +54,7 @@ import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.listentogether.PartyPreview
 import com.music.bitchord.ui.components.PillTextField
 import com.music.bitchord.ui.components.QrCode
+import com.music.bitchord.ui.screens.settings.ICON_GAP
 
 /**
  * Which of the party sheets is up, if any.

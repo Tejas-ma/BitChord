@@ -46,6 +46,12 @@ import com.music.bitchord.ui.components.IosSwitch
 import com.music.bitchord.ui.icons.SfIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.music.bitchord.ui.screens.settings.countOfMonths
+import com.music.bitchord.ui.screens.settings.ROW_INSET
+import com.music.bitchord.ui.screens.settings.SettingsPageTitle
+import com.music.bitchord.ui.screens.settings.SettingsGroup
+import com.music.bitchord.ui.screens.settings.RowDivider
+import com.music.bitchord.ui.screens.settings.SettingsRow
 
 /**
  * Settings → Backup and Restore's way in: one row, with how often it syncs on the

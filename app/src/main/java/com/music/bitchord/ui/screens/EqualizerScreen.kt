@@ -66,6 +66,15 @@ import com.music.bitchord.ui.haptics.rememberHaptics
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.screens.settings.GROUP_INSET
+import com.music.bitchord.ui.screens.settings.ROW_INSET
+import com.music.bitchord.ui.screens.settings.SettingsPageTitle
+import com.music.bitchord.ui.screens.settings.SettingsGroup
+import com.music.bitchord.ui.screens.settings.RowDivider
+import com.music.bitchord.ui.screens.settings.SettingsRow
+import com.music.bitchord.ui.screens.settings.DestructiveRow
+import com.music.bitchord.ui.screens.settings.SegmentedControl
+import com.music.bitchord.ui.screens.settings.openEqualizer
 
 /**
  * The app's own equaliser, in the two shapes people have already been taught to

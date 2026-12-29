@@ -18,6 +18,7 @@ import com.music.bitchord.data.listentogether.chat.SendResult
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import com.music.bitchord.ui.screens.settings.Badge
 
 /** Debug label shown with the hidden-chat diagnostic only. */
 const val CHAT_UI_BUILD = "fix-e4e86b38"

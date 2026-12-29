@@ -92,6 +92,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import com.music.bitchord.ui.screens.settings.ROW_INSET
+import com.music.bitchord.ui.screens.settings.ICON_SIZE
+import com.music.bitchord.ui.screens.settings.ICON_GAP
+import com.music.bitchord.ui.screens.settings.SettingsPageTitle
+import com.music.bitchord.ui.screens.settings.SettingsGroup
+import com.music.bitchord.ui.screens.settings.RowDivider
+import com.music.bitchord.ui.screens.settings.SettingsRow
+import com.music.bitchord.ui.screens.settings.SliderRow
 
 /**
  * Where the app is allowed to get audio from.
