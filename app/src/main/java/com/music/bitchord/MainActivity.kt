@@ -4976,6 +4976,27 @@ private fun BitChordApp(
                                 )
                             }
                         }
+                    } else if (
+                        desktopShell && route == null && detail == null && selectedMoodGenre == null
+                    ) {
+                        {
+                            SearchField(
+                                query = query,
+                                onQueryChange = { value ->
+                                    viewModel.onQueryChange(value)
+                                    selectedTab = TAB_SEARCH
+                                },
+                                onSubmit = {
+                                    viewModel.submitSearch()
+                                    selectedTab = TAB_SEARCH
+                                },
+                                placeholder = stringResource(R.string.search_hint),
+                                onFocusChanged = { focused ->
+                                    searchFieldFocused = focused
+                                    if (focused) searchSawKeyboard = false
+                                },
+                            )
+                        }
                     } else null,
                     actions = {
                         // This is intentionally scoped to Listen together: the

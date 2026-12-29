@@ -236,7 +236,7 @@ val LIBRARY_GRID_SPACING = 12.dp
 private const val LIBRARY_GRID_MIN_COLUMNS = 2
 
 /** Library shelves never grow past this many across, however wide the screen. */
-private const val LIBRARY_GRID_MAX_COLUMNS = 5
+private const val LIBRARY_GRID_MAX_COLUMNS = 8
 
 /**
  * How a Library shelf's full "Show all" page lays out as a grid, in
