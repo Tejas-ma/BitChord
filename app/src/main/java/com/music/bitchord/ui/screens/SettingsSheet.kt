@@ -391,21 +391,7 @@ fun SettingsScreen(
     val hideHomeChips by AppSettings.hideHomeChips.collectAsStateWithLifecycle()
     val hideHomeMoods by AppSettings.hideHomeMoods.collectAsStateWithLifecycle()
     val smartVersionAlignment by AppSettings.smartVersionAlignment.collectAsStateWithLifecycle()
-    val highPerformanceMode by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
-    val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
-    val currentDisplay = LocalView.current.display
-    val supportedRefreshRates = remember(currentDisplay) {
-        currentDisplay.supportedPerformanceRefreshRates()
-    }
-    val selectedPerformanceRefreshRate = remember(currentDisplay, performanceRefreshRate) {
-        currentDisplay.resolvePerformanceRefreshRate(performanceRefreshRate)
-    }
-
-    LaunchedEffect(selectedPerformanceRefreshRate, performanceRefreshRate) {
-        if (selectedPerformanceRefreshRate != performanceRefreshRate) {
-            AppSettings.setPerformanceRefreshRate(selectedPerformanceRefreshRate)
-        }
-    }
+    PerformanceRefreshRateSync()
 
     // Scrobbling states
     val lastfmEnabled by AppSettings.lastfmEnabled.collectAsStateWithLifecycle()
@@ -516,6 +502,12 @@ fun SettingsScreen(
         onWearOs = onWearOs,
         onOpenChoice = onOpenChoice,
         onRequestClearSongCache = { confirmClearSongCache = true },
+    )
+    val privacyActions = PrivacyAdvancedActions(
+        onEditProxy = onEditProxy,
+        onShowPerformanceWarning = { showPerformanceWarning = true },
+        onChangeLockPin = onChangeLockPin,
+        onToggleBiometricUnlock = onToggleBiometricUnlock,
     )
 
     // What is left after a keystroke is a different list, and the offset the
@@ -1940,59 +1932,8 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.PRIVACY_ADVANCED)) SearchableSettingsGroup(search, header = stringResource(R.string.performance)) {
-            val highPerformanceModeTitle = stringResource(R.string.high_performance_mode)
-            row(highPerformanceModeTitle, "frame rate", "refresh rate", "hz", "battery", "smooth") {
-                SettingsRow(
-                    icon = SfIcons.Performance,
-                    title = highPerformanceModeTitle,
-                    subtitle = if (highPerformanceMode) {
-                        stringResource(R.string.high_performance_active, selectedPerformanceRefreshRate)
-                    } else {
-                        stringResource(R.string.high_performance_subtitle)
-                    },
-                    trailing = {
-                        IosSwitch(
-                            checked = highPerformanceMode,
-                            onCheckedChange = { enabled ->
-                                if (enabled) {
-                                    showPerformanceWarning = true
-                                } else {
-                                    AppSettings.setHighPerformanceMode(false)
-                                }
-                            },
-                        )
-                    },
-                    onClick = {
-                        if (highPerformanceMode) {
-                            AppSettings.setHighPerformanceMode(false)
-                        } else {
-                            showPerformanceWarning = true
-                        }
-                    },
-                )
-            }
-            if (highPerformanceMode) {
-                val refreshRateTitle = stringResource(R.string.refresh_rate)
-                row(refreshRateTitle, "hz", "frame rate") {
-                    SettingsRow(
-                        icon = SfIcons.FrameRate,
-                        title = refreshRateTitle,
-                    )
-                    SegmentedControl(
-                        options = supportedRefreshRates.map { "$it Hz" },
-                        selectedIndex = supportedRefreshRates.indexOf(selectedPerformanceRefreshRate),
-                        onSelect = { index ->
-                            AppSettings.setPerformanceRefreshRate(supportedRefreshRates[index])
-                        },
-                        modifier = Modifier.padding(
-                            start = TEXT_INSET,
-                            end = ROW_INSET,
-                            bottom = 14.dp,
-                        ),
-                    )
-                }
-            }
+        if (shows(SettingsCategory.PRIVACY_ADVANCED)) {
+            PerformanceSettings(search = search, actions = privacyActions)
         }
 
         if (shows(SettingsCategory.LIBRARY_STORAGE)) {
@@ -2010,24 +1951,8 @@ fun SettingsScreen(
             LibraryWatchSearchEntry(search = search, actions = libraryStorageActions)
         }
 
-        if (shows(SettingsCategory.PRIVACY_ADVANCED)) SearchableSettingsGroup(search, header = stringResource(R.string.network)) {
-            val proxyTitle = stringResource(R.string.proxy)
-            row(proxyTitle, "proxy", "http", "https", "socks5", "network", "connection") {
-                SettingsRow(
-                    icon = SfIcons.Dns,
-                    title = proxyTitle,
-                    subtitle = when {
-                        !proxyEnabled -> stringResource(R.string.proxy_off)
-                        proxyHost.isBlank() || proxyPort == 0 -> stringResource(R.string.proxy_not_configured)
-                        else -> {
-                            val host = if (proxyHost.contains(':')) "[$proxyHost]" else proxyHost
-                            "${proxyProtocol.name} · $host:$proxyPort"
-                        }
-                    },
-                    value = stringResource(if (proxyEnabled) R.string.proxy_on else R.string.off),
-                    onClick = onEditProxy,
-                )
-            }
+        if (shows(SettingsCategory.PRIVACY_ADVANCED)) {
+            NetworkSettings(search = search, actions = privacyActions)
         }
 
         if (shows(SettingsCategory.ACCOUNT_SYNC)) {
@@ -2041,109 +1966,8 @@ fun SettingsScreen(
 
         // No footer: it only restated the stop-on-close row's own subtitle,
         // which sits four rows above it and says the same thing in fewer words.
-        if (shows(SettingsCategory.PRIVACY_ADVANCED)) SearchableSettingsGroup(
-            search,
-            header = stringResource(R.string.security_privacy),
-        ) {
-            // The biometric switch is read from the same registry the menus
-            // write to, and its row states plainly why it is unavailable
-            // rather than moving a switch that cannot do anything.
-            val pinRecord by CollectionLocks.pin.collectAsStateWithLifecycle()
-            val biometricEnabled by CollectionLocks.biometricEnabled.collectAsStateWithLifecycle()
-            val biometricHardware = remember(context) { BiometricGate.isAvailable(context) }
-            val biometricTitle = stringResource(R.string.enable_biometric_unlock)
-            row(biometricTitle, "biometric", "fingerprint", "face", "security", "privacy") {
-                SettingsRow(
-                    icon = SfIcons.Lock,
-                    title = biometricTitle,
-                    subtitle = when {
-                        !biometricHardware -> stringResource(R.string.security_biometric_unavailable)
-                        pinRecord == null -> stringResource(R.string.security_biometric_needs_pin)
-                        else -> stringResource(R.string.security_biometric_subtitle)
-                    },
-                    trailing = {
-                        IosSwitch(
-                            checked = biometricEnabled && biometricHardware && pinRecord != null,
-                            onCheckedChange = {
-                                if (biometricHardware && pinRecord != null) onToggleBiometricUnlock()
-                            },
-                        )
-                    },
-                    onClick = {
-                        if (biometricHardware && pinRecord != null) onToggleBiometricUnlock()
-                    },
-                )
-            }
-            RowDivider()
-            val changePinTitle = stringResource(R.string.change_pin)
-            row(changePinTitle, "pin", "security", "privacy") {
-                SettingsRow(
-                    icon = SfIcons.Lock,
-                    title = changePinTitle,
-                    subtitle = if (pinRecord == null) {
-                        stringResource(R.string.no_pin_set)
-                    } else {
-                        stringResource(R.string.change_pin_subtitle)
-                    },
-                    onClick = onChangeLockPin,
-                )
-            }
-            // How long an unlock lasts. A dropdown rather than a page of its
-            // own: four presets are one glance, and the row already names the
-            // choice it is on.
-            RowDivider()
-            val lockTimeout by CollectionLocks.lockTimeout.collectAsStateWithLifecycle()
-            val lockTimerTitle = stringResource(R.string.locked_timer)
-            var timerMenuOpen by remember { mutableStateOf(false) }
-            // The menu is anchored to a zero-width node pinned to the row's
-            // trailing edge, then pulled back by its own width, so its trailing
-            // edge lines up with the value and chevron the row already shows.
-            // Without this the popup is anchored to the row's leading edge and
-            // opens at the far left of the sheet, away from the control it
-            // belongs to. In an RTL layout the trailing edge is the left one,
-            // so the shift flips with the layout direction; Material clamps the
-            // result into the window, so the menu cannot leave the screen and
-            // keeps its surface, its items and the check on the chosen preset.
-            var timerMenuWidth by remember { mutableStateOf(0) }
-            val timerDirection = LocalLayoutDirection.current
-            val timerShift = with(LocalDensity.current) {
-                val shift = if (timerDirection == LayoutDirection.Rtl) timerMenuWidth else -timerMenuWidth
-                DpOffset(x = shift.toDp(), y = 0.dp)
-            }
-            row(lockTimerTitle, "timer", "relock", "auto", "security", "privacy") {
-                Box(Modifier.fillMaxWidth()) {
-                    SettingsRow(
-                        icon = SfIcons.Clock,
-                        title = lockTimerTitle,
-                        subtitle = stringResource(R.string.locked_timer_subtitle),
-                        value = lockTimeout.label(),
-                        onClick = { timerMenuOpen = true },
-                    )
-                    Box(Modifier.align(Alignment.TopEnd)) {
-                        DropdownMenu(
-                            expanded = timerMenuOpen,
-                            onDismissRequest = { timerMenuOpen = false },
-                            offset = timerShift,
-                            modifier = Modifier.onSizeChanged { timerMenuWidth = it.width },
-                        ) {
-                            LockTimeout.entries.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option.label()) },
-                                    trailingIcon = if (option == lockTimeout) {
-                                        { Icon(SfIcons.Check, contentDescription = null) }
-                                    } else {
-                                        null
-                                    },
-                                    onClick = {
-                                        CollectionLocks.setLockTimeout(option)
-                                        timerMenuOpen = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+        if (shows(SettingsCategory.PRIVACY_ADVANCED)) {
+            SecurityPrivacySettings(search = search, actions = privacyActions)
         }
 
         if (shows(SettingsCategory.PLAYER_LYRICS)) SearchableSettingsGroup(search, header = stringResource(R.string.settings_player_lyrics)) {
@@ -2778,17 +2602,6 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
 }
 
 /** The settings whose options are a page of their own — see [SettingsChoicePage]. */
-/** The Locked Timer's presets, as its row and its dropdown read them. */
-@Composable
-private fun LockTimeout.label(): String = stringResource(
-    when (this) {
-        LockTimeout.IMMEDIATE -> R.string.locked_timer_immediately
-        LockTimeout.FIVE_SECONDS -> R.string.locked_timer_5s
-        LockTimeout.TEN_SECONDS -> R.string.locked_timer_10s
-        LockTimeout.THIRTY_SECONDS -> R.string.locked_timer_30s
-    },
-)
-
 enum class SettingsChoiceKind(@param:StringRes val title: Int) {
     MOBILE_THEME(R.string.mobile_theme),
     DESKTOP_LAYOUT(R.string.desktop_layout),
