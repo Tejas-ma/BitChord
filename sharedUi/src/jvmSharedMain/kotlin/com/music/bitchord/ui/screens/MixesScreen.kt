@@ -2,6 +2,7 @@ package com.music.bitchord.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -43,6 +45,8 @@ import com.music.bitchord.data.model.KeyedMix
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.data.podcast.PodcastEpisode
+import com.music.bitchord.data.podcast.PodcastShow
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.ic_logo
 import com.music.bitchord.sharedui.resources.mixes_none
@@ -89,6 +93,12 @@ fun MixesScreen(
     modifier: Modifier = Modifier,
     /** Holding a card: the playlist menu, as on Home. */
     onItemLongPress: ((ShelfItem) -> Unit)? = null,
+    /** Podcast shows discovered without an account (Podcast Index or Apple). */
+    podcastShows: List<PodcastShow> = emptyList(),
+    /** New episodes from the shows' own RSS feeds. */
+    podcastEpisodes: List<PodcastEpisode> = emptyList(),
+    onPodcastShowClick: (PodcastShow) -> Unit = {},
+    onPodcastEpisodeClick: (PodcastEpisode) -> Unit = {},
 ) {
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
     PullToRefresh(
@@ -119,49 +129,62 @@ fun MixesScreen(
                     )
                 }
             }
-            // Every mix here is made from an account's listening; signed out
-            // there is nothing to show but the way in.
-            if (!signedIn) {
-                item(key = "sign-in") { SignInBanner(onSignIn = onSignIn) }
-                return@LazyColumn
-            }
-            when (state) {
-                is UiState.Loading -> feedSkeleton()
-                is UiState.Error -> item(key = "error") {
-                    MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
-                }
-                is UiState.Success -> {
-                    if (sections == null || sections.isEmpty) {
-                        item(key = "empty") { MessageState(stringResource(Res.string.mixes_none)) }
-                    } else {
-                        if (sections.stations.isNotEmpty()) {
-                            item(key = "stations") {
-                                StationGrid(sections.stations, onItemClick, onItemLongPress)
+            // Signed in: the account's mixes. Signed out the page is still a
+            // full Radio tab, led by podcasts discovered without an account.
+            if (signedIn) {
+                when (state) {
+                    is UiState.Loading -> feedSkeleton()
+                    is UiState.Error -> item(key = "error") {
+                        MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
+                    }
+                    is UiState.Success -> {
+                        if (sections == null || sections.isEmpty) {
+                            item(key = "empty") { MessageState(stringResource(Res.string.mixes_none)) }
+                        } else {
+                            if (sections.stations.isNotEmpty()) {
+                                item(key = "stations") {
+                                    StationGrid(sections.stations, onItemClick, onItemLongPress)
+                                }
                             }
-                        }
-                        if (sections.yours.isNotEmpty()) {
-                            item(key = "yours") {
-                                FeatureCarousel(
-                                    title = stringResource(Res.string.mixes_yours),
-                                    items = sections.yours,
-                                    onItemClick = onItemClick,
-                                    onItemLongPress = onItemLongPress,
-                                )
+                            if (sections.yours.isNotEmpty()) {
+                                item(key = "yours") {
+                                    FeatureCarousel(
+                                        title = stringResource(Res.string.mixes_yours),
+                                        items = sections.yours,
+                                        onItemClick = onItemClick,
+                                        onItemLongPress = onItemLongPress,
+                                    )
+                                }
                             }
-                        }
-                        // A shelf per mood, its Supermix first — Home's own shelf,
-                        // so these rows read exactly like the feed's.
-                        sections.moods.forEach { mood ->
-                            item(key = "mood:${mood.key}") {
-                                Shelf(
-                                    shelf = HomeShelf(title = mood.name, items = mood.items),
-                                    onItemClick = onItemClick,
-                                    onItemLongPress = onItemLongPress,
-                                )
+                            // A shelf per mood, its Supermix first — Home's own shelf,
+                            // so these rows read exactly like the feed's.
+                            sections.moods.forEach { mood ->
+                                item(key = "mood:${mood.key}") {
+                                    Shelf(
+                                        shelf = HomeShelf(title = mood.name, items = mood.items),
+                                        onItemClick = onItemClick,
+                                        onItemLongPress = onItemLongPress,
+                                    )
+                                }
                             }
                         }
                     }
                 }
+            }
+            if (podcastShows.isNotEmpty()) {
+                item(key = "podcast-shows-title") { PodcastHeading("Trending podcasts") }
+                items(podcastShows, key = { "show:${it.id}" }) { show ->
+                    PodcastShowRow(show, onClick = { onPodcastShowClick(show) })
+                }
+            }
+            if (podcastEpisodes.isNotEmpty()) {
+                item(key = "podcast-episodes-title") { PodcastHeading("New episodes") }
+                items(podcastEpisodes, key = { "ep:${it.id}" }) { episode ->
+                    PodcastEpisodeRow(episode, onClick = { onPodcastEpisodeClick(episode) })
+                }
+            }
+            if (!signedIn) {
+                item(key = "sign-in") { SignInBanner(onSignIn = onSignIn) }
             }
         }
     }
@@ -499,3 +522,90 @@ private const val LOGO_ASPECT = 730f / 484f
 /** One fixed width on every screen; about one and a half Home cards. */
 private val FEATURE_CARD_WIDTH = 240.dp
 private val FEATURE_CORNER = 14.dp
+
+@Composable
+private fun PodcastHeading(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 18.dp, bottom = 8.dp),
+    )
+}
+
+@Composable
+private fun PodcastShowRow(show: PodcastShow, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = show.artworkUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        )
+        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+            Text(
+                text = show.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (show.author.isNotBlank()) {
+                Text(
+                    text = show.author,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PodcastEpisodeRow(episode: PodcastEpisode, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = episode.artworkUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        )
+        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+            Text(
+                text = episode.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = episode.showTitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}

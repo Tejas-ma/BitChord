@@ -15,6 +15,9 @@ import com.music.bitchord.data.AppUpdateChecker
 import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.LikeState
 import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.data.PodcastRepository
+import com.music.bitchord.data.podcast.PodcastEpisode
+import com.music.bitchord.data.podcast.PodcastShow
 import com.music.bitchord.playback.ChristmasProgress
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.AppleArtistPhotos
@@ -216,6 +219,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** The signed-in "Mixed for you" cards: My Mixes, Supermix, the mood mixes. */
     private val _mixes = MutableStateFlow<UiState<List<KeyedMix>>>(UiState.Loading)
     val mixes: StateFlow<UiState<List<KeyedMix>>> = _mixes.asStateFlow()
+
+    /** Podcast shows discovered without an account (Podcast Index or Apple). */
+    private val _podcastShows = MutableStateFlow<UiState<List<PodcastShow>>>(UiState.Loading)
+    val podcastShows: StateFlow<UiState<List<PodcastShow>>> = _podcastShows.asStateFlow()
+
+    /** New podcast episodes from the shows' own RSS feeds. */
+    private val _podcastEpisodes = MutableStateFlow<UiState<List<PodcastEpisode>>>(UiState.Loading)
+    val podcastEpisodes: StateFlow<UiState<List<PodcastEpisode>>> = _podcastEpisodes.asStateFlow()
 
     private val _selectedMoodGenre = MutableStateFlow<MoodGenre?>(null)
     val selectedMoodGenre: StateFlow<MoodGenre?> = _selectedMoodGenre.asStateFlow()
@@ -1803,7 +1814,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun refresh(feed: Feed) {
         if (feed in _refreshing.value) return
-        if ((feed == Feed.LIBRARY || feed == Feed.MIXES) && !_signedIn.value) return
+        if (feed == Feed.LIBRARY && !_signedIn.value) return
         val identity = listenerKey()
         _refreshing.value = _refreshing.value + feed
         viewModelScope.launch {
@@ -1814,7 +1825,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     ?: refreshHome(identity)
                 Feed.EXPLORE -> fetchExplore()
                 Feed.LIBRARY -> fetchLibrary(identity)
-                Feed.MIXES -> fetchMixes(identity)
+                Feed.MIXES -> {
+                    fetchMixes(identity)
+                    fetchPodcasts(force = true)
+                }
             }
             _refreshing.value = _refreshing.value - feed
         }
@@ -1850,20 +1864,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         mixesRequested = true
         val identity = listenerKey()
         mixesRequestedFor = identity
-        _mixes.value = UiState.Loading
-        viewModelScope.launch { fetchMixes(identity) }
+        _mixes.value = if (_signedIn.value) UiState.Loading else UiState.Success(emptyList())
+        viewModelScope.launch {
+            fetchMixes(identity)
+            fetchPodcasts(force = false)
+        }
     }
 
     /**
      * Call when the mixes page becomes visible, and again whenever the account
      * may have changed; loads only the first time, or for a different listener.
+     * Signed out, podcasts and their episodes still load.
      */
     fun onMixesShown() {
-        if (!_signedIn.value) return
         if (!mixesRequested || mixesRequestedFor != listenerKey()) loadMixes()
     }
 
     private suspend fun fetchMixes(identity: String?) {
+        if (!_signedIn.value) {
+            if (identity == listenerKey()) _mixes.value = UiState.Success(emptyList())
+            return
+        }
         val state: UiState<List<KeyedMix>> = YtMusicRepository.mixedForYouKeyed().fold(
             onSuccess = { UiState.Success(it) },
             onFailure = { UiState.Error(it.friendly()) },
@@ -1871,6 +1892,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // A switch while this was in flight has already asked for the new
         // listener's; this answer is for someone who is no longer here.
         if (identity == listenerKey()) _mixes.value = state
+    }
+
+    private suspend fun fetchPodcasts(force: Boolean) {
+        if (_podcastShows.value !is UiState.Success) {
+            _podcastShows.value = UiState.Loading
+            _podcastEpisodes.value = UiState.Loading
+        }
+        val snapshot = runCatching {
+            PodcastRepository.load(getApplication<Application>(), force)
+        }.getOrNull() ?: return
+        _podcastShows.value = UiState.Success(snapshot.shows)
+        _podcastEpisodes.value = UiState.Success(snapshot.episodes)
     }
 
     private suspend fun fetchExplore(language: String? = null) {

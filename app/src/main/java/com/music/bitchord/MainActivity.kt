@@ -375,6 +375,7 @@ import com.music.bitchord.ui.components.FieldConfig
 import com.music.bitchord.ui.icons.BitChordIcons
 import androidx.media3.common.Player
 import com.music.bitchord.data.YtMusicRepository
+import com.music.bitchord.data.PodcastRepository
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
@@ -1211,6 +1212,8 @@ private fun BitChordApp(
     val results by viewModel.results.collectAsStateWithLifecycle()
     val exploreState by viewModel.explore.collectAsStateWithLifecycle()
     val mixesState by viewModel.mixes.collectAsStateWithLifecycle()
+    val podcastShows by viewModel.podcastShows.collectAsStateWithLifecycle()
+    val podcastEpisodes by viewModel.podcastEpisodes.collectAsStateWithLifecycle()
     val selectedMoodGenre by viewModel.selectedMoodGenre.collectAsStateWithLifecycle()
     val moodGenreShelves by viewModel.moodGenreShelves.collectAsStateWithLifecycle()
     val libraryState by viewModel.library.collectAsStateWithLifecycle()
@@ -4026,7 +4029,7 @@ private fun BitChordApp(
                         } else if (pageRoute == AppRoute.WearOs) {
                             WearOsScreen(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.Connect) {
-                            com.music.bitchord.ui.screens.ConnectScreen(contentPadding = listPadding)
+                            com.music.bitchord.ui.screens.NearbyDevicesScreen(contentPadding = listPadding)
                         } else if (pageRoute == AppRoute.DriveBackup) {
                             DriveBackupScreen(
                                 contentPadding = listPadding,
@@ -4731,6 +4734,24 @@ private fun BitChordApp(
                                 state = mixesState,
                                 signedIn = signedIn,
                                 listState = mixesListState,
+                                podcastShows = (podcastShows as? UiState.Success)?.data.orEmpty(),
+                                podcastEpisodes = (podcastEpisodes as? UiState.Success)?.data.orEmpty(),
+                                onPodcastShowClick = { show ->
+                                    val showEpisodes = (podcastEpisodes as? UiState.Success)?.data.orEmpty()
+                                        .filter { it.showId == show.id }
+                                    val songs = PodcastRepository.episodesAsSongs(showEpisodes)
+                                    if (songs.isNotEmpty()) {
+                                        playFrom(songs, 0, QueueSource("Podcasts", PlaybackSourceType.BROWSE, "podcasts"))
+                                    }
+                                },
+                                onPodcastEpisodeClick = { episode ->
+                                    val all = (podcastEpisodes as? UiState.Success)?.data.orEmpty()
+                                    val songs = PodcastRepository.episodesAsSongs(all)
+                                    val index = all.indexOfFirst { it.id == episode.id }
+                                    if (index >= 0) {
+                                        playFrom(songs, index, QueueSource("Podcasts", PlaybackSourceType.BROWSE, "podcasts"))
+                                    }
+                                },
                                 // A mix opens as the playlist it is, as its card
                                 // does on Home and in the web player.
                                 onItemClick = { item ->
@@ -8181,7 +8202,7 @@ private fun topBarTitleFor(
     AppRoute.Sources -> stringResource(R.string.sources)
     AppRoute.ListenTogether -> stringResource(R.string.listen_together)
     AppRoute.WearOs -> stringResource(R.string.wear_os_page_title)
-    AppRoute.Connect -> stringResource(R.string.connect_to_pc)
+    AppRoute.Connect -> stringResource(R.string.nearby_devices)
     AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
     AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
     AppRoute.Equalizer -> stringResource(R.string.equalizer)

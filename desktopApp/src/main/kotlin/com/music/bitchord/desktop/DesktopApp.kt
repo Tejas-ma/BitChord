@@ -322,6 +322,10 @@ import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.connect.handoff.HandoffSnapshot
+import com.music.bitchord.connect.handoff.HandoffSong
+import com.music.bitchord.connect.handoff.toHandoff
+import com.music.bitchord.connect.handoff.toSong
 import com.music.bitchord.data.model.SubscriptionState
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.UserPlaylist
@@ -1967,6 +1971,84 @@ fun BitChordDesktopApp() {
             partySync.stop()
             if (partySyncHolder[0] === partySync) partySyncHolder[0] = null
         }
+    }
+    // Nearby Devices (Stage 2): the desktop's player state, for the shared handoff protocol.
+    DisposableEffect(Unit) {
+        DesktopHandoff.install(
+            DesktopHandoff.Hooks(
+                snapshot = {
+                    withContext(Dispatchers.Main) {
+                        val st = playbackEngine.state.value
+                        if (liveQueue.songs.isEmpty() || liveQueue.index !in liveQueue.songs.indices) {
+                            return@withContext null
+                        }
+                        val songs = ArrayList<HandoffSong>(queue.size)
+                        var newIndex = -1
+                        for (i in liveQueue.songs.indices) {
+                            val hs = liveQueue.songs[i].toHandoff()
+                            if (hs == null) {
+                                if (i == liveQueue.index) return@withContext null
+                                continue
+                            }
+                            if (i == liveQueue.index) newIndex = songs.size
+                            songs.add(hs)
+                        }
+                        if (newIndex < 0 || songs.isEmpty()) return@withContext null
+                        HandoffSnapshot(
+                            songs = songs,
+                            index = newIndex,
+                            positionMs = st.positionMs.coerceAtLeast(0L),
+                            playing = st.isPlaying,
+                            shuffle = shuffle,
+                            order = if (shuffle) songs.indices.toList() else emptyList(),
+                            repeat = when (repeatMode) {
+                                DesktopRepeatMode.OFF -> 0
+                                DesktopRepeatMode.ONE -> 1
+                                DesktopRepeatMode.ALL -> 2
+                            },
+                            title = liveQueue.current?.title.orEmpty(),
+                        )
+                    }
+                },
+                takeOver = { snapshot ->
+                    withContext(Dispatchers.Main) {
+                        val n = snapshot.songs.size
+                        if (n == 0) return@withContext "Nothing to play"
+                        val order = if (snapshot.shuffle && snapshot.order.size == n) snapshot.order else snapshot.songs.indices.toList()
+                        if (order.size != n || order.any { it !in 0 until n }) {
+                            return@withContext "The queue is damaged"
+                        }
+                        val songs = order.map { snapshot.songs[it].toSong() }
+                        val at = order.indexOf(snapshot.index).takeIf { it >= 0 } ?: snapshot.index.coerceIn(0, n - 1)
+                        liveQueue = DesktopQueue(songs, at)
+                        shuffle = snapshot.shuffle
+                        preShuffleOrder = emptyList()
+                        repeatMode = when (snapshot.repeat) {
+                            1 -> DesktopRepeatMode.ONE
+                            2 -> DesktopRepeatMode.ALL
+                            else -> DesktopRepeatMode.OFF
+                        }
+                        persistence.saveBoolean("shuffle", shuffle)
+                        persistence.saveString("repeat_mode", repeatMode.name)
+                        selectedSong = songs[at]
+                        saveQueue()
+                        playbackEngine.load(songs[at], snapshot.playing, snapshot.positionMs.coerceAtLeast(0L))
+                        if (snapshot.playing) {
+                            val deadline = System.currentTimeMillis() + 8_000L
+                            while (!playbackEngine.state.value.isPlaying && System.currentTimeMillis() < deadline) delay(100)
+                            if (!playbackEngine.state.value.isPlaying) {
+                                return@withContext "Playback did not start on Desktop"
+                            }
+                        }
+                        null
+                    }
+                },
+                stepAside = {
+                    withContext(Dispatchers.Main) { playbackEngine.pause() }
+                },
+            ),
+        )
+        onDispose { DesktopHandoff.uninstall() }
     }
     fun togglePlayPauseFromUser() {
         if (partySync.handleLockedPlayPause()) return
@@ -7664,6 +7746,7 @@ private fun DesktopSettingsScreen(
                         DesktopStrings["listen_together", "Listen together"],
                         DesktopStrings["listen_together_create_subtitle", "Start a party and share the code."],
                     ) { onOpenListenTogether() }
+                    DesktopNearbySettings()
                     // Same account is the whole handshake: no PIN, no QR, no pairing
                     // screen. Off is a switch, not a sign-out.
                     SettingsToggle(

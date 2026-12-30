@@ -1050,6 +1050,12 @@ object AppSettings {
     val resonanceThresholdPercent = MutableStateFlow(DEFAULT_RESONANCE_THRESHOLD_PERCENT)
     val spotifySpdcToken = MutableStateFlow("")
 
+    // ── Podcasts ────────────────────────────────────────────────────────
+
+    /** Podcast Index API key and secret; empty falls back to Apple's search. */
+    val podcastIndexKey = MutableStateFlow("")
+    val podcastIndexSecret = MutableStateFlow("")
+
     // ── Song recognition (ACRCloud) ─────────────────────────────────────
 
     /**
@@ -1564,6 +1570,8 @@ object AppSettings {
             prefs.getInt(KEY_RESONANCE_THRESHOLD_PERCENT, DEFAULT_RESONANCE_THRESHOLD_PERCENT)
                 .coerceIn(MIN_RESONANCE_THRESHOLD_PERCENT, MAX_RESONANCE_THRESHOLD_PERCENT)
         spotifySpdcToken.value = secret(KEY_SPOTIFY_SPDC_TOKEN)
+        podcastIndexKey.value = secret(KEY_PODCAST_INDEX_KEY).ifBlank { BuildConfig.PODCAST_INDEX_KEY }
+        podcastIndexSecret.value = secret(KEY_PODCAST_INDEX_SECRET).ifBlank { BuildConfig.PODCAST_INDEX_SECRET }
         replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, true)
         filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, true)
         localMusicSort.value = readLocalMusicSort(KEY_LOCAL_MUSIC_SORT)
@@ -2467,6 +2475,13 @@ object AppSettings {
         prefs.edit().putString(KEY_LASTFM_ENDPOINT, value).apply()
     }
 
+    fun setPodcastIndexCredentials(key: String, secret: String) {
+        podcastIndexKey.value = key.trim()
+        podcastIndexSecret.value = secret.trim()
+        putSecret(KEY_PODCAST_INDEX_KEY, key.trim())
+        putSecret(KEY_PODCAST_INDEX_SECRET, secret.trim())
+    }
+
     fun setSpotifySpdcToken(value: String) {
         spotifySpdcToken.value = value
         putSecret(KEY_SPOTIFY_SPDC_TOKEN, value)
@@ -3029,6 +3044,8 @@ object AppSettings {
         KEY_LISTENBRAINZ_TOKEN,
         KEY_RESONANCE_API_KEY,
         KEY_SPOTIFY_SPDC_TOKEN,
+        KEY_PODCAST_INDEX_KEY,
+        KEY_PODCAST_INDEX_SECRET,
         KEY_PROXY_PASSWORD,
     )
 
@@ -3227,6 +3244,8 @@ object AppSettings {
     private const val KEY_LASTFM_SESSION_KEY = "lastfm_session_key"
     private const val KEY_LASTFM_API_KEY = "lastfm_api_key"
     private const val KEY_LASTFM_SECRET = "lastfm_secret"
+    private const val KEY_PODCAST_INDEX_KEY = "podcast_index_key"
+    private const val KEY_PODCAST_INDEX_SECRET = "podcast_index_secret"
     private const val KEY_LASTFM_ENDPOINT = "lastfm_endpoint"
     private const val KEY_LASTFM_SCROBBLE_ENABLED = "lastfm_scrobble_enabled"
     private const val KEY_LASTFM_NOW_PLAYING = "lastfm_now_playing"

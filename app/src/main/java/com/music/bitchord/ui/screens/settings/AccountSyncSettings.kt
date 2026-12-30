@@ -253,11 +253,11 @@ internal fun AccountSyncSettings(
                 onClick = actions.onAccountScrobbling,
             )
         }
-        // The other way to play with another device: your own PC, on
-        // the same network, as Spotify Connect does it.
-        val connectTitle = stringResource(R.string.connect_to_pc)
-        row(connectTitle, "pc", "desktop", "computer", "laptop", "devices", "connect", "transfer") {
-            ConnectSettingsRow(onClick = actions.onConnect)
+        // Nearby Devices: Prism Connect's handoff protocol, phone to phone
+        // and phone to desktop.
+        val nearbyTitle = stringResource(R.string.nearby_devices)
+        row(nearbyTitle, "pc", "desktop", "computer", "laptop", "devices", "connect", "transfer", "nearby", "handoff") {
+            com.music.bitchord.ui.screens.NearbyDevicesRow(onClick = actions.onConnect)
         }
     }
 }

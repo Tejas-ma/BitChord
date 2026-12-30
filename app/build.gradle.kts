@@ -34,6 +34,19 @@ val lastfmSecret: String = (
         ?: System.getenv("LASTFM_SECRET")
         ?: ""
     ).trim()
+// Podcast Index API key and secret for podcast discovery. Get them free at
+// https://api.podcastindex.org/developer_documentation and add them to
+// local.properties (or CI secrets). Empty falls back to Apple's podcast search.
+val podcastIndexKey: String = (
+    localProps.getProperty("PODCAST_INDEX_KEY")
+        ?: System.getenv("PODCAST_INDEX_KEY")
+        ?: ""
+    ).trim()
+val podcastIndexSecret: String = (
+    localProps.getProperty("PODCAST_INDEX_SECRET")
+        ?: System.getenv("PODCAST_INDEX_SECRET")
+        ?: ""
+    ).trim()
 
 /*
  * Where Listen Together's party server lives. Not a credential — it is a public
@@ -103,6 +116,8 @@ android {
         // Last.fm credentials are supplied locally and never committed.
         buildConfigField("String", "LASTFM_API_KEY", "\"${lastfmApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildConfigField("String", "LASTFM_SECRET", "\"${lastfmSecret.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "PODCAST_INDEX_KEY", "\"${podcastIndexKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "PODCAST_INDEX_SECRET", "\"${podcastIndexSecret.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildConfigField(
             "String",
             "LISTEN_TOGETHER_SERVER",

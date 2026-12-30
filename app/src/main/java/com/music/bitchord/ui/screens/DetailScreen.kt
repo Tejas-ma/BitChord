@@ -1131,10 +1131,10 @@ private fun ReleaseHeader(
                         val height = (placeable.height - FULL_BLEED_TITLE_OVERLAP.roundToPx()).coerceAtLeast(0)
                         layout(placeable.width, height) { placeable.place(0, 0) }
                     }
-                    .let { if (headerHeight != null) it.height(headerHeight) else it.aspectRatio(1f) },
+                    .let { if (headerHeight != null) it.height(headerHeight) else it.aspectRatio(1f) }
+                    .clipToBounds(),
             ) {
                 var canvasCover by remember(canvas) { mutableStateOf(0f) }
-                var videoVisible by remember(customVideoPath, customVideoHash) { mutableStateOf(false) }
                 AsyncImage(
                     model = coverModel,
                     contentDescription = null,
@@ -1177,31 +1177,9 @@ private fun ReleaseHeader(
                     MutedLoopingVideo(
                         path = path,
                         version = customVideoHash,
-                        onRenderedChanged = { videoVisible = it },
                         modifier = Modifier
                             .matchParentSize()
                             .graphicsLayer { alpha = 1f - canvasCover },
-                    )
-                }
-                // The still's mask cannot reach a TextureView's own surface,
-                // so fade the visible video's bottom into the page colour too.
-                if (videoVisible) {
-                    Box(
-                        Modifier
-                            .matchParentSize()
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        colorStops = Array(FADE_CURVE_STOPS + 1) { i ->
-                                            val t = i / FADE_CURVE_STOPS.toFloat()
-                                            t to palette.background.copy(alpha = smootherStep(t))
-                                        },
-                                        startY = size.height * (1f - FULL_BLEED_FADE_FRACTION),
-                                        endY = size.height,
-                                    ),
-                                )
-                            },
                     )
                 }
                 // Beside the still rather than inside its layer: a clip's
@@ -1215,6 +1193,25 @@ private fun ReleaseHeader(
                         modifier = Modifier.matchParentSize(),
                     )
                 }
+                // One palette fade over every layer (still, video and canvas),
+                // on exactly the header's bounds, ending in solid page colour.
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    colorStops = Array(FADE_CURVE_STOPS + 1) { i ->
+                                        val t = i / FADE_CURVE_STOPS.toFloat()
+                                        t to palette.background.copy(alpha = smootherStep(t))
+                                    },
+                                    startY = size.height * (1f - FULL_BLEED_FADE_FRACTION),
+                                    endY = size.height,
+                                ),
+                            )
+                        },
+                )
                 if (lockBadge) LockBadge(modifier = Modifier.align(Alignment.TopEnd))
             }
         } else Box(
