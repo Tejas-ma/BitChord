@@ -288,14 +288,10 @@ object AppSettings {
     val wifiOnlyDownloads = MutableStateFlow(true)
 
     /**
-     * LAN Playback & Queue Sync, on by default.
-     *
-     * On because it cannot do anything on its own: a device only pairs with another
-     * BitChord signed into the same account on the same Wi-Fi, and there is no
-     * pairing step to complete first. Off is for the person who does not want the
-     * phone serving its queue on a shared network — the switch takes effect at once.
+     * LAN Playback & Queue Sync is retired and always off. Kept so old builds
+     * and stale preferences cannot turn it back on; the host never starts.
      */
-    val lanSyncEnabled = MutableStateFlow(true)
+    val lanSyncEnabled = MutableStateFlow(false)
     val localPlaylistUploadAsked = MutableStateFlow(false)
 
     /**
@@ -1385,7 +1381,10 @@ object AppSettings {
         migrateDownloadQuality()
         downloadQuality.value = readDownloadQuality()
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
-        lanSyncEnabled.value = prefs.getBoolean(KEY_LAN_SYNC, true)
+        lanSyncEnabled.value = false
+        if (prefs.getBoolean(KEY_LAN_SYNC, false)) {
+            prefs.edit().putBoolean(KEY_LAN_SYNC, false).apply()
+        }
         localPlaylistUploadAsked.value = prefs.getBoolean(KEY_LOCAL_PLAYLIST_UPLOAD_ASKED, false)
         exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
         syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
@@ -1784,9 +1783,10 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_WIFI_ONLY_DOWNLOADS, value).apply()
     }
 
+    @Suppress("UNUSED_PARAMETER")
     fun setLanSyncEnabled(value: Boolean) {
-        lanSyncEnabled.value = value
-        prefs.edit().putBoolean(KEY_LAN_SYNC, value).apply()
+        lanSyncEnabled.value = false
+        if (::prefs.isInitialized) prefs.edit().putBoolean(KEY_LAN_SYNC, false).apply()
     }
 
     fun setLocalPlaylistUploadAsked(value: Boolean) {

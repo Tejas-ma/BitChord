@@ -315,11 +315,9 @@ class LanSyncAndroid private constructor(context: Context) {
         private var instance: LanSyncAndroid? = null
 
         fun install(context: Context) {
-            val existing = instance
-            if (existing != null) return
-            val created = LanSyncAndroid(context)
-            instance = created
-            created.install()
+            // LAN sync UI is gone and the feature is retired. Never start the
+            // host merely because an old build or preference enabled it.
+            Log.d(TAG, "LAN sync is disabled; host not started")
         }
     }
 }

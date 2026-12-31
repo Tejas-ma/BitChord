@@ -1523,8 +1523,6 @@
     <string name="diwali_title">BitChord की ओर से दीपावली की शुभकामनाएँ</string>
     <string name="diwali_subtitle">रोशनी का यह त्योहार आपके घर को खुशियों से और आपके दिनों को संगीत से भर दे।</string>
     <string name="diwali_cta">चलो जश्न मनाएँ</string>
-    <string name="lan_sync">LAN पर प्लेबैक और क्यू सिंक</string>
-    <string name="lan_sync_subtitle">इस वाई-फ़ाई पर अपने अन्य साइन-इन डिवाइस को फ़ॉलो करें, बिना पेयरिंग</string>
     <string name="automatic_addon_usage">स्वचालित ऐडऑन उपयोग</string>
     <string name="automatic_addon_usage_subtitle">प्लेबैक और गुणवत्ता उन्नयन के लिए स्वचालित रूप से ऐडऑन का उपयोग करें। बंद उन्हें सहेज कर रखता है और हाथ से उपयोग करने योग्य रखता है।</string>
     <!-- Song recognition and voice search -->
@@ -1857,28 +1855,9 @@
     <string name="connect_pair_accept">पेयर करें</string>
     <string name="connect_pair_decline">अभी नहीं</string>
     <string name="connect_playing_on">%1$s पर चल रहा है</string>
-    <string name="connect_to_pc">PC से कनेक्ट करें</string>
-    <string name="connect_subtitle">Wi-Fi, हॉटस्पॉट या USB से डेस्कटॉप के BitChord पर चलाएँ</string>
-    <string name="connect_off">बंद</string>
-    <string name="connect_connected_to">%1$s से कनेक्ट है</string>
-    <string name="connect_paired_count">%1$d पेयर किए गए</string>
-    <string name="connect_visible">आपके PC को दिखाई देगा</string>
-    <string name="connect_visible_subtitle">इससे इस नेटवर्क के किसी PC पर मौजूद BitChord इस फ़ोन को ढूँढ सकता है। सिर्फ़ पेयर किए गए PC ही इसे कंट्रोल कर सकते हैं।</string>
-    <string name="connect_this_phone">नाम</string>
-    <string name="connect_your_pcs">आपके PC</string>
-    <string name="connect_no_pcs">अभी कोई PC पेयर नहीं है</string>
-    <string name="connect_how_to_pair">अपने PC पर BitChord → Devices → Pair a phone खोलें, फिर यहाँ कोड स्वीकार करें।</string>
-    <string name="connect_peer_connected">कनेक्टेड</string>
-    <string name="connect_peer_playing">%1$s चल रहा है</string>
-    <string name="connect_peer_away">इस नेटवर्क पर नहीं है</string>
-    <string name="connect_forget">भूल जाएँ</string>
-    <string name="connect_addons_on">%1$s पर मौजूद ऐड-ऑन</string>
-    <string name="connect_addon_add">जोड़ें</string>
-    <string name="connect_addon_added_short">जोड़ा गया</string>
     <string name="connect_addon_added">%1$s जोड़ा गया</string>
     <string name="connect_addon_already">%1$s पहले से यहाँ है</string>
     <string name="connect_addon_failed">%1$s नहीं जोड़ा जा सका</string>
-    <string name="connect_footer">यह उसी Wi-Fi या Ethernet नेटवर्क पर, इस फ़ोन के हॉटस्पॉट पर और USB टेदरिंग से काम करता है। पेयर किया गया PC रीस्टार्ट या IP पता बदलने के बाद भी अपने-आप दोबारा कनेक्ट हो जाता है।</string>
     <string name="listen_together_chat_tab">बात करना</string>
     <string name="listen_together_chat_hint">संदेश</string>
     <string name="listen_together_chat_send">भेजना</string>
@@ -1977,8 +1956,6 @@
     <string name="spotify_sign_in_again">पुनः साइन इन करें</string>
 
     <string name="christmas_playlist">क्रिसमस हिट्स</string>
-    <string name="connect_download_pc">पीसी के लिए बिटकॉर्ड डाउनलोड करें</string>
-    <string name="connect_download_pc_subtitle">डेस्कटॉप ऐप, GitHub पर निःशुल्क</string>
     <string name="live_cover_status">Live cover status</string>
     <string name="live_cover_status_off">Setting off</string>
     <string name="live_cover_status_mobile_blocked">Mobile data blocked</string>
@@ -1990,14 +1967,6 @@
     <string name="pick_another_part">Pick another part</string>
     <string name="pick_another_part_unavailable">No other parts are available for this canvas.</string>
     <string name="copy_log_subtitle">Copy all recent app log lines to the clipboard</string>
-    <string name="lan_sync_pairing_code">Pairing code</string>
-    <string name="lan_sync_pairing_code_subtitle">Type this code on the other device. Approve it below when it asks.</string>
-    <string name="lan_sync_pending_devices">Waiting for approval</string>
-    <string name="lan_sync_approve">Approve</string>
-    <string name="lan_sync_deny">Deny</string>
-    <string name="lan_sync_approved_devices">Approved devices</string>
-    <string name="lan_sync_remove">Remove</string>
-    <string name="lan_sync_manual_hint">Or add this IP and port on the other device.</string>
     <string name="choose_another_video">Choose another video</string>
     <string name="choose_another_video_failed">Could not play this video: %1$s</string>
     <string name="choose_another_video_load_failed">Could not load videos: %1$s</string>

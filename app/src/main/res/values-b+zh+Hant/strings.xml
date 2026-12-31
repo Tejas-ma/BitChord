@@ -1709,9 +1709,7 @@
     
 <string name="remove_custom_cover">移除定制蓋</string>
     
-<string name="lan_sync">區域網路播放與佇列同步</string>
     
-<string name="lan_sync_subtitle">在此 Wi-Fi 下跟隨其他已登入裝置，無需配對</string>
     
 <string name="diwali_title">BitChord 祝你排燈節快樂</string>
     
@@ -1874,28 +1872,9 @@
     <string name="connect_pair_accept">一對</string>
     <string name="connect_pair_decline">現在不要</string>
     <string name="connect_playing_on">正在%1$s上播放</string>
-    <string name="connect_to_pc">連接至電腦</string>
-    <string name="connect_subtitle">透過 Wi-Fi、熱點或 USB 在桌面版BitChord上播放</string>
-    <string name="connect_off">離開</string>
-    <string name="connect_connected_to">已連接到%1$s</string>
-    <string name="connect_paired_count">%1$d已配對</string>
-    <string name="connect_visible">對您的電腦可見</string>
-    <string name="connect_visible_subtitle">請讓該網路上的 PC 上的BitChord找到此手機。只有您配對的電腦才能控制它。</string>
-    <string name="connect_this_phone">姓名</string>
-    <string name="connect_your_pcs">您的電腦</string>
-    <string name="connect_no_pcs">尚未配對任何電腦</string>
-    <string name="connect_how_to_pair">在您的 PC 上，開啟BitChord → 裝置 → 配對手機，然後接受此處的代碼。</string>
-    <string name="connect_peer_connected">已連接</string>
-    <string name="connect_peer_playing">正在播放%1$s</string>
-    <string name="connect_peer_away">不在這個網路上</string>
-    <string name="connect_forget">忘記</string>
-    <string name="connect_addons_on">%1$s上的插件</string>
-    <string name="connect_addon_add">添加</string>
-    <string name="connect_addon_added_short">額外</string>
     <string name="connect_addon_added">增加了%1$s</string>
     <string name="connect_addon_already">%1$s已經在這裡</string>
     <string name="connect_addon_failed">無法添加%1$s</string>
-    <string name="connect_footer">可在同一 Wi-Fi 或乙太網路、此手機的熱點以及 USB 網路共享上運作。即使在重新啟動或 IP 位址變更後，配對的電腦也會自行重新連線。</string>
     <string name="listen_together_chat_tab">聊天</string>
     <string name="listen_together_chat_hint">訊息</string>
     <string name="listen_together_chat_send">傳送</string>
@@ -1994,8 +1973,6 @@
     <string name="spotify_sign_in_again">重新登入</string>
 
     <string name="christmas_playlist">聖誕金曲</string>
-    <string name="connect_download_pc">下載 PC 版 BitChord</string>
-    <string name="connect_download_pc_subtitle">桌面應用程序，在 GitHub 上免費</string>
     <string name="live_cover_status">Live cover status</string>
     <string name="live_cover_status_off">Setting off</string>
     <string name="live_cover_status_mobile_blocked">Mobile data blocked</string>
@@ -2007,14 +1984,6 @@
     <string name="pick_another_part">Pick another part</string>
     <string name="pick_another_part_unavailable">No other parts are available for this canvas.</string>
     <string name="copy_log_subtitle">Copy all recent app log lines to the clipboard</string>
-    <string name="lan_sync_pairing_code">Pairing code</string>
-    <string name="lan_sync_pairing_code_subtitle">Type this code on the other device. Approve it below when it asks.</string>
-    <string name="lan_sync_pending_devices">Waiting for approval</string>
-    <string name="lan_sync_approve">Approve</string>
-    <string name="lan_sync_deny">Deny</string>
-    <string name="lan_sync_approved_devices">Approved devices</string>
-    <string name="lan_sync_remove">Remove</string>
-    <string name="lan_sync_manual_hint">Or add this IP and port on the other device.</string>
     <string name="choose_another_video">Choose another video</string>
     <string name="choose_another_video_failed">Could not play this video: %1$s</string>
     <string name="choose_another_video_load_failed">Could not load videos: %1$s</string>

@@ -4,12 +4,6 @@ import com.music.bitchord.ui.screens.settings.*
 
 import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.icons.SfIcons
-import com.music.bitchord.lansync.LanSyncAndroid
-import com.music.bitchord.lansync.LanSyncDevice
-import com.music.bitchord.lansync.LanSyncHost
-import com.music.bitchord.lansync.LanSyncPending
-import com.music.bitchord.lansync.lanSyncLocalHostAddress
-import com.music.bitchord.ui.components.QrCode
 import com.music.bitchord.wear.WatchInstaller
 import android.content.Context
 import androidx.annotation.StringRes
@@ -239,7 +233,7 @@ fun SettingsScreen(
     onSources: () -> Unit,
     onListenTogether: () -> Unit,
     onWearOs: () -> Unit,
-    /** Opens [ConnectScreen]: the BitChord desktop app on the same network. */
+    /** Opens [NearbyDevicesScreen]: devices and the desktop app on the same network. */
     onConnect: () -> Unit = {},
     onSpotifyCanvasAuth: () -> Unit,
     onAppLanguage: () -> Unit,
@@ -353,7 +347,6 @@ fun SettingsScreen(
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
     val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
     val playingDolbyAtmos = playingFormat?.isDolbyAtmos == true
-    val lanSyncEnabled by AppSettings.lanSyncEnabled.collectAsStateWithLifecycle()
     val stopOnTaskRemoved by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
     val hideVolumeBar by AppSettings.hideVolumeBar.collectAsStateWithLifecycle()
     val hidePlayerHandle by AppSettings.hidePlayerHandle.collectAsStateWithLifecycle()
@@ -1272,101 +1265,3 @@ internal fun <T> ChoiceGroup(
     }
 }
 
-
-/** Hosting controls: the code other devices type, pending approvals and approved devices. */
-@Composable
-internal fun LanSyncHostPanel(host: LanSyncHost) {
-    val code by host.code.collectAsStateWithLifecycle()
-    val pending by host.pending.collectAsStateWithLifecycle()
-    val devices by host.devices.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
-        Text(
-            text = stringResource(R.string.lan_sync_pairing_code),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = code,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Text(
-            text = stringResource(R.string.lan_sync_pairing_code_subtitle),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        val lanAddress = remember { lanSyncLocalHostAddress() }
-        if (lanAddress != null && host.boundPort > 0) {
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                QrCode(
-                    content = "bitchord-lan://$lanAddress:${host.boundPort}",
-                    size = 96.dp,
-                    crisp = true,
-                )
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "$lanAddress:${host.boundPort}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(R.string.lan_sync_manual_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        if (pending.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = stringResource(R.string.lan_sync_pending_devices),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            pending.forEach { request ->
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(request.name, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            request.address ?: request.deviceId,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    TextButton(onClick = { host.deny(request.deviceId) }) {
-                        Text(stringResource(R.string.lan_sync_deny))
-                    }
-                    TextButton(onClick = { host.approve(request.deviceId) }) {
-                        Text(stringResource(R.string.lan_sync_approve))
-                    }
-                }
-            }
-        }
-        if (devices.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = stringResource(R.string.lan_sync_approved_devices),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            devices.forEach { device ->
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(device.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { host.removeDevice(device.deviceId) }) {
-                        Text(stringResource(R.string.lan_sync_remove))
-                    }
-                }
-            }
-        }
-    }
-}

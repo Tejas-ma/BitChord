@@ -1685,9 +1685,7 @@
 
 
     
-<string name="lan_sync">Wiedergabe und Warteschlange im LAN</string>
     
-<string name="lan_sync_subtitle">Folge deinen anderen angemeldeten Geräten in diesem WLAN – ohne Koppeln</string>
     
 <string name="diwali_title">BitChord wünscht dir ein frohes Diwali</string>
     
@@ -1903,28 +1901,9 @@
     <string name="connect_pair_accept">Koppeln</string>
     <string name="connect_pair_decline">Nicht jetzt</string>
     <string name="connect_playing_on">Wiedergabe auf %1$s</string>
-    <string name="connect_to_pc">Mit PC verbinden</string>
-    <string name="connect_subtitle">Über WLAN, Hotspot oder USB auf BitChord für den Desktop abspielen</string>
-    <string name="connect_off">Aus</string>
-    <string name="connect_connected_to">Verbunden mit %1$s</string>
-    <string name="connect_paired_count">%1$d gekoppelt</string>
-    <string name="connect_visible">Für deinen PC sichtbar</string>
-    <string name="connect_visible_subtitle">BitChord auf einem PC in diesem Netzwerk kann dieses Telefon finden. Nur gekoppelte PCs können es steuern.</string>
-    <string name="connect_this_phone">Name</string>
-    <string name="connect_your_pcs">Deine PCs</string>
-    <string name="connect_no_pcs">Noch keine PCs gekoppelt</string>
-    <string name="connect_how_to_pair">Öffne auf deinem PC BitChord → Devices → Pair a phone und bestätige dann hier den Code.</string>
-    <string name="connect_peer_connected">Verbunden</string>
-    <string name="connect_peer_playing">Spielt %1$s</string>
-    <string name="connect_peer_away">Nicht in diesem Netzwerk</string>
-    <string name="connect_forget">Entfernen</string>
-    <string name="connect_addons_on">Add-ons auf %1$s</string>
-    <string name="connect_addon_add">Hinzufügen</string>
-    <string name="connect_addon_added_short">Hinzugefügt</string>
     <string name="connect_addon_added">%1$s hinzugefügt</string>
     <string name="connect_addon_already">%1$s ist bereits vorhanden</string>
     <string name="connect_addon_failed">%1$s konnte nicht hinzugefügt werden</string>
-    <string name="connect_footer">Funktioniert im selben WLAN- oder Ethernet-Netzwerk, über den Hotspot dieses Telefons und per USB-Tethering. Ein gekoppelter PC verbindet sich von selbst wieder, auch nach einem Neustart oder einem Wechsel der IP-Adresse.</string>
     <string name="listen_together_chat_tab">Chatten</string>
     <string name="listen_together_chat_hint">Nachricht</string>
     <string name="listen_together_chat_send">Schicken</string>
@@ -2023,8 +2002,6 @@
     <string name="spotify_sign_in_again">Melden Sie sich erneut an</string>
 
     <string name="christmas_playlist">Weihnachtshits</string>
-    <string name="connect_download_pc">Laden Sie BitChord für den PC herunter</string>
-    <string name="connect_download_pc_subtitle">Die Desktop-App, kostenlos auf GitHub</string>
     <string name="live_cover_status">Live cover status</string>
     <string name="live_cover_status_off">Setting off</string>
     <string name="live_cover_status_mobile_blocked">Mobile data blocked</string>
@@ -2036,14 +2013,6 @@
     <string name="pick_another_part">Pick another part</string>
     <string name="pick_another_part_unavailable">No other parts are available for this canvas.</string>
     <string name="copy_log_subtitle">Copy all recent app log lines to the clipboard</string>
-    <string name="lan_sync_pairing_code">Pairing code</string>
-    <string name="lan_sync_pairing_code_subtitle">Type this code on the other device. Approve it below when it asks.</string>
-    <string name="lan_sync_pending_devices">Waiting for approval</string>
-    <string name="lan_sync_approve">Approve</string>
-    <string name="lan_sync_deny">Deny</string>
-    <string name="lan_sync_approved_devices">Approved devices</string>
-    <string name="lan_sync_remove">Remove</string>
-    <string name="lan_sync_manual_hint">Or add this IP and port on the other device.</string>
     <string name="choose_another_video">Choose another video</string>
     <string name="choose_another_video_failed">Could not play this video: %1$s</string>
     <string name="choose_another_video_load_failed">Could not load videos: %1$s</string>
