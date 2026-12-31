@@ -336,4 +336,29 @@
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
+    <string name="video_lyrics_sync">동기화</string>
+    <string name="video_lyrics_tap_first_line">첫 번째 줄이 불릴 때 탭하세요</string>
+    <string name="video_lyrics_text">텍스트</string>
+    <string name="video_lyrics_size">크기</string>
+    <string name="video_lyrics_font">글꼴</string>
+    <string name="video_lyrics_font_system">시스템</string>
+    <string name="video_lyrics_import_font">글꼴 가져오기</string>
+    <string name="video_lyrics_weight">굵기</string>
+    <string name="video_lyrics_weight_normal">보통</string>
+    <string name="video_lyrics_weight_medium">중간</string>
+    <string name="video_lyrics_weight_semibold">반볼드</string>
+    <string name="video_lyrics_weight_bold">볼드</string>
+    <string name="video_lyrics_weight_extrabold">엑스트라 볼드</string>
+    <string name="video_lyrics_colour">색상</string>
+    <string name="video_lyrics_transparency">투명도</string>
+    <string name="video_lyrics_animation">애니메이션</string>
+    <string name="video_lyrics_animation_minimal_fade">최소 페이드</string>
+    <string name="video_lyrics_animation_fluid_glow">유체 글로우</string>
+    <string name="video_lyrics_animation_kinetic_slam">키네틱 슬램</string>
+    <string name="video_lyrics_animation_typewriter">타자기</string>
+    <string name="video_lyrics_animation_neon_pulse">네온 펄스</string>
+    <string name="video_lyrics_song_options">노래 옵션</string>
+    <string name="video_lyrics_reset_default">기본값으로 재설정</string>
+    <string name="video_fit">Fit</string>
+    <string name="video_fill">Fill</string>
 </resources>

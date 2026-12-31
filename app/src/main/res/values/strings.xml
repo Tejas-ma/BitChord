@@ -230,6 +230,8 @@
     <string name="replay_subtitle">Your top songs, artists, albums and genres</string>
     <string name="work_out_genres">Work out genres</string>
     <string name="export_data">Export data</string>
+    <string name="export_wallpaper_log">Export wallpaper log</string>
+    <string name="export_wallpaper_log_subtitle">Share song changes, lookup results, visibility, surface events and errors</string>
     <string name="export_data_subtitle">Settings and listening history, as one JSON file</string>
     <string name="import_data">Import data</string>
     <string name="import_data_subtitle">Replaces the settings and history on this device</string>

@@ -211,12 +211,12 @@ class WallpaperCanvasResolverTest {
         resolver.onSongChanged("songB")
         runCurrent()
         assertEquals(1, lookups)
-        assertEquals(listOf<String?>(null), published)
+        assertEquals(emptyList<String?>(), published)
 
         release.complete(Unit)
         advanceUntilIdle()
         assertEquals(1, lookups)
-        assertEquals(listOf<String?>(null), published)
+        assertEquals(emptyList<String?>(), published)
         scope.cancel()
     }
 
@@ -244,7 +244,7 @@ class WallpaperCanvasResolverTest {
         runCurrent()
         resolver.onClipReady(songA.videoId)
         advanceUntilIdle()
-        assertEquals(listOf<String?>(null), published)
+        assertEquals(emptyList<String?>(), published)
         scope.cancel()
     }
 

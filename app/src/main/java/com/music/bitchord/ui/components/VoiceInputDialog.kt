@@ -3,6 +3,8 @@ package com.music.bitchord.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,10 +44,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +66,9 @@ import com.music.bitchord.audio.RecognitionStage
 import com.music.bitchord.audio.SongRecognition
 import com.music.bitchord.audio.speechToText
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.themes.MobileThemeTokens
+import com.music.bitchord.themes.ThemeBaseMode
+import com.music.bitchord.ui.theme.LocalMobileTheme
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.PI
 import kotlin.math.exp
@@ -71,37 +77,13 @@ import kotlin.math.sin
 
 private enum class Tab { VOICE, SONG }
 
-/** The sheet's own palette: charcoal, matte grey and white, nothing else. */
-private val SheetBackground = Color(0xFF161618)
-private val SwitcherWell = Color(0xFF1C1C1E)
-private val SelectedPill = Color(0xFF2C2C2E)
-private val MutedText = Color(0xFF9A9AA0)
-
-private val TWO_PI = (2.0 * PI).toFloat()
-private const val WAVE_STEPS = 96
+private const val TWO_PI = (2.0 * PI).toFloat()
+internal const val WAVE_STEPS = 100
 private const val MAX_FRAME_DT_NANOS = 100_000_000L
+private val MIC_BUTTON_SIZE = 72.dp
 
 /** What the sheet is doing, so the waveform can show the right stage. */
 internal enum class WaveStage { LISTENING, MATCHING, PROBLEM }
-
-/** Start, middle and end colours of the horizontal stroke gradient. */
-internal data class WavePalette(
-    val startArgb: Long,
-    val middleArgb: Long,
-    val endArgb: Long,
-    val amplitudeScale: Float,
-)
-
-private val ListeningPalette = WavePalette(0xFFFF4D8DL, 0xFF8B5CF6L, 0xFF22D3EEL, 1f)
-private val MatchingPalette = WavePalette(0xFFF59E0BL, 0xFFF59E0BL, 0xFFFB923CL, 1f)
-private val ProblemPalette = WavePalette(0xFFD89A9AL, 0xFFD89A9AL, 0xFFD89A9AL, 0.35f)
-
-/** Deterministic stage palette mapping; the same stage always draws the same colours. */
-internal fun paletteFor(stage: WaveStage): WavePalette = when (stage) {
-    WaveStage.LISTENING -> ListeningPalette
-    WaveStage.MATCHING -> MatchingPalette
-    WaveStage.PROBLEM -> ProblemPalette
-}
 
 /**
  * Pure waveform maths, kept out of the draw code so JVM tests can check it.
@@ -111,8 +93,11 @@ internal fun paletteFor(stage: WaveStage): WavePalette = when (stage) {
  * whatever the screen refresh rate or microphone buffer rate is.
  */
 internal object WaveDynamics {
-    const val FLOOR_DRIVE = 0.12f
-    const val AMPLITUDE_RANGE = 0.88f
+    const val FLOOR_DRIVE = 0.08f
+    const val AMPLITUDE_RANGE = 0.92f
+    const val RIBBONS = 5
+    const val RIBBON_TIME_RATE = 0.96f
+    const val REDUCE_TIME_SCALE = 0.22f
     const val AMPLITUDE_EXPONENT = 0.6f
     const val REDUCE_RELEASE_MS = 200f
     const val MAX_FRAME_DT_SECONDS = 0.1f
@@ -130,17 +115,43 @@ internal object WaveDynamics {
     private fun level(value: Float): Float = if (value.isNaN()) 0f else value.coerceIn(0f, 1f)
 
     /** Per-layer attack and release time constants in milliseconds. */
-    fun attackMs(layer: Int): Float = when (layer) {
-        0 -> 25f
-        1 -> 45f
-        else -> 70f
+    fun attackMs(layer: Int): Float = 25f + 14f * layer.coerceIn(0, RIBBONS - 1)
+
+    fun releaseMs(layer: Int): Float = 140f + 34f * layer.coerceIn(0, RIBBONS - 1)
+
+    /** Time advance of the ribbon phase: about 0.96 per second, slowed by reduce animation. */
+    fun ribbonTimeAdvance(dtSeconds: Float, reduceAnimation: Boolean = false): Float {
+        if (!dtSeconds.isFinite() || dtSeconds <= 0f) return 0f
+        val dt = dtSeconds.coerceAtMost(MAX_FRAME_DT_SECONDS)
+        val scale = if (reduceAnimation) REDUCE_TIME_SCALE else 1f
+        return dt * RIBBON_TIME_RATE * scale
     }
 
-    fun releaseMs(layer: Int): Float = when (layer) {
-        0 -> 140f
-        1 -> 200f
-        else -> 260f
+    /** Half the ribbon height at p (0..1) for layer i (0..4), at time t and level. */
+    fun ribbonHeight(
+        p: Float,
+        layer: Int,
+        t: Float,
+        level: Float,
+        halfHeight: Float,
+    ): Float {
+        val clampedP = if (p.isNaN()) 0f else p.coerceIn(0f, 1f)
+        val i = layer.coerceIn(0, RIBBONS - 1).toFloat()
+        val shape = sin(PI.toFloat() * clampedP).pow(2f)
+        val fold = 1f - 0.12f * i
+        val wave = kotlin.math.abs(sin(clampedP * (7f + 1.7f * i) - t * (3f + 0.6f * i) + i))
+        return shape * level.coerceIn(0f, 1f) * halfHeight * fold * wave
     }
+
+    /** Smoothed level plus the idle floor, scaled by the stage's amplitude. */
+    fun ribbonLevel(smoothed: Float, amplitudeScale: Float = 1f): Float =
+        (FLOOR_DRIVE + AMPLITUDE_RANGE * level(smoothed) * amplitudeScale).coerceIn(0f, 1f)
+
+    /** Ribbon fill alpha: 0.22 on dark, 0.28 on light. */
+    fun ribbonFillAlpha(isDark: Boolean): Float = if (isDark) 0.22f else 0.28f
+
+    /** Error state keeps only a low, quiet wave. */
+    fun errorAmplitudeScale(): Float = 0.22f
 
     /** One exponential smoothing step for a display frame. */
     fun smooth(
@@ -276,6 +287,7 @@ fun VoiceInputDialog(
     var heard by remember { mutableStateOf("") }
     var problem by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
+    var manuallyStopped by remember { mutableStateOf(false) }
     // One meter for the sheet, reset per attempt: the capture's raw RMS and
     // the speech recogniser's own scale both go through it, so the waveform
     // moves the same way whichever tab is listening. Smoothing is disabled in
@@ -293,6 +305,7 @@ fun VoiceInputDialog(
     }
 
     LaunchedEffect(tab, attempt, acrCloud) {
+        manuallyStopped = false
         listening = true
         matching = false
         stage = RecognitionStage.FINGERPRINT
@@ -329,8 +342,8 @@ fun VoiceInputDialog(
                         onRms = publishLevel,
                     )
                     if (text.isNullOrBlank()) {
-                        problem = context.getString(R.string.voice_nothing_heard)
-                    } else {
+                        if (!manuallyStopped) problem = context.getString(R.string.voice_nothing_heard)
+                    } else if (!manuallyStopped) {
                         searchAndClose(text)
                     }
                 }
@@ -343,18 +356,18 @@ fun VoiceInputDialog(
                         onStage = { started -> stage = started },
                     )
                 ) {
-                    is RecognitionResult.Match -> searchAndClose(result.song.searchQuery)
+                    is RecognitionResult.Match -> if (!manuallyStopped) searchAndClose(result.song.searchQuery)
 
-                    is RecognitionResult.NoMatch -> problem =
+                    is RecognitionResult.NoMatch -> if (!manuallyStopped) problem =
                         result.hint ?: context.getString(R.string.song_no_match)
 
-                    RecognitionResult.Silent -> problem = context.getString(R.string.song_silent)
+                    RecognitionResult.Silent -> if (!manuallyStopped) problem = context.getString(R.string.song_silent)
 
-                    RecognitionResult.Unsupported -> problem = context.getString(R.string.song_mic_unavailable)
+                    RecognitionResult.Unsupported -> if (!manuallyStopped) problem = context.getString(R.string.song_mic_unavailable)
 
-                    RecognitionResult.NoMicrophone -> problem = context.getString(R.string.song_mic_unavailable)
+                    RecognitionResult.NoMicrophone -> if (!manuallyStopped) problem = context.getString(R.string.song_mic_unavailable)
 
-                    is RecognitionResult.Failed -> problem = result.reason
+                    is RecognitionResult.Failed -> if (!manuallyStopped) problem = result.reason
                 }
             }
         } finally {
@@ -384,6 +397,8 @@ fun VoiceInputDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        val scheme = MaterialTheme.colorScheme
+        val sheetMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.92f).dp
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -405,16 +420,18 @@ fun VoiceInputDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 440.dp)
+                        .heightIn(max = sheetMaxHeight)
                         .navigationBarsPadding()
                         .clip(shape)
-                        .background(SheetBackground.copy(alpha = 0.98f))
-                        .border(1.dp, Color.White.copy(alpha = 0.09f), shape)
+                        .background(scheme.surfaceContainerHigh)
+                        .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), shape)
                         // Swallows taps on the sheet itself; only the scrim dismisses.
                         .clickable(
                             indication = null,
                             interactionSource = remember { MutableInteractionSource() },
                             onClick = {},
                         )
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp, vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -428,7 +445,24 @@ fun VoiceInputDialog(
                         },
                     )
 
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(14.dp))
+
+                    // Recognised words are the largest thing on the sheet and update live.
+                    if (heard.isNotBlank() && problem == null && tab == Tab.VOICE) {
+                        Text(
+                            text = "\u201C$heard\u201D",
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontSize = 24.sp,
+                                lineHeight = 30.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = scheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
+
                     val waveStage = when {
                         problem != null -> WaveStage.PROBLEM
                         matching -> WaveStage.MATCHING
@@ -439,7 +473,7 @@ fun VoiceInputDialog(
                         listening = listening,
                         stage = waveStage,
                     )
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(10.dp))
 
                     val status = problem ?: when {
                         matching -> when (stage) {
@@ -453,64 +487,58 @@ fun VoiceInputDialog(
                     Text(
                         text = status,
                         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
-                        color = if (problem != null) Color(0xFFD89A9A) else Color.White.copy(alpha = 0.88f),
+                        color = if (problem != null) scheme.error else scheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
 
-                    if (problem == null && heard.isNotBlank() && tab == Tab.VOICE) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "\u201C$heard\u201D",
-                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-
                     if (problem != null && tab == Tab.SONG && !acrCloudReady) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
                         Text(
                             text = stringResource(R.string.acrcloud_not_configured),
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                            color = MutedText,
+                            color = scheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
                     }
 
-                    if (problem != null) {
-                        Spacer(Modifier.height(10.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            ActionPill(
-                                label = stringResource(R.string.try_again),
-                                emphasised = true,
-                                onClick = { attempt++ },
-                            )
-                            TextButton(onClick = onDismiss) {
-                                Text(
-                                    text = stringResource(R.string.close),
-                                    color = Color.White.copy(alpha = 0.68f),
-                                    fontSize = 13.sp,
-                                )
-                            }
-                        }
+                    Spacer(Modifier.height(14.dp))
+                    val active = listening || matching
+                    Box(
+                        modifier = Modifier
+                            .size(MIC_BUTTON_SIZE)
+                            .clip(CircleShape)
+                            .background(scheme.primary)
+                            .clickable(
+                                indication = null,
+                                interactionSource = remember { MutableInteractionSource() },
+                            ) {
+                                if (active) {
+                                    manuallyStopped = true
+                                    runCatching { recognition.stop() }
+                                    runCatching { speech.cancel() }
+                                    listening = false
+                                    matching = false
+                                } else {
+                                    manuallyStopped = false
+                                    attempt++
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Mic,
+                            contentDescription = null,
+                            tint = scheme.onPrimary,
+                            modifier = Modifier.size(30.dp),
+                        )
                     }
-
-                    if (problem == null) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            ActionPill(
-                                label = stringResource(R.string.close),
-                                emphasised = true,
-                                onClick = onDismiss,
-                            )
-                        }
+                    Spacer(Modifier.height(10.dp))
+                    TextButton(onClick = onDismiss) {
+                        Text(
+                            text = stringResource(R.string.close),
+                            color = scheme.onSurfaceVariant,
+                            fontSize = 13.sp,
+                        )
                     }
                 }
             }
@@ -525,7 +553,7 @@ private fun TabSwitcher(tab: Tab, onTab: (Tab) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(SwitcherWell)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(3.dp),
     ) {
         TabButton(
@@ -553,7 +581,7 @@ private fun TabButton(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(9.dp))
-            .background(if (selected) SelectedPill else Color.Transparent)
+            .background(if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -568,49 +596,53 @@ private fun TabButton(
                 fontSize = 14.sp,
                 fontWeight = if (selected) FontWeight.W600 else FontWeight.W400,
             ),
-            color = if (selected) Color.White else MutedText,
+            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
-/** One stroke of the waveform: how it sits, how fast it moves, how bright it is. */
-private data class WaveLayer(
-    val alpha: Float,
-    val scale: Float,
-    val speed: Float,
-    val shift: Float,
-    val strokeDp: Float,
-)
-
-private val WaveLayers = arrayOf(
-    WaveLayer(alpha = 0.92f, scale = 1f, speed = 1f, shift = 0f, strokeDp = 2.2f),
-    WaveLayer(alpha = 0.36f, scale = 0.74f, speed = 1.23f, shift = 1.6f, strokeDp = 1.4f),
-    WaveLayer(alpha = 0.18f, scale = 1.16f, speed = 0.86f, shift = 3.2f, strokeDp = 1.1f),
-)
-
-/** Per-frame render state. Only the draw lambda and graphicsLayer read it. */
+/** Per-frame render state. Only the draw lambda reads it. */
 private class WaveRenderState {
-    val smoothed = floatArrayOf(0f, 0f, 0f)
+    val smoothed = FloatArray(WaveDynamics.RIBBONS)
     var lastFrameNanos = 0L
     var phase = 0f
     var elapsedSeconds = 0f
 }
 
 /**
- * The centre of the sheet: three smooth sine strokes, tapered to nothing at
- * both edges, coloured by stage and swelling with the microphone's RMS level.
- * A small microphone badge sits over the middle. The level is read inside the
- * draw lambda only, so the sheet does not recompose on every new reading.
+ * The centre of the sheet: five filled, mirrored ribbons. Each layer is a
+ * closed top and bottom edge, filled with the theme waveform gradient. The
+ * level is read inside the draw lambda only, so the sheet does not recompose
+ * on every microphone reading.
  */
 @Composable
 private fun FlowingWaveform(rawLevel: AtomicInteger, listening: Boolean, stage: WaveStage) {
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val scheme = MaterialTheme.colorScheme
+    val mobile = LocalMobileTheme.current
+    val isDark = mobile?.baseMode?.let { it == ThemeBaseMode.DARK }
+        ?: (scheme.surface.luminance() < 0.5f)
+    val start = if (stage == WaveStage.PROBLEM) {
+        scheme.error
+    } else {
+        mobile?.let { Color(it.waveformStart) } ?: scheme.primary
+    }
+    val end = if (stage == WaveStage.PROBLEM) {
+        scheme.error
+    } else {
+        mobile?.let { Color(it.waveformEnd) } ?: scheme.secondary
+    }
+    val amplitudeScale = if (stage == WaveStage.PROBLEM) WaveDynamics.errorAmplitudeScale() else 1f
     WaveformBody(
         rawLevel = rawLevel,
         listening = listening,
         stage = stage,
         reduceAnimation = reduceAnimation,
         previewLevel = null,
+        startColor = start,
+        endColor = end,
+        amplitudeScale = amplitudeScale,
+        isDark = isDark,
     )
 }
 
@@ -621,14 +653,15 @@ private fun WaveformBody(
     stage: WaveStage,
     reduceAnimation: Boolean,
     previewLevel: Float?,
+    startColor: Color,
+    endColor: Color,
+    amplitudeScale: Float,
+    isDark: Boolean,
 ) {
-    val palette = paletteFor(stage)
-    val paths = remember { Array(3) { Path() } }
+    val paths = remember { Array(WaveDynamics.RIBBONS) { Path() } }
     val renderState = remember { WaveRenderState() }
     val frameNanos = remember { mutableLongStateOf(0L) }
 
-    // One frame tick per display frame. The state is read only in draw and
-    // graphicsLayer lambdas, so it redraws without recomposing the sheet.
     LaunchedEffect(listening, previewLevel) {
         if (listening && previewLevel == null) {
             while (true) {
@@ -643,195 +676,147 @@ private fun WaveformBody(
             .height(124.dp),
         contentAlignment = Alignment.Center,
     ) {
-        key(palette) {
-            Spacer(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .drawWithCache {
-                        val brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color(palette.startArgb),
-                                Color(palette.middleArgb),
-                                Color(palette.endArgb),
-                            ),
-                            startX = -size.width * 0.25f,
-                            endX = size.width * 1.25f,
-                        )
-                        val mainStyles = Array(3) {
-                            Stroke(width = WaveLayers[it].strokeDp.dp.toPx(), cap = StrokeCap.Round)
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val brush = Brush.horizontalGradient(
+                        colors = listOf(startColor, endColor),
+                        startX = 0f,
+                        endX = size.width,
+                    )
+                    val fillAlpha = WaveDynamics.ribbonFillAlpha(isDark)
+                    onDrawBehind {
+                        val now = frameNanos.longValue
+                        val raw = when {
+                            previewLevel != null -> previewLevel
+                            else -> Float.fromBits(rawLevel?.get() ?: 0)
                         }
-                        val glowStyles = Array(3) {
-                            Stroke(width = WaveLayers[it].strokeDp.dp.toPx() * 2f, cap = StrokeCap.Round)
-                        }
-                        onDrawBehind {
-                            val now = frameNanos.longValue
-                            val raw = when {
-                                previewLevel != null -> previewLevel
-                                else -> Float.fromBits(rawLevel?.get() ?: 0)
+                        val target = raw.coerceIn(0f, 1f)
+                        if (previewLevel != null) {
+                            var i = 0
+                            while (i < WaveDynamics.RIBBONS) {
+                                renderState.smoothed[i] = WaveDynamics.amplitudeCurve(target)
+                                i++
                             }
-                            val target = raw.coerceIn(0f, 1f)
-                            if (previewLevel != null) {
-                                val powered = WaveDynamics.amplitudeCurve(target)
-                                var i = 0
-                                while (i < 3) {
-                                    renderState.smoothed[i] = powered
-                                    i++
-                                }
-                                renderState.lastFrameNanos = 0L
-                                renderState.phase = 0f
-                                renderState.elapsedSeconds = 0f
-                            } else if (!listening) {
-                                val hold = if (stage == WaveStage.PROBLEM) {
-                                    WaveDynamics.amplitudeCurve(0.18f)
-                                } else {
-                                    0f
-                                }
-                                var i = 0
-                                while (i < 3) {
-                                    renderState.smoothed[i] = hold
-                                    i++
-                                }
-                                renderState.lastFrameNanos = 0L
+                            renderState.lastFrameNanos = 0L
+                            renderState.phase = 0f
+                            renderState.elapsedSeconds = 0f
+                        } else if (!listening) {
+                            val hold = if (stage == WaveStage.PROBLEM) {
+                                WaveDynamics.amplitudeCurve(0.18f)
                             } else {
-                                val dt = if (renderState.lastFrameNanos == 0L) {
-                                    0f
-                                } else {
-                                    ((now - renderState.lastFrameNanos)
-                                        .coerceIn(0L, MAX_FRAME_DT_NANOS)) / 1_000_000_000f
-                                }
-                                renderState.lastFrameNanos = now
-                                val powered = WaveDynamics.amplitudeCurve(target)
-                                var i = 0
-                                while (i < 3) {
-                                    renderState.smoothed[i] = WaveDynamics.smoothLayer(
-                                        layer = i,
-                                        current = renderState.smoothed[i],
-                                        target = powered,
-                                        dtSeconds = dt,
-                                        reduceAnimation = reduceAnimation,
-                                    )
-                                    i++
-                                }
-                                renderState.phase += WaveDynamics.phaseAdvance(target, dt, reduceAnimation)
-                                if (renderState.phase > TWO_PI) renderState.phase -= TWO_PI
-                                renderState.elapsedSeconds += dt
+                                0f
                             }
-
-                            val pulse = if (reduceAnimation || stage != WaveStage.MATCHING) {
-                                1f
-                            } else {
-                                0.78f + 0.22f * (0.5f + 0.5f * sin(renderState.elapsedSeconds * TWO_PI / 2.6f))
+                            var i = 0
+                            while (i < WaveDynamics.RIBBONS) {
+                                renderState.smoothed[i] = hold
+                                i++
                             }
-                            val drift = if (reduceAnimation) {
+                            renderState.lastFrameNanos = 0L
+                        } else {
+                            val dt = if (renderState.lastFrameNanos == 0L) {
                                 0f
                             } else {
-                                sin(renderState.elapsedSeconds * TWO_PI / 8f) * size.width * 0.12f
+                                ((now - renderState.lastFrameNanos)
+                                    .coerceIn(0L, MAX_FRAME_DT_NANOS)) / 1_000_000_000f
                             }
-                            val lobes = WaveDynamics.lobeCount(target, reduceAnimation)
-                            val width = size.width
-                            val height = size.height
-                            val midY = height / 2f
-
-                            var layer = 0
-                            while (layer < 3) {
-                                val spec = WaveLayers[layer]
-                                val breathing = if (reduceAnimation || stage == WaveStage.PROBLEM) {
-                                    0f
-                                } else {
-                                    WaveDynamics.breathingFor(target, renderState.elapsedSeconds)
-                                }
-                                val drive = (WaveDynamics.FLOOR_DRIVE +
-                                    WaveDynamics.AMPLITUDE_RANGE * renderState.smoothed[layer] * palette.amplitudeScale +
-                                    breathing * palette.amplitudeScale).coerceIn(0f, 1f)
-                                val amplitude = height * 0.21f * drive * spec.scale
-                                val path = paths[layer]
-                                path.rewind()
-                                val spatial = TWO_PI * lobes * spec.speed
-                                var step = 0
-                                while (step <= WAVE_STEPS) {
-                                    val t = step / WAVE_STEPS.toFloat()
-                                    val taper = sin(PI.toFloat() * t)
-                                    val wave = sin(t * spatial + renderState.phase + spec.shift)
-                                    val x = width * t - drift
-                                    val y = midY + wave * amplitude * taper
-                                    if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                                    step++
-                                }
-                                layer++
-                            }
-
-                            val canvas = drawContext.canvas
-                            canvas.save()
-                            if (drift != 0f) canvas.translate(drift, 0f)
-                            layer = 0
-                            while (layer < 3) {
-                                drawPath(
-                                    path = paths[layer],
-                                    brush = brush,
-                                    alpha = (0.18f * pulse).coerceIn(0f, 1f),
-                                    style = glowStyles[layer],
+                            renderState.lastFrameNanos = now
+                            val powered = WaveDynamics.amplitudeCurve(target)
+                            var i = 0
+                            while (i < WaveDynamics.RIBBONS) {
+                                renderState.smoothed[i] = WaveDynamics.smoothLayer(
+                                    layer = i,
+                                    current = renderState.smoothed[i],
+                                    target = powered,
+                                    dtSeconds = dt,
+                                    reduceAnimation = reduceAnimation,
                                 )
-                                layer++
+                                i++
                             }
-                            layer = 0
-                            while (layer < 3) {
-                                val brightness = 0.70f + 0.30f * renderState.smoothed[layer]
-                                drawPath(
-                                    path = paths[layer],
-                                    brush = brush,
-                                    alpha = (WaveLayers[layer].alpha * brightness * pulse).coerceIn(0f, 1f),
-                                    style = mainStyles[layer],
-                                )
-                                layer++
-                            }
-                            canvas.restore()
+                            renderState.phase += WaveDynamics.ribbonTimeAdvance(dt, reduceAnimation)
+                            if (renderState.phase > TWO_PI) renderState.phase -= TWO_PI
+                            renderState.elapsedSeconds += dt
                         }
-                    },
-            )
-        }
-        Box(
-            modifier = Modifier
-                .size(54.dp)
-                .background(SheetBackground, CircleShape)
-                .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Mic,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.94f),
-                modifier = Modifier.size(22.dp),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .size(54.dp)
-                .graphicsLayer {
-                    val frame = frameNanos.longValue
-                    val scale = if (frame == Long.MIN_VALUE) 1f else WaveDynamics.ringScale(renderState.smoothed[0])
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .border(1.5.dp, Color(palette.startArgb).copy(alpha = 0.55f), CircleShape),
+
+                        val pulse = if (reduceAnimation || stage != WaveStage.MATCHING) {
+                            1f
+                        } else {
+                            0.72f + 0.28f * (0.5f + 0.5f * sin(renderState.elapsedSeconds * TWO_PI / 2.6f))
+                        }
+                        val width = size.width
+                        val height = size.height
+                        val midY = height / 2f
+                        val halfHeight = height / 2f
+
+                        var layer = 0
+                        while (layer < WaveDynamics.RIBBONS) {
+                            val level = WaveDynamics.ribbonLevel(renderState.smoothed[layer], amplitudeScale) *
+                                pulse
+                            val path = paths[layer]
+                            path.rewind()
+                            var step = 0
+                            // Top edge left to right.
+                            while (step <= WAVE_STEPS) {
+                                val p = step / WAVE_STEPS.toFloat()
+                                val h = WaveDynamics.ribbonHeight(
+                                    p = p,
+                                    layer = layer,
+                                    t = renderState.phase,
+                                    level = level,
+                                    halfHeight = halfHeight,
+                                )
+                                val x = width * p
+                                val y = midY - h
+                                if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                step++
+                            }
+                            // Bottom edge right to left.
+                            step = WAVE_STEPS
+                            while (step >= 0) {
+                                val p = step / WAVE_STEPS.toFloat()
+                                val h = WaveDynamics.ribbonHeight(
+                                    p = p,
+                                    layer = layer,
+                                    t = renderState.phase,
+                                    level = level,
+                                    halfHeight = halfHeight,
+                                )
+                                path.lineTo(width * p, midY + h)
+                                step--
+                            }
+                            path.close()
+                            drawPath(path = path, brush = brush, alpha = fillAlpha)
+                            layer++
+                        }
+                    }
+                },
         )
     }
 }
 
 @Composable
-private fun WaveformPreview(level: Float, stage: WaveStage) {
-    Box(
-        modifier = Modifier
-            .size(width = 360.dp, height = 160.dp)
-            .background(SheetBackground),
-        contentAlignment = Alignment.Center,
-    ) {
-        WaveformBody(
-            rawLevel = null,
-            listening = false,
-            stage = stage,
-            reduceAnimation = false,
-            previewLevel = level,
-        )
+private fun WaveformPreview(level: Float, stage: WaveStage, isDark: Boolean = true) {
+    val scheme = if (isDark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()
+    MaterialTheme(colorScheme = scheme) {
+        Box(
+            modifier = Modifier
+                .size(width = 360.dp, height = 160.dp)
+                .background(scheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            WaveformBody(
+                rawLevel = null,
+                listening = false,
+                stage = stage,
+                reduceAnimation = false,
+                previewLevel = level,
+                startColor = if (stage == WaveStage.PROBLEM) scheme.error else scheme.primary,
+                endColor = if (stage == WaveStage.PROBLEM) scheme.error else scheme.secondary,
+                amplitudeScale = if (stage == WaveStage.PROBLEM) WaveDynamics.errorAmplitudeScale() else 1f,
+                isDark = isDark,
+            )
+        }
     }
 }
 
@@ -851,17 +836,22 @@ private fun WaveformMatchingPreview() = WaveformPreview(level = 0.55f, stage = W
 @Composable
 private fun WaveformProblemPreview() = WaveformPreview(level = 0.2f, stage = WaveStage.PROBLEM)
 
-/** A small dark pill used by the sheet's actions. */
+@Preview(name = "Waveform light", showBackground = true)
+@Composable
+private fun WaveformLightPreview() = WaveformPreview(level = 0.6f, stage = WaveStage.LISTENING, isDark = false)
+
+/** A rounded pill used by the sheet's actions. */
 @Composable
 private fun ActionPill(
     label: String,
     emphasised: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (emphasised) SelectedPill else Color.White.copy(alpha = 0.07f))
+            .background(if (emphasised) scheme.surfaceContainerHigh else scheme.surfaceContainer)
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -876,7 +866,7 @@ private fun ActionPill(
                 fontSize = 13.sp,
                 fontWeight = if (emphasised) FontWeight.W600 else FontWeight.W400,
             ),
-            color = if (emphasised) Color.White.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.70f),
+            color = if (emphasised) scheme.onSurface else scheme.onSurfaceVariant,
         )
     }
 }

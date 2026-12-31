@@ -46,6 +46,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,6 +57,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -123,14 +129,17 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalWindowInfo
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -140,8 +149,10 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.music.bitchord.ui.theme.stableStatusBarInsets
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.sharedui.resources.*
@@ -702,9 +713,10 @@ internal class LyricPlayhead(
     private val position: PlaybackPosition,
     private val offsetMs: State<Int>,
     private val videoTiming: VideoLyricTiming? = null,
+    private val extraOffsetMs: State<Int>? = null,
 ) {
     val positionMs: Long
-        get() = lyricPositionAt(position.positionMs, videoTiming, offsetMs.value)
+        get() = lyricPositionAt(position.positionMs, videoTiming, offsetMs.value + (extraOffsetMs?.value ?: 0))
 
     val sampledAtNanos: Long get() = position.sampledAtNanos
 
@@ -714,7 +726,8 @@ internal class LyricPlayhead(
      * each shifts the reading at once.
      */
     val discontinuity: Long
-        get() = (position.sampledSeeks.toLong() shl 32) or (offsetMs.value.toLong() and 0xFFFF_FFFFL) or
+        get() = (position.sampledSeeks.toLong() shl 32) or
+            ((offsetMs.value + (extraOffsetMs?.value ?: 0)).toLong() and 0xFFFF_FFFFL) or
             ((videoTiming?.revision ?: 0L) shl 12)
 
     fun reading(isPlaying: Boolean): LyricClockReading {
@@ -732,9 +745,14 @@ internal class LyricPlayhead(
 internal fun rememberLyricPlayhead(
     position: PlaybackPosition,
     videoTiming: VideoLyricTiming? = null,
+    videoKey: String? = null,
 ): LyricPlayhead {
     val offset = PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
-    return remember(position, offset, videoTiming) { LyricPlayhead(position, offset, videoTiming) }
+    val videoOffsets = PlayerSettings.videoLyricOffsets.collectAsStateWithLifecycle()
+    val extra = remember(videoOffsets, videoKey) {
+        derivedStateOf { if (videoKey == null) 0 else videoOffsets.value[videoKey] ?: 0 }
+    }
+    return remember(position, offset, videoTiming, extra) { LyricPlayhead(position, offset, videoTiming, extra) }
 }
 
 private fun nanosToMs(nanos: Long): Double = nanos / 1_000_000.0
@@ -3453,68 +3471,39 @@ internal fun rememberLyricsTranslation(
     )
 }
 
-/** Video lyric positions: two bottom anchors and a right-hand column. */
-private const val VIDEO_LYRIC_BOTTOM_LEFT = 0
-private const val VIDEO_LYRIC_BOTTOM_CENTER = 1
-private const val VIDEO_LYRIC_COLUMN = 2
+/** The fullscreen video lyric has two states: one line, or the gap dots. */
+private const val VIDEO_LYRIC_LINE = 0
 private const val VIDEO_LYRIC_DOTS = -1
-
-/** A silence long enough to count as a verse break. */
-private const val VERSE_BREAK_MS = 2_600L
 
 private data class VideoLyricCue(
     val mode: Int = VIDEO_LYRIC_DOTS,
     val index: Int = -1,
     val gapStartMs: Long = 0L,
     val gapEndMs: Long = 0L,
-    /** The fixed position for the current verse. */
-    val slot: Int = VIDEO_LYRIC_BOTTOM_LEFT,
 )
 
-/**
- * One fixed lyric position per verse. Position changes only at a verse break
- * or an instrumental, never part-way through a sung line.
- */
-private fun videoLyricSlots(lines: List<LyricLine>): IntArray {
-    val slots = IntArray(lines.size)
-    var verse = 0
-    var inGap = false
-    for (index in lines.indices) {
-        val line = lines[index]
-        if (line.isGap) {
-            slots[index] = verse % 3
-            if (!inGap) {
-                verse++
-                inGap = true
-            }
-            continue
-        }
-        inGap = false
-        if (index > 0) {
-            val previous = lines[index - 1]
-            if (!previous.isGap && line.timeMs - previous.endMs > VERSE_BREAK_MS) verse++
-        }
-        slots[index] = verse % 3
+/** How long a line stays on screen, for shortening its fades. */
+private fun videoLyricLineDurationMs(lines: List<LyricLine>, index: Int): Long {
+    if (index !in lines.indices) return 0L
+    val line = lines[index]
+    val next = lines.getOrNull(index + 1)
+    val end = when {
+        line.hasKnownEnd -> line.endMs
+        next != null -> next.timeMs
+        else -> line.timeMs + 4_000L
     }
-    return slots
+    return (end - line.timeMs).coerceAtLeast(0L)
 }
-
-private val VIDEO_LYRIC_BOTTOM_LEFT_ALIGN = Alignment.BottomStart
 
 /**
  * Immersive lyrics for the fullscreen music video.
  *
- * They appear automatically for a video with timed lyrics. The current line
- * is large and bold (36sp on a tablet, 24sp on a phone), fills word by word
- * when timing exists, and carries a soft glow. Other lines are smaller and
- * faded. The verse keeps one position — bottom-left, bottom-centre or a right
- * column — and crossfades to the next position only at a verse break or an
- * instrumental. Instrumentals show three counted dots. The words sit directly
- * on the video with a soft shadow, never on a tinted box. Controls hide the lyrics.
- *
- * Swiping up or left opens a full scrolling lyric sheet; swiping down or right,
- * or Back, closes it. Tapping a line in the sheet seeks to it. Taps and double
- * taps outside the sheet still reach the player.
+ * Only the current line shows: bottom-centre, one line fading out before the
+ * next fades in, never on a box. Translation or romanised text sits under it,
+ * smaller. The size comes from the player's own shorter side (about 5%, clamped
+ * to 18-40sp), and the text shrinks until it fits 85% width and two lines.
+ * Instrumentals show three dots. Swiping up or left opens the scrolling sheet;
+ * tapping a line in the sheet seeks to it. Controls hide the line.
  */
 @Composable
 internal fun VideoLyricsOverlay(
@@ -3529,16 +3518,19 @@ internal fun VideoLyricsOverlay(
     controlsShown: Boolean = false,
     alignmentFailed: Boolean = false,
     onOpenLyricsOffset: (() -> Unit)? = null,
+    videoAspect: Float = 16f / 9f,
+    videoFill: Boolean = false,
 ) {
     if (lines.isEmpty()) return
     val synced = remember(lines) { lines.any { it.timeMs > 0L } }
     if (!synced) return
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val isTablet = with(LocalDensity.current) {
-        LocalWindowInfo.current.containerSize.width.toDp() >= 600.dp
-    }
+    val rawStyle by PlayerSettings.videoLyricStyle.collectAsStateWithLifecycle()
+    val style = rawStyle.normalized()
+    val effectiveAnimation = effectiveVideoLyricAnimation(style.animation, reduceAnimation)
+    val lyricColor = videoLyricColor(style)
+    val lyricFontFamily = PlayerSettings.rememberLyricsFontFamily(style.fontId, videoLyricFontWeight(style))
     val clock = rememberLyricClock(trackKey, playhead, isPlaying)
-    val slots = remember(lines) { videoLyricSlots(lines) }
     var sheetOpen by remember(trackKey) { mutableStateOf(false) }
 
     val cue by remember(lines) {
@@ -3552,12 +3544,10 @@ internal fun VideoLyricsOverlay(
                     index = -1,
                     gapStartMs = 0L,
                     gapEndMs = first?.timeMs ?: 4_000L,
-                    slot = VIDEO_LYRIC_BOTTOM_LEFT,
                 )
             } else {
                 val line = lines[idx]
                 val next = lines.getOrNull(idx + 1)
-                val slot = slots.getOrElse(idx) { 0 }
                 val lineEnd = if (line.hasKnownEnd) line.endMs else (next?.timeMs ?: (line.timeMs + 5_000L))
                 val silent = line.isGap ||
                     (line.hasKnownEnd && next != null && now >= line.endMs && next.timeMs - now > 700L) ||
@@ -3569,43 +3559,80 @@ internal fun VideoLyricsOverlay(
                     } else {
                         next?.timeMs ?: (gapStart + 4_000L)
                     }
-                    VideoLyricCue(VIDEO_LYRIC_DOTS, idx, gapStart, gapEnd, slot)
+                    VideoLyricCue(VIDEO_LYRIC_DOTS, idx, gapStart, gapEnd)
                 } else {
-                    VideoLyricCue(slot, idx, slot = slot)
+                    VideoLyricCue(VIDEO_LYRIC_LINE, idx)
                 }
             }
         }
     }
 
-    val currentSize = if (isTablet) 36.sp else 24.sp
-    val lineHeight = if (isTablet) 42.sp else 29.sp
-    val otherSize = if (isTablet) 20.sp else 15.sp
-    val otherLineHeight = if (isTablet) 26.sp else 20.sp
     val softShadow = Shadow(
         color = Color.Black.copy(alpha = 0.72f),
         offset = Offset(0f, 2f),
         blurRadius = 9f,
     )
-    val currentStyle = TextStyle(
-        fontSize = currentSize,
-        lineHeight = lineHeight,
-        fontWeight = FontWeight.Bold,
-        color = Color.White,
-        letterSpacing = 0.1.sp,
-        shadow = softShadow,
-    )
-    val otherStyle = TextStyle(
-        fontSize = otherSize,
-        lineHeight = otherLineHeight,
-        fontWeight = FontWeight.Medium,
-        color = Color.White,
-        shadow = softShadow,
-    )
 
     // Back closes the sheet before the fullscreen Back handler runs.
     PlayerBackHandler(enabled = sheetOpen) { sheetOpen = false }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val layoutDirection = LocalLayoutDirection.current
+        val boundedHeight = if (maxHeight.value.isFinite()) maxHeight.value else maxWidth.value
+        val shorterDp = minOf(maxWidth.value, boundedHeight)
+        val baseSp = videoLyricFontSizeSp(shorterDp) * style.fontSizeScale.coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE)
+
+        val screenWidth = with(density) { maxWidth.toPx() }
+        val screenHeight = with(density) { maxHeight.toPx() }
+        val insets = WindowInsets.safeDrawing
+            .union(stableStatusBarInsets())
+            .union(WindowInsets.displayCutout)
+            .asPaddingValues(density)
+        val insetLeft = with(density) { insets.calculateLeftPadding(layoutDirection).toPx() }
+        val insetRight = with(density) { insets.calculateRightPadding(layoutDirection).toPx() }
+        val insetTop = with(density) { insets.calculateTopPadding().toPx() }
+        val insetBottom = with(density) { insets.calculateBottomPadding().toPx() }
+        val marginPx = with(density) { 16.dp.toPx() }
+        val basePx = with(density) { baseSp.sp.toPx() }
+        val hasSubLine = subLines != null
+        val placement = videoLyricPlacement(
+            screenWidth = screenWidth,
+            screenHeight = screenHeight,
+            videoAspect = videoAspect,
+            fill = videoFill,
+            insetLeft = insetLeft,
+            insetTop = insetTop,
+            insetRight = insetRight,
+            insetBottom = insetBottom,
+            margin = marginPx,
+            blockHeight = basePx * if (hasSubLine) 1.9f else 1.35f,
+        )
+        val padLeft = with(density) { (placement.centerX - placement.maxWidth / 2f).coerceAtLeast(0f).toDp() }
+        val padRight = with(density) { (screenWidth - (placement.centerX + placement.maxWidth / 2f)).coerceAtLeast(0f).toDp() }
+        val padTop = with(density) { (placement.bottom - placement.maxHeight).coerceAtLeast(0f).toDp() }
+        val padBottom = with(density) { (screenHeight - placement.bottom).coerceAtLeast(0f).toDp() }
+        val lyricMaxWidth = placement.maxWidth.coerceAtLeast(1f)
+        val lyricMaxHeight = placement.maxHeight.coerceAtLeast(1f)
+
+        val sheetMainStyle = TextStyle(
+            fontSize = baseSp.sp,
+            lineHeight = (baseSp * 1.18f).sp,
+            fontFamily = lyricFontFamily,
+            fontWeight = videoLyricFontWeight(style),
+            color = lyricColor,
+            letterSpacing = 0.1.sp,
+            shadow = softShadow,
+        )
+        val sheetOtherStyle = TextStyle(
+            fontSize = (baseSp * 0.68f).sp,
+            lineHeight = (baseSp * 0.9f).sp,
+            fontFamily = lyricFontFamily,
+            fontWeight = FontWeight.Medium,
+            color = lyricColor.copy(alpha = lyricColor.alpha * 0.82f),
+            shadow = softShadow,
+        )
+
         // The normal overlay hides while the controls are up, and while the
         // sheet is open. Taps and double taps pass through to the player below.
         AnimatedVisibility(
@@ -3614,86 +3641,94 @@ internal fun VideoLyricsOverlay(
             exit = fadeOut(tween(if (reduceAnimation) 0 else 140)),
             modifier = Modifier.fillMaxSize(),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(trackKey, controlsShown, sheetOpen) {
-                        if (controlsShown || sheetOpen) return@pointerInput
-                        val openThreshold = 56.dp.toPx()
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            // Leave system edge gestures (Back, Home) to the OS.
-                            val edge = 24.dp.toPx()
-                            if (down.position.x < edge || down.position.x > size.width - edge ||
-                                down.position.y > size.height - edge
-                            ) return@awaitEachGesture
-                            var swiping = false
-                            var shouldOpen = false
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!change.pressed) break
-                                val delta = change.position - down.position
-                                if (!swiping) {
-                                    if (delta.getDistance() < viewConfiguration.touchSlop) continue
-                                    // Up or left opens the sheet. Other directions
-                                    // are left to the player.
-                                    val up = delta.y < 0f && -delta.y >= kotlin.math.abs(delta.x) * 0.7f
-                                    val left = delta.x < 0f && -delta.x >= kotlin.math.abs(delta.y) * 0.7f
-                                    if (!up && !left) return@awaitEachGesture
-                                    swiping = true
-                                    change.consume()
-                                } else {
-                                    change.consume()
+            Box(modifier = Modifier.fillMaxSize()) {
+                // Swipe up or left anywhere opens the sheet. Other gestures
+                // pass through to the player below.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(trackKey, controlsShown, sheetOpen) {
+                            if (controlsShown || sheetOpen) return@pointerInput
+                            val openThreshold = 56.dp.toPx()
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                // Leave system edge gestures (Back, Home) to the OS.
+                                val edge = 24.dp.toPx()
+                                if (down.position.x < edge || down.position.x > size.width - edge ||
+                                    down.position.y > size.height - edge
+                                ) return@awaitEachGesture
+                                var swiping = false
+                                var shouldOpen = false
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) break
+                                    val delta = change.position - down.position
+                                    if (!swiping) {
+                                        if (delta.getDistance() < viewConfiguration.touchSlop) continue
+                                        val up = delta.y < 0f && -delta.y >= kotlin.math.abs(delta.x) * 0.7f
+                                        val left = delta.x < 0f && -delta.x >= kotlin.math.abs(delta.y) * 0.7f
+                                        if (!up && !left) return@awaitEachGesture
+                                        swiping = true
+                                        change.consume()
+                                    } else {
+                                        change.consume()
+                                    }
+                                    if (-delta.y > openThreshold || -delta.x > openThreshold) shouldOpen = true
                                 }
-                                if (-delta.y > openThreshold || -delta.x > openThreshold) shouldOpen = true
+                                if (swiping && shouldOpen) sheetOpen = true
                             }
-                            if (swiping && shouldOpen) sheetOpen = true
-                        }
-                    },
-            ) {
-                AnimatedContent(
-                    targetState = cue.mode,
-                    transitionSpec = {
-                        // Positions crossfade; the whole lyric block never slides.
-                        val fade = tween<Float>(if (reduceAnimation) 0 else 220)
-                        fadeIn(fade) togetherWith fadeOut(fade)
-                    },
-                    label = "videoLyricPosition",
-                    modifier = Modifier.fillMaxSize(),
-                ) { mode ->
-                    when (mode) {
-                        VIDEO_LYRIC_COLUMN -> Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.CenterEnd,
-                        ) {
-                            VideoLyricColumn(
-                                lines = lines,
-                                currentIndex = cue.index,
-                                clock = clock,
-                                currentStyle = currentStyle,
-                                otherStyle = otherStyle,
-                                isTablet = isTablet,
-                                reduceAnimation = reduceAnimation,
+                        },
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = padLeft, end = padRight, top = padTop, bottom = padBottom),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    val target = if (cue.mode == VIDEO_LYRIC_DOTS) -1 else cue.index
+                    AnimatedContent(
+                        targetState = target,
+                        contentKey = { idx -> if (idx < 0) "dots-${cue.gapStartMs}-${cue.gapEndMs}" else idx },
+                        transitionSpec = {
+                            val focusIndex = if (targetState >= 0) targetState else initialState
+                            val (outMs, inMs) = videoLyricFadeDurations(
+                                videoLyricLineDurationMs(lines, focusIndex),
+                                reduceAnimation,
                             )
+                            if (reduceAnimation) {
+                                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                            } else {
+                                // The new line waits for the old one to finish fading.
+                                fadeIn(tween(inMs, delayMillis = outMs)) togetherWith fadeOut(tween(outMs))
+                            }
+                        },
+                        label = "videoLyricCurrent",
+                        contentAlignment = Alignment.BottomCenter,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { idx ->
+                        if (idx < 0) {
+                            VideoLyricDots(cue = cue, clock = clock, reduceAnimation = reduceAnimation)
+                        } else {
+                            val line = lines.getOrNull(idx)
+                            if (line != null && !line.isGap) {
+                                VideoLyricLineBlock(
+                                    line = line,
+                                    subLine = subLines?.getOrNull(idx)?.takeIf { !it.isGap },
+                                    clock = clock,
+                                    baseSp = baseSp,
+                                    maxWidthPx = lyricMaxWidth,
+                                    maxHeightPx = lyricMaxHeight,
+                                    softShadow = softShadow,
+                                    style = style,
+                                    animation = effectiveAnimation,
+                                    reduceAnimation = reduceAnimation,
+                                    fontFamily = lyricFontFamily,
+                                    lyricColor = lyricColor,
+                                    lineDurationMs = videoLyricLineDurationMs(lines, idx),
+                                )
+                            }
                         }
-                        VIDEO_LYRIC_DOTS -> VideoLyricDots(
-                            cue = cue,
-                            clock = clock,
-                            reduceAnimation = reduceAnimation,
-                            center = cue.slot == VIDEO_LYRIC_BOTTOM_CENTER,
-                        )
-                        else -> VideoLyricBottom(
-                            lines = lines,
-                            cue = cue,
-                            clock = clock,
-                            currentStyle = currentStyle,
-                            otherStyle = otherStyle,
-                            center = mode == VIDEO_LYRIC_BOTTOM_CENTER,
-                            isTablet = isTablet,
-                            subLines = subLines,
-                            reduceAnimation = reduceAnimation,
-                        )
                     }
                 }
             }
@@ -3747,10 +3782,11 @@ internal fun VideoLyricsOverlay(
                 currentIndex = cue.index,
                 clock = clock,
                 tint = tint,
-                isTablet = isTablet,
+                isTablet = baseSp >= 28f,
                 reduceAnimation = reduceAnimation,
-                currentStyle = currentStyle,
-                otherStyle = otherStyle,
+                currentStyle = sheetMainStyle,
+                otherStyle = sheetOtherStyle,
+                subFontSize = (baseSp * 0.6f).sp,
                 onSeekToLine = onSeekToLine,
                 onClose = { sheetOpen = false },
             )
@@ -3758,226 +3794,182 @@ internal fun VideoLyricsOverlay(
     }
 }
 
+/** The current line plus its smaller translation or romanised line. */
 @Composable
-private fun VideoLyricBottom(
-    lines: List<LyricLine>,
-    cue: VideoLyricCue,
+private fun VideoLyricLineBlock(
+    line: LyricLine,
+    subLine: LyricLine?,
     clock: MutableLongState,
-    currentStyle: TextStyle,
-    otherStyle: TextStyle,
-    center: Boolean,
-    isTablet: Boolean,
-    subLines: List<LyricLine>?,
+    baseSp: Float,
+    maxWidthPx: Float,
+    maxHeightPx: Float,
+    softShadow: Shadow,
+    style: VideoLyricStyle,
+    animation: VideoLyricAnimation,
     reduceAnimation: Boolean,
+    fontFamily: FontFamily?,
+    lyricColor: Color,
+    lineDurationMs: Long,
 ) {
-    val current = lines.getOrNull(cue.index)
-    if (current == null || current.isGap) return
-    val previous = lines.getOrNull(cue.index - 1)?.takeIf { !it.isGap }
-    val next = lines.getOrNull(cue.index + 1)?.takeIf { !it.isGap }
-    val paddingStart = if (isTablet) 36.dp else 24.dp
-    val paddingEnd = if (isTablet) 36.dp else 24.dp
-    val align = if (center) TextAlign.Center else TextAlign.Start
-    val enterFade = if (reduceAnimation) tween<Float>(0) else tween<Float>(180)
-    val enterShift = tween<androidx.compose.ui.unit.IntOffset>(if (reduceAnimation) 0 else 220)
-    val incomingSpring = spring<Float>(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
-    val leaveFade = tween<Float>(if (reduceAnimation) 0 else 160)
-    val leaveShift = tween<androidx.compose.ui.unit.IntOffset>(if (reduceAnimation) 0 else 200)
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(start = paddingStart, end = paddingEnd, bottom = if (center) 96.dp else 84.dp),
-        contentAlignment = if (center) Alignment.BottomCenter else VIDEO_LYRIC_BOTTOM_LEFT_ALIGN,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(if (center) 0.84f else 0.78f)
-                .padding(horizontal = if (isTablet) 18.dp else 12.dp, vertical = if (isTablet) 14.dp else 10.dp),
-            horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start,
-        ) {
-            AnimatedContent(
-                targetState = previous?.text,
-                contentKey = { it },
-                transitionSpec = {
-                    (fadeIn(enterFade) + slideInVertically(enterShift) { it / 4 }) togetherWith
-                        (fadeOut(leaveFade) + slideOutVertically(leaveShift) { -it / 4 })
-                },
-                label = "videoLyricPrevious",
-            ) { text ->
-                if (text != null) {
-                    Text(
-                        text = text,
-                        style = otherStyle.copy(textAlign = align),
-                        color = Color.White.copy(alpha = 0.38f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val resolver = LocalFontFamilyResolver.current
+    val weight = videoLyricFontWeight(style)
+    val mainMaxHeight = if (subLine != null) maxHeightPx * 0.72f else maxHeightPx
+    val mainFit = remember(line.text, baseSp, maxWidthPx, mainMaxHeight, density.density, density.fontScale, measurer, resolver, fontFamily, weight) {
+        fitLyricFontSize(baseSp, maxWidthPx, mainMaxHeight, 2, 8f) { sp ->
+            val style = TextStyle(
+                fontSize = sp.sp,
+                fontFamily = fontFamily,
+                fontWeight = weight,
+                letterSpacing = 0.1.sp,
+                lineHeight = (sp * 1.18f).sp,
+            )
+            val result = measurer.measure(
+                text = AnnotatedString(line.text),
+                style = style,
+                constraints = Constraints(maxWidth = maxWidthPx.toInt().coerceAtLeast(1)),
+                softWrap = true,
+                maxLines = Int.MAX_VALUE,
+                density = density,
+                fontFamilyResolver = resolver,
+            )
+            LyricTextMeasure(result.size.width.toFloat(), result.size.height.toFloat(), result.lineCount)
+        }
+    }
+    val mainStyle = TextStyle(
+        fontSize = mainFit.fontSizeSp.sp,
+        lineHeight = (mainFit.fontSizeSp * 1.18f).sp,
+        fontFamily = fontFamily,
+        fontWeight = weight,
+        color = lyricColor,
+        letterSpacing = 0.1.sp,
+        shadow = softShadow,
+        textAlign = TextAlign.Center,
+    )
+    val animated = Modifier
+        .graphicsLayer {
+            val now = clock.longValue
+            when (animation) {
+                VideoLyricAnimation.KineticSlam -> {
+                    val p = kineticSlamProgress(now - line.timeMs, reduceAnimation)
+                    val scale = 1.18f - 0.18f * p
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = 0.35f + 0.65f * p
                 }
-            }
-            AnimatedContent(
-                targetState = current,
-                contentKey = { it.timeMs to it.text },
-                transitionSpec = {
-                    if (reduceAnimation) {
-                        fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                    } else {
-                        (fadeIn(incomingSpring) + scaleIn(initialScale = 0.94f, animationSpec = incomingSpring)) togetherWith
-                            (fadeOut(leaveFade) + slideOutVertically(leaveShift) { -it / 4 })
-                    }
-                },
-                label = "videoLyricCurrent",
-            ) { line ->
-                SweptLyricLine(
-                    line = line,
-                    clock = clock,
-                    style = currentStyle.copy(textAlign = align),
-                    dimAlpha = 0.42f,
-                    rise = false,
-                    glowAlpha = 0.46f,
-                    glowRadius = 9.dp,
-                    glowRoom = 8.dp,
-                    feather = true,
-                    color = Color.White,
-                )
-            }
-            subLines?.getOrNull(cue.index)?.let { sub ->
-                Text(
-                    text = sub.text,
-                    style = otherStyle.copy(
-                        fontSize = if (isTablet) 17.sp else 13.sp,
-                        textAlign = align,
-                        color = Color.White.copy(alpha = 0.72f),
-                    ),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            next?.let { line ->
-                Text(
-                    text = line.text,
-                    style = otherStyle.copy(textAlign = align),
-                    color = Color.White.copy(alpha = 0.55f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                VideoLyricAnimation.NeonPulse -> {
+                    alpha = neonPulseAlpha(now - line.timeMs, reduceAnimation)
+                }
+                else -> Unit
             }
         }
-    }
-}
-
-@Composable
-private fun VideoLyricColumn(
-    lines: List<LyricLine>,
-    currentIndex: Int,
-    clock: MutableLongState,
-    currentStyle: TextStyle,
-    otherStyle: TextStyle,
-    isTablet: Boolean,
-    reduceAnimation: Boolean,
-) {
-    val listState = rememberLazyListState()
-    LaunchedEffect(currentIndex) {
-        if (currentIndex >= 0) {
-            if (reduceAnimation) listState.scrollToItem((currentIndex - 2).coerceAtLeast(0))
-            else listState.animateScrollToItem((currentIndex - 2).coerceAtLeast(0))
-        }
-    }
-    Box(
-        modifier = Modifier
-            .fillMaxHeight()
-            .fillMaxWidth(if (isTablet) 0.44f else 0.48f)
-            .padding(start = if (isTablet) 26.dp else 18.dp, end = 20.dp, top = 64.dp, bottom = 64.dp),
-    ) {
-        LazyColumn(
-            state = listState,
-            verticalArrangement = Arrangement.spacedBy(if (isTablet) 12.dp else 8.dp),
-        ) {
-            itemsIndexed(lines) { index, line ->
-                if (line.isGap) {
-                    Text(
-                        text = "• • •",
-                        color = Color.White.copy(alpha = 0.45f),
-                        fontSize = if (isTablet) 18.sp else 14.sp,
-                    )
+        .drawWithContent {
+            if (animation == VideoLyricAnimation.Typewriter) {
+                val now = clock.longValue
+                val fraction = if (line.isWordSynced && line.text.isNotEmpty()) {
+                    (line.revealedChars(now) / line.text.length).coerceIn(0f, 1f)
                 } else {
-                    val incomingSpring = spring<Float>(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
-                    AnimatedContent(
-                        targetState = index == currentIndex,
-                        contentKey = { it },
-                        transitionSpec = {
-                            when {
-                                reduceAnimation -> fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                                targetState ->
-                                    (fadeIn(incomingSpring) + scaleIn(initialScale = 0.94f, animationSpec = incomingSpring)) togetherWith
-                                        fadeOut(tween(80))
-                                else ->
-                                    fadeIn(tween(120)) togetherWith
-                                        (fadeOut(tween(160)) + slideOutVertically(tween(200)) { -it / 4 })
-                            }
-                        },
-                        label = "videoLyricColumnLine",
-                    ) { active ->
-                        if (active) {
-                            SweptLyricLine(
-                                line = line,
-                                clock = clock,
-                                style = currentStyle,
-                                dimAlpha = 0.42f,
-                                rise = false,
-                                glowAlpha = 0.46f,
-                                glowRadius = 9.dp,
-                                glowRoom = 8.dp,
-                                feather = true,
-                                color = Color.White,
-                            )
-                        } else {
-                            Text(
-                                text = line.text,
-                                color = Color.White.copy(alpha = if (index < currentIndex) 0.46f else 0.66f),
-                                style = otherStyle,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
+                    typewriterRevealFraction(now - line.timeMs, lineDurationMs, reduceAnimation)
+                }
+                clipRect(right = size.width * fraction) { this@drawWithContent.drawContent() }
+            } else {
+                this@drawWithContent.drawContent()
+            }
+        }
+    Column(
+        modifier = Modifier.fillMaxWidth().then(animated),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        SweptLyricLine(
+            line = line,
+            clock = clock,
+            style = mainStyle,
+            dimAlpha = 0.42f,
+            rise = false,
+            glowAlpha = when (animation) {
+                VideoLyricAnimation.FluidGlow -> 0.85f
+                VideoLyricAnimation.NeonPulse -> 0.72f
+                VideoLyricAnimation.MinimalFade -> 0.32f
+                else -> 0.46f
+            },
+            glowRadius = if (animation == VideoLyricAnimation.FluidGlow) 14.dp else 9.dp,
+            glowRoom = 8.dp,
+            feather = true,
+            color = lyricColor,
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Visible,
+        )
+        if (subLine != null) {
+            val subMaxHeight = (maxHeightPx - mainFit.heightPx).coerceAtLeast(1f)
+            val subBase = (mainFit.fontSizeSp * 0.62f).coerceAtLeast(11f)
+            val subFit = remember(subLine.text, subBase, maxWidthPx, subMaxHeight, density.density, density.fontScale, measurer, resolver) {
+                fitLyricFontSize(subBase, maxWidthPx, subMaxHeight, 2, 8f) { sp ->
+                    val style = TextStyle(
+                        fontSize = sp.sp,
+                        fontWeight = FontWeight.Medium,
+                        lineHeight = (sp * 1.2f).sp,
+                    )
+                    val result = measurer.measure(
+                        text = AnnotatedString(subLine.text),
+                        style = style,
+                        constraints = Constraints(maxWidth = maxWidthPx.toInt().coerceAtLeast(1)),
+                        softWrap = true,
+                        maxLines = Int.MAX_VALUE,
+                        density = density,
+                        fontFamilyResolver = resolver,
+                    )
+                    LyricTextMeasure(result.size.width.toFloat(), result.size.height.toFloat(), result.lineCount)
                 }
             }
+            Text(
+                text = subLine.text,
+                style = TextStyle(
+                    fontSize = subFit.fontSizeSp.sp,
+                    lineHeight = (subFit.fontSizeSp * 1.2f).sp,
+                    fontWeight = FontWeight.Medium,
+                    color = lyricColor.copy(alpha = lyricColor.alpha * 0.78f),
+                    shadow = softShadow,
+                    textAlign = TextAlign.Center,
+                ),
+                maxLines = Int.MAX_VALUE,
+                overflow = TextOverflow.Visible,
+                softWrap = true,
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            )
         }
     }
 }
 
+/** Three dots for an instrumental: one fills after another. */
 @Composable
 private fun VideoLyricDots(
     cue: VideoLyricCue,
     clock: MutableLongState,
     reduceAnimation: Boolean,
-    center: Boolean,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(start = 28.dp, end = 28.dp, bottom = 96.dp),
-        contentAlignment = if (center) Alignment.BottomCenter else VIDEO_LYRIC_BOTTOM_LEFT_ALIGN,
+    val gapStart = cue.gapStartMs
+    val gapEnd = cue.gapEndMs
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val gapStart = cue.gapStartMs
-        val gapEnd = cue.gapEndMs
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            repeat(GAP_DOTS) { dot ->
-                Box(
-                    Modifier
-                        .size(10.dp)
-                        .graphicsLayer {
-                            val now = clock.longValue
-                            val span = (gapEnd - gapStart).coerceAtLeast(1L)
-                            val progress = ((now - gapStart).toFloat() / span).coerceIn(0f, 1f)
-                            val wave = (progress * GAP_DOTS - dot).coerceIn(0f, 1f)
-                            alpha = if (reduceAnimation) 0.85f else 0.25f + 0.75f * wave
-                            val s = 1f + 0.35f * wave
-                            scaleX = s
-                            scaleY = s
-                        }
-                        .background(Color.White, CircleShape),
-                )
-            }
+        repeat(GAP_DOTS) { dot ->
+            Box(
+                Modifier
+                    .size(10.dp)
+                    .graphicsLayer {
+                        val now = clock.longValue
+                        val span = (gapEnd - gapStart).coerceAtLeast(1L)
+                        val progress = ((now - gapStart).toFloat() / span).coerceIn(0f, 1f)
+                        val wave = (progress * GAP_DOTS - dot).coerceIn(0f, 1f)
+                        alpha = if (reduceAnimation) 0.85f else 0.25f + 0.75f * wave
+                        val s = if (reduceAnimation) 1f else 1f + 0.35f * wave
+                        scaleX = s
+                        scaleY = s
+                    }
+                    .background(Color.White, CircleShape),
+            )
         }
     }
 }
@@ -3993,6 +3985,7 @@ private fun VideoLyricSheet(
     reduceAnimation: Boolean,
     currentStyle: TextStyle,
     otherStyle: TextStyle,
+    subFontSize: TextUnit,
     onSeekToLine: (Long) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -4099,13 +4092,16 @@ private fun VideoLyricSheet(
                                 glowRoom = 8.dp,
                                 feather = true,
                                 color = Color.White,
+                                maxLines = Int.MAX_VALUE,
+                                overflow = TextOverflow.Visible,
                             )
-                            subLines?.getOrNull(index)?.let { sub ->
+                            subLines?.getOrNull(index)?.takeIf { !it.isGap }?.let { sub ->
                                 Text(
                                     text = sub.text,
                                     color = Color.White.copy(alpha = 0.72f),
-                                    fontSize = if (isTablet) 17.sp else 13.sp,
-                                    maxLines = 2,
+                                    fontSize = subFontSize,
+                                    maxLines = Int.MAX_VALUE,
+                                    overflow = TextOverflow.Visible,
                                 )
                             }
                         }
@@ -4114,8 +4110,8 @@ private fun VideoLyricSheet(
                             text = line.text,
                             color = Color.White.copy(alpha = if (index < currentIndex) 0.46f else 0.72f),
                             style = otherStyle,
-                            maxLines = 4,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = Int.MAX_VALUE,
+                            overflow = TextOverflow.Visible,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable(

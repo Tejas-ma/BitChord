@@ -54,10 +54,12 @@ fun LyricsSidePanel(
 ) {
     val haptics = rememberHaptics()
     val lyricsOffsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val videoLyricOffsets by PlayerSettings.videoLyricOffsets.collectAsStateWithLifecycle()
+    val videoLyricOffset = videoLyricOffsets[song.videoId] ?: 0
     val videoTiming = rememberVideoLyricTiming(song)
-    val lyricsPlayhead = rememberLyricPlayhead(position, videoTiming)
+    val lyricsPlayhead = rememberLyricPlayhead(position, videoTiming, song.videoId)
     val seekToLyric: (Long) -> Unit = { lineTimeMs ->
-        onSeek(lyricSeekPosition(lineTimeMs, videoTiming, lyricsOffsetMs))
+        onSeek(lyricSeekPosition(lineTimeMs, videoTiming, lyricsOffsetMs + videoLyricOffset))
     }
     val lyricsLoadingLines = stringArrayResource(Res.array.lyrics_loading_lines)
     val lyricsLoadingText = remember(song.videoId, lyricsLoadingLines) {

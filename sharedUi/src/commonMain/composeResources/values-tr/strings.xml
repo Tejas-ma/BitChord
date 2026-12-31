@@ -335,4 +335,29 @@
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
+    <string name="video_lyrics_sync">Senkronize Et</string>
+    <string name="video_lyrics_tap_first_line">İlk satır söylendiğinde dokun</string>
+    <string name="video_lyrics_text">Metin</string>
+    <string name="video_lyrics_size">Boyut</string>
+    <string name="video_lyrics_font">Yazı Tipi</string>
+    <string name="video_lyrics_font_system">Sistem</string>
+    <string name="video_lyrics_import_font">Yazı Tipi İçe Aktar</string>
+    <string name="video_lyrics_weight">Ağırlık</string>
+    <string name="video_lyrics_weight_normal">Normal</string>
+    <string name="video_lyrics_weight_medium">Orta</string>
+    <string name="video_lyrics_weight_semibold">Yarı Kalın</string>
+    <string name="video_lyrics_weight_bold">Kalın</string>
+    <string name="video_lyrics_weight_extrabold">Ekstra Kalın</string>
+    <string name="video_lyrics_colour">Renk</string>
+    <string name="video_lyrics_transparency">Şeffaflık</string>
+    <string name="video_lyrics_animation">Animasyon</string>
+    <string name="video_lyrics_animation_minimal_fade">Minimal Solma</string>
+    <string name="video_lyrics_animation_fluid_glow">Akışkan Parıltı</string>
+    <string name="video_lyrics_animation_kinetic_slam">Kinetik Çarpma</string>
+    <string name="video_lyrics_animation_typewriter">Daktilo</string>
+    <string name="video_lyrics_animation_neon_pulse">Neon Nabzı</string>
+    <string name="video_lyrics_song_options">Şarkı Seçenekleri</string>
+    <string name="video_lyrics_reset_default">Varsayılana Sıfırla</string>
+    <string name="video_fit">Fit</string>
+    <string name="video_fill">Fill</string>
 </resources>

@@ -335,4 +335,29 @@
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
+    <string name="video_lyrics_sync">同步</string>
+    <string name="video_lyrics_tap_first_line">在第一行被唱出時點擊</string>
+    <string name="video_lyrics_text">文字</string>
+    <string name="video_lyrics_size">大小</string>
+    <string name="video_lyrics_font">字體</string>
+    <string name="video_lyrics_font_system">系統</string>
+    <string name="video_lyrics_import_font">導入字體</string>
+    <string name="video_lyrics_weight">字重</string>
+    <string name="video_lyrics_weight_normal">正常</string>
+    <string name="video_lyrics_weight_medium">中等</string>
+    <string name="video_lyrics_weight_semibold">半粗體</string>
+    <string name="video_lyrics_weight_bold">粗體</string>
+    <string name="video_lyrics_weight_extrabold">特粗體</string>
+    <string name="video_lyrics_colour">顏色</string>
+    <string name="video_lyrics_transparency">透明度</string>
+    <string name="video_lyrics_animation">動畫</string>
+    <string name="video_lyrics_animation_minimal_fade">最小淡出</string>
+    <string name="video_lyrics_animation_fluid_glow">流光</string>
+    <string name="video_lyrics_animation_kinetic_slam">動力衝擊</string>
+    <string name="video_lyrics_animation_typewriter">打字機</string>
+    <string name="video_lyrics_animation_neon_pulse">霓虹脈衝</string>
+    <string name="video_lyrics_song_options">歌曲選項</string>
+    <string name="video_lyrics_reset_default">重置為默認</string>
+    <string name="video_fit">Fit</string>
+    <string name="video_fill">Fill</string>
 </resources>

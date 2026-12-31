@@ -77,6 +77,43 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
+/** Which queue rows a track menu shows. */
+internal data class SongMenuRowPlan(
+    val showAccountAddToPlaylist: Boolean,
+    val showPlayNext: Boolean,
+    val showAddToPlaylistInQueue: Boolean,
+    val showAddToQueue: Boolean,
+)
+
+/**
+ * The player's menu replaces Play next with Add to playlist, exactly once.
+ * Other menus keep Play next. A queue row keeps its queue-insertion rows off.
+ */
+internal fun songMenuRowPlan(
+    fromQueue: Boolean,
+    fromPlayer: Boolean,
+    canRate: Boolean,
+): SongMenuRowPlan = when {
+    fromQueue -> SongMenuRowPlan(
+        showAccountAddToPlaylist = canRate,
+        showPlayNext = false,
+        showAddToPlaylistInQueue = false,
+        showAddToQueue = false,
+    )
+    fromPlayer -> SongMenuRowPlan(
+        showAccountAddToPlaylist = false,
+        showPlayNext = false,
+        showAddToPlaylistInQueue = true,
+        showAddToQueue = true,
+    )
+    else -> SongMenuRowPlan(
+        showAccountAddToPlaylist = canRate,
+        showPlayNext = true,
+        showAddToPlaylistInQueue = false,
+        showAddToQueue = true,
+    )
+}
+
 /**
  * Long-press menu for a track, in the shape music apps normally use.
  *
@@ -199,6 +236,8 @@ fun SongActionsMenu(
     resolvingLinks: Boolean = false,
     /** Queue rows already belong to the queue, so hide its insertion actions. */
     fromQueue: Boolean = false,
+    /** Opened from the player: replace "Play next" with "Add to playlist". */
+    fromPlayer: Boolean = false,
 ) {
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
@@ -212,6 +251,8 @@ fun SongActionsMenu(
     val disliked = likeStatus == LikeStatus.DISLIKE
     // This is about the rating identity, not whether local bytes exist.
     val isOffline = song.usesDeviceLikes(signedIn)
+    val canRate = isOffline || signedIn
+    val rowPlan = songMenuRowPlan(fromQueue = fromQueue, fromPlayer = fromPlayer, canRate = canRate)
 
     val rows: @Composable ColumnScope.() -> Unit = {
         // Groups are drawn as they turn out to have something in them, and the
@@ -219,7 +260,6 @@ fun SongActionsMenu(
         // group is empty doesn't end on a stray line.
         var drawnAny = false
         fun startsGroup(): Boolean = drawnAny.also { drawnAny = true }
-        val canRate = isOffline || signedIn
         val shareAction = onShare?.takeIf { !isOffline }
 
         // Leads with the actions it is opened for most, as tiles: the rating
@@ -317,9 +357,9 @@ fun SongActionsMenu(
         // playlist's answer there, not YouTube's, and neither needs an account.
         // Remove stands without an account too: a playlist imported onto
         // this device is the user's to edit while signed out.
-        if (canRate || onRemoveFromPlaylist != null) {
+        if (rowPlan.showAccountAddToPlaylist || onRemoveFromPlaylist != null) {
             if (startsGroup()) IosMenuSeparator()
-            if (canRate) {
+            if (rowPlan.showAccountAddToPlaylist) {
                 ActionRow(
                     icon = SfIcons.AddToPlaylist,
                     label = stringResource(R.string.add_to_playlist),
@@ -347,13 +387,23 @@ fun SongActionsMenu(
             accent = palette.accent,
             onClick = onStartRadio,
         )
-        if (!fromQueue) {
+        if (rowPlan.showAddToPlaylistInQueue) {
+            ActionRow(
+                icon = SfIcons.AddToPlaylist,
+                label = stringResource(R.string.add_to_playlist),
+                accent = palette.accent,
+                onClick = onAddToPlaylist,
+            )
+        }
+        if (rowPlan.showPlayNext) {
             ActionRow(
                 icon = SfIcons.PlayNext,
                 label = stringResource(R.string.play_next),
                 accent = palette.accent,
                 onClick = onPlayNext,
             )
+        }
+        if (rowPlan.showAddToQueue) {
             ActionRow(
                 icon = SfIcons.PlayLast,
                 label = stringResource(R.string.add_to_queue),

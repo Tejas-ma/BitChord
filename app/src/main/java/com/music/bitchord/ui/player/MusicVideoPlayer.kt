@@ -227,6 +227,11 @@ object MusicVideoEngine {
     /** The picture's width over its height. */
     val aspect: StateFlow<Float> = _aspect.asStateFlow()
 
+    private val _fill = MutableStateFlow(false)
+
+    /** True when fullscreen crops the video to the screen instead of fitting it. */
+    val videoFill: StateFlow<Boolean> = _fill.asStateFlow()
+
     private val controllerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = refresh()
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -338,6 +343,7 @@ object MusicVideoEngine {
             prefs = app.getSharedPreferences("music_video", Context.MODE_PRIVATE).also { stored ->
                 val held = stored.getInt(KEY_QUALITY, 0).takeIf { it > 0 }
                 _quality.value = _quality.value.copy(held = held)
+                _fill.value = stored.getBoolean(KEY_FILL, false)
             }
         }
         val exo = ensurePlayer(app)
@@ -481,6 +487,12 @@ object MusicVideoEngine {
         stepDown.remove(id)
         fallbackTried.removeAll { it.startsWith("$id|") }
         load(id)
+    }
+
+    /** Remembers Fit or Fill for fullscreen video across launches. */
+    fun setVideoFill(on: Boolean) {
+        _fill.value = on
+        prefs?.edit()?.putBoolean(KEY_FILL, on)?.apply()
     }
 
     /** The height asked for: the held one, else what Auto opens at for this connection. */
@@ -899,6 +911,7 @@ object MusicVideoEngine {
     private const val AUTO_HEIGHT = 1080
     private const val METERED_HEIGHT = 480
     private const val KEY_QUALITY = "quality"
+    private const val KEY_FILL = "fill"
 
     /** Heights tried after a failure when the stream did not list its own. */
     private val FALLBACK_LADDER = listOf(720, 480, 360, 240, 144)

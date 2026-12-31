@@ -9,13 +9,24 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.provider.OpenableColumns
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.music.bitchord.ui.theme.SFProDisplay
+import com.music.bitchord.ui.theme.Vazirmatn
+import java.io.File
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.canvas.CanvasRepository
@@ -57,6 +68,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.util.Locale
 import kotlin.math.roundToInt
+
+private fun queryFontDisplayName(context: Context, uri: Uri): String? =
+    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+        ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
 
 /**
  * The phone's answers to [PlayerHost]: AppSettings, the Media3 Canvas decoder,
@@ -111,6 +126,64 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val disableSpotifyCanvas get() = AppSettings.disableSpotifyCanvas
         override val prioritizeSpotifyCanvas get() = AppSettings.effectivePrioritizeSpotifyCanvas
         override val reduceAnimation get() = AppSettings.reduceAnimation
+        override val musicVideoFill get() = MusicVideoEngine.videoFill
+        override fun setMusicVideoFill(value: Boolean) = MusicVideoEngine.setVideoFill(value)
+        override val videoLyricOffsets get() = AppSettings.videoLyricOffsets
+        override val videoLyricStyle get() = AppSettings.videoLyricStyle
+        override val importedLyricsFonts get() = AppSettings.importedLyricsFonts
+        override fun setVideoLyricOffsetMs(key: String, value: Int) =
+            AppSettings.setVideoLyricOffsetMs(key, value)
+        override fun setVideoLyricStyle(style: VideoLyricStyle) =
+            AppSettings.setVideoLyricStyle(style)
+
+        @Composable
+        override fun rememberLyricsFontFamily(fontId: String, weight: FontWeight): FontFamily? {
+            val imported by AppSettings.importedLyricsFonts.collectAsStateWithLifecycle()
+            return remember(fontId, weight, imported) {
+                when {
+                    fontId == VideoLyricFonts.SF_PRO -> SFProDisplay
+                    fontId == VideoLyricFonts.VAZIRMATN -> Vazirmatn
+                    fontId.startsWith(VideoLyricFonts.IMPORTED_PREFIX) -> {
+                        val option = imported.firstOrNull { it.id == fontId }
+                        val file = option?.path?.let(::File)
+                        if (file != null && file.isFile) {
+                            FontFamily(Font(file = file, weight = weight))
+                        } else {
+                            null
+                        }
+                    }
+                    else -> null
+                }
+            }
+        }
+
+        @Composable
+        override fun rememberLyricsFontImport(onImported: (LyricsFontOption) -> Unit): () -> Unit {
+            val context = LocalContext.current
+            val current = rememberUpdatedState(onImported)
+            val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri == null) return@rememberLauncherForActivityResult
+                val name = queryFontDisplayName(context, uri) ?: "font.ttf"
+                val ext = name.substringAfterLast('.', "").lowercase()
+                if (ext != "ttf" && ext != "otf") return@rememberLauncherForActivityResult
+                runCatching {
+                    val dir = File(context.filesDir, "lyrics_fonts").apply { mkdirs() }
+                    val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "font.$ext" }
+                    val dest = File(dir, safe)
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        dest.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    val option = LyricsFontOption(
+                        id = VideoLyricFonts.importedId(dest.absolutePath),
+                        name = name,
+                        path = dest.absolutePath,
+                    )
+                    AppSettings.addImportedLyricsFont(option)
+                    current.value(option)
+                }
+            }
+            return remember(launcher) { { launcher.launch(arrayOf("*/*")) } }
+        }
         override val liveMediaCoverEnabled get() = AppSettings.liveMediaCoverEnabled
         override val animatedLiveCoverEnabled get() = AppSettings.animatedLiveCoverEnabled
         override val liveCoverLyricsEnabled get() = AppSettings.liveCoverLyricsEnabled

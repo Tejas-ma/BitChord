@@ -37,10 +37,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.music.bitchord.sharedui.resources.more
+import com.music.bitchord.sharedui.resources.open_lyrics
 import com.music.bitchord.sharedui.resources.retry
 import com.music.bitchord.sharedui.resources.video_unavailable
 import androidx.compose.material3.MaterialTheme
 import com.music.bitchord.sharedui.resources.Res
+import com.music.bitchord.sharedui.resources.video_fill
+import com.music.bitchord.sharedui.resources.video_fit
 import com.music.bitchord.sharedui.resources.video_quality
 import com.music.bitchord.sharedui.resources.video_quality_auto
 import com.music.bitchord.ui.haptics.Haptic
@@ -75,6 +78,189 @@ import kotlinx.coroutines.delay
 
 /** How long the controls stay over a playing video untouched. */
 private const val VIDEO_CONTROLS_IDLE_MS = 3_500L
+
+/** The picture's rectangle inside the player, in pixels. */
+internal data class VideoContentRect(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+) {
+    val width: Float get() = right - left
+    val height: Float get() = bottom - top
+}
+
+/** Where the current lyric line sits and how much room it has. */
+internal data class VideoLyricPlacement(
+    val centerX: Float,
+    val bottom: Float,
+    val maxWidth: Float,
+    val maxHeight: Float,
+    val inBlackBar: Boolean,
+    val video: VideoContentRect,
+)
+
+/** One text measurement at a given font size. */
+internal data class LyricTextMeasure(
+    val widthPx: Float,
+    val heightPx: Float,
+    val lineCount: Int,
+)
+
+/** The largest font size that fits the lyric area. */
+internal data class LyricFit(
+    val fontSizeSp: Float,
+    val widthPx: Float,
+    val heightPx: Float,
+    val lines: Int,
+    val fitsTwoLines: Boolean,
+)
+
+/**
+ * The video's visible rectangle. Fit keeps the true aspect ratio and centres
+ * the picture. Fill covers the whole player and crops evenly from the centre.
+ */
+internal fun videoContentRect(
+    containerWidth: Float,
+    containerHeight: Float,
+    videoAspect: Float,
+    fill: Boolean,
+): VideoContentRect {
+    val width = containerWidth.coerceAtLeast(1f)
+    val height = containerHeight.coerceAtLeast(1f)
+    val aspect = if (videoAspect.isFinite() && videoAspect > 0.05f) videoAspect else 16f / 9f
+    if (fill) return VideoContentRect(0f, 0f, width, height)
+    val containerAspect = width / height
+    return if (containerAspect > aspect) {
+        val pictureWidth = height * aspect
+        val left = (width - pictureWidth) / 2f
+        VideoContentRect(left, 0f, left + pictureWidth, height)
+    } else {
+        val pictureHeight = width / aspect
+        val top = (height - pictureHeight) / 2f
+        VideoContentRect(0f, top, width, top + pictureHeight)
+    }
+}
+
+/** About 5% of the shorter side, clamped to 18-40sp. */
+internal fun videoLyricFontSizeSp(shorterSideDp: Float): Float =
+    (shorterSideDp * 0.05f).coerceIn(18f, 40f)
+
+/**
+ * Places the lyric line bottom-centre. It uses the black bar below the picture
+ * when that bar is tall enough; otherwise it stays inside the visible picture.
+ * Insets keep it clear of cutouts, rounded corners and system bars.
+ */
+internal fun videoLyricPlacement(
+    screenWidth: Float,
+    screenHeight: Float,
+    videoAspect: Float,
+    fill: Boolean,
+    insetLeft: Float,
+    insetTop: Float,
+    insetRight: Float,
+    insetBottom: Float,
+    margin: Float,
+    blockHeight: Float,
+): VideoLyricPlacement {
+    val width = screenWidth.coerceAtLeast(1f)
+    val height = screenHeight.coerceAtLeast(1f)
+    val video = videoContentRect(width, height, videoAspect, fill)
+    val safeLeft = (insetLeft + margin).coerceIn(0f, width - 1f)
+    val safeTop = (insetTop + margin).coerceIn(0f, height - 1f)
+    val safeRight = (width - insetRight - margin).coerceAtLeast(safeLeft + 1f)
+    val safeBottom = (height - insetBottom - margin).coerceAtLeast(safeTop + 1f)
+    val safeWidth = safeRight - safeLeft
+    val maxWidthByScreen = width * 0.85f
+
+    // Below the picture: the black bar has room for the whole line.
+    val barHeight = safeBottom - video.bottom
+    if (!fill && barHeight > 0f && barHeight >= blockHeight) {
+        return VideoLyricPlacement(
+            centerX = (safeLeft + safeRight) / 2f,
+            bottom = safeBottom,
+            maxWidth = minOf(maxWidthByScreen, safeWidth),
+            maxHeight = barHeight,
+            inBlackBar = true,
+            video = video,
+        )
+    }
+
+    // Inside the visible picture, inside the safe area.
+    var pictureLeft = maxOf(video.left, safeLeft)
+    var pictureRight = minOf(video.right, safeRight)
+    var pictureTop = maxOf(video.top, safeTop)
+    var pictureBottom = minOf(video.bottom, safeBottom)
+    if (pictureRight <= pictureLeft || pictureBottom <= pictureTop) {
+        pictureLeft = safeLeft
+        pictureRight = safeRight
+        pictureTop = safeTop
+        pictureBottom = safeBottom
+    }
+    return VideoLyricPlacement(
+        centerX = (pictureLeft + pictureRight) / 2f,
+        bottom = pictureBottom,
+        maxWidth = minOf(maxWidthByScreen, pictureRight - pictureLeft),
+        maxHeight = (pictureBottom - pictureTop).coerceAtLeast(1f),
+        inBlackBar = false,
+        video = video,
+    )
+}
+
+/**
+ * Fades for one lyric change: the old line fades out, then the new one fades
+ * in. No shared time, so the lines never show together. Short lines get shorter
+ * fades; reduce animation gives none.
+ */
+internal fun videoLyricFadeDurations(lineDurationMs: Long, reduceAnimation: Boolean): Pair<Int, Int> {
+    if (reduceAnimation) return 0 to 0
+    val duration = if (lineDurationMs <= 0L) 1_400L else lineDurationMs
+    if (duration >= 1_400L) return 180 to 250
+    val budget = (duration * 0.35f).toInt().coerceAtMost(430)
+    if (budget <= 80) return 0 to 0
+    val out = (budget * 180 / 430).coerceAtLeast(40)
+    val inn = (budget - out).coerceAtLeast(40)
+    return out to inn
+}
+
+/**
+ * Shrinks the font until the text fits [maxLines] lines inside [maxWidthPx] and
+ * [maxHeightPx]. It never stops at an ellipsis: the caller draws every word,
+ * even if the minimum size still needs a third line on a very small screen.
+ */
+internal fun fitLyricFontSize(
+    baseSp: Float,
+    maxWidthPx: Float,
+    maxHeightPx: Float,
+    maxLines: Int,
+    minSp: Float,
+    measure: (fontSizeSp: Float) -> LyricTextMeasure,
+): LyricFit {
+    val width = maxWidthPx.coerceAtLeast(1f)
+    val height = maxHeightPx.coerceAtLeast(1f)
+    val top = baseSp.coerceAtLeast(minSp)
+    fun fits(m: LyricTextMeasure) = m.lineCount <= maxLines && m.widthPx <= width + 0.5f && m.heightPx <= height + 0.5f
+    val atTop = measure(top)
+    if (fits(atTop)) return LyricFit(top, atTop.widthPx, atTop.heightPx, atTop.lineCount, true)
+    val atMin = measure(minSp)
+    if (!fits(atMin)) return LyricFit(minSp, atMin.widthPx, atMin.heightPx, atMin.lineCount, atMin.lineCount <= maxLines)
+    var lo = minSp
+    var hi = top
+    var best = minSp
+    var bestMeasure = atMin
+    repeat(12) {
+        val mid = (lo + hi) / 2f
+        val m = measure(mid)
+        if (fits(m)) {
+            lo = mid
+            best = mid
+            bestMeasure = m
+        } else {
+            hi = mid
+        }
+    }
+    return LyricFit(best, bestMeasure.widthPx, bestMeasure.heightPx, bestMeasure.lineCount, true)
+}
 
 /**
  * A music video on a phone held sideways, or on a tablet whose full-screen
@@ -112,6 +298,7 @@ internal fun FullscreenVideoPlayer(
 ) {
     HideSystemBars(true)
     var controlsShown by remember { mutableStateOf(true) }
+    var lyricsDialogOpen by remember { mutableStateOf(false) }
     // Bumped by every touch on the controls, so the idle timer starts over.
     var touches by remember { mutableIntStateOf(0) }
     LaunchedEffect(controlsShown, isPlaying, touches) {
@@ -122,6 +309,8 @@ internal fun FullscreenVideoPlayer(
     }
 
     val unavailable by PlayerPlatform.host.musicVideoUnavailable.collectAsStateWithLifecycle()
+    val videoAspect by PlayerPlatform.host.musicVideoAspect.collectAsStateWithLifecycle()
+    val videoFill by PlayerSettings.musicVideoFill.collectAsStateWithLifecycle()
     val currentSeekDoubleTap = rememberUpdatedState(onSeekDoubleTap)
     Box(
         modifier = modifier
@@ -151,7 +340,7 @@ internal fun FullscreenVideoPlayer(
         }
         MusicVideoSurface(
             videoId = song.videoId,
-            fit = true,
+            fit = !videoFill,
             onRenderedChanged = onRenderedChanged,
             modifier = Modifier.fillMaxSize(),
         )
@@ -167,9 +356,23 @@ internal fun FullscreenVideoPlayer(
                 tint = lyricsTint,
                 onSeekToLine = onSeekToLyric,
                 subLines = lyricsSubLines,
-                controlsShown = controlsShown,
+                controlsShown = controlsShown && !lyricsDialogOpen,
                 alignmentFailed = lyricsAlignmentFailed,
                 onOpenLyricsOffset = onOpenLyricsOffset,
+                videoAspect = videoAspect,
+                videoFill = videoFill,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        if (lyricsDialogOpen) {
+            PlayerBackHandler(enabled = true) { lyricsDialogOpen = false }
+            VideoLyricsDialog(
+                songId = song.videoId,
+                firstLineTimeMs = lyrics.firstOrNull { !it.isGap }?.timeMs,
+                currentLyricPositionMs = { lyricsPlayhead?.positionMs ?: 0L },
+                onOpenSongOptions = onOpenMenu,
+                onDismiss = { lyricsDialogOpen = false },
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -230,7 +433,13 @@ internal fun FullscreenVideoPlayer(
                         fullscreen = true,
                         onToggleFullscreen = onExitFullscreen,
                         onOpenQuality = onOpenQuality,
-                        onOpenMenu = onOpenMenu,
+                        onOpenMenu = null,
+                        onOpenLyrics = {
+                            controlsShown = false
+                            lyricsDialogOpen = true
+                        },
+                        fill = videoFill,
+                        onToggleFill = { PlayerSettings.setMusicVideoFill(!videoFill) },
                     )
                 }
                 Box(
@@ -317,6 +526,9 @@ internal fun VideoCornerControls(
     onToggleFullscreen: () -> Unit,
     onOpenQuality: () -> Unit,
     onOpenMenu: (() -> Unit)? = null,
+    onOpenLyrics: (() -> Unit)? = null,
+    fill: Boolean? = null,
+    onToggleFill: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -324,6 +536,48 @@ internal fun VideoCornerControls(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (fill != null && onToggleFill != null) {
+            Box(
+                modifier = Modifier
+                    .height(30.dp)
+                    .widthIn(min = 44.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.Black.copy(alpha = 0.38f))
+                    .clickable(onClick = onToggleFill)
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(if (fill) Res.string.video_fill else Res.string.video_fit),
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.4.sp,
+                    maxLines = 1,
+                )
+            }
+        }
+        if (onOpenLyrics != null) {
+            Box(
+                modifier = Modifier
+                    .height(30.dp)
+                    .widthIn(min = 44.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.Black.copy(alpha = 0.38f))
+                    .clickable(onClick = onOpenLyrics)
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(Res.string.open_lyrics),
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.4.sp,
+                    maxLines = 1,
+                )
+            }
+        }
         if (onOpenMenu != null) {
             Box(
                 modifier = Modifier

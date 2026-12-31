@@ -335,4 +335,29 @@
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
+    <string name="video_lyrics_sync">Đồng bộ</string>
+    <string name="video_lyrics_tap_first_line">Chạm khi dòng đầu tiên được hát</string>
+    <string name="video_lyrics_text">Văn bản</string>
+    <string name="video_lyrics_size">Kích thước</string>
+    <string name="video_lyrics_font">Phông chữ</string>
+    <string name="video_lyrics_font_system">Hệ thống</string>
+    <string name="video_lyrics_import_font">Nhập phông chữ</string>
+    <string name="video_lyrics_weight">Độ đậm</string>
+    <string name="video_lyrics_weight_normal">Bình thường</string>
+    <string name="video_lyrics_weight_medium">Trung bình</string>
+    <string name="video_lyrics_weight_semibold">Nửa đậm</string>
+    <string name="video_lyrics_weight_bold">Đậm</string>
+    <string name="video_lyrics_weight_extrabold">Cực đậm</string>
+    <string name="video_lyrics_colour">Màu sắc</string>
+    <string name="video_lyrics_transparency">Độ trong suốt</string>
+    <string name="video_lyrics_animation">Hiệu ứng</string>
+    <string name="video_lyrics_animation_minimal_fade">Phai tối giản</string>
+    <string name="video_lyrics_animation_fluid_glow">Sắc sáng mượt mà</string>
+    <string name="video_lyrics_animation_kinetic_slam">Đập động học</string>
+    <string name="video_lyrics_animation_typewriter">Máy đánh chữ</string>
+    <string name="video_lyrics_animation_neon_pulse">Nhịp điệu neon</string>
+    <string name="video_lyrics_song_options">Tùy chọn bài hát</string>
+    <string name="video_lyrics_reset_default">Thiết lập lại về mặc định</string>
+    <string name="video_fit">Fit</string>
+    <string name="video_fill">Fill</string>
 </resources>

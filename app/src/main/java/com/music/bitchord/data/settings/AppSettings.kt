@@ -740,6 +740,15 @@ object AppSettings {
     /** Positive values delay synced lyrics; negative values bring them forward. */
     val lyricsOffsetMs = MutableStateFlow(0)
 
+    /** Fullscreen music-video lyric offsets, keyed by song/video. */
+    val videoLyricOffsets = MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    /** Saved fullscreen music-video lyric look (text and animation). */
+    val videoLyricStyle = MutableStateFlow(com.music.bitchord.ui.player.VideoLyricStyle())
+
+    /** Imported .ttf/.otf fonts offered beside the bundled video lyric fonts. */
+    val importedLyricsFonts = MutableStateFlow<List<com.music.bitchord.ui.player.LyricsFontOption>>(emptyList())
+
     /**
      * Which language the lyrics translate button translates *into*.
      *
@@ -1501,6 +1510,9 @@ object AppSettings {
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
+        videoLyricOffsets.value = readVideoLyricOffsets(prefs.getString(KEY_VIDEO_LYRIC_OFFSETS, null))
+        videoLyricStyle.value = readVideoLyricStyle(prefs.getString(KEY_VIDEO_LYRIC_STYLE, null))
+        importedLyricsFonts.value = readImportedLyricsFonts(prefs.getString(KEY_IMPORTED_LYRICS_FONTS, null))
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
         if (highPerformanceMode.value) {
             reduceAnimation.value = false
@@ -2232,6 +2244,110 @@ object AppSettings {
         if (lyricsOffsetMs.value == normalized) return
         lyricsOffsetMs.value = normalized
         prefs.edit().putInt(KEY_LYRICS_OFFSET_MS, normalized).apply()
+    }
+
+    /** Saves the fullscreen video lyrics offset for one song/video. */
+    fun setVideoLyricOffsetMs(key: String, value: Int) {
+        if (key.isBlank()) return
+        val normalized = value.coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
+        val next = videoLyricOffsets.value.toMutableMap()
+        if (normalized == 0) next.remove(key) else next[key] = normalized
+        if (next == videoLyricOffsets.value) return
+        videoLyricOffsets.value = next
+        prefs.edit().putString(KEY_VIDEO_LYRIC_OFFSETS, writeVideoLyricOffsets(next)).apply()
+    }
+
+    fun setVideoLyricStyle(style: com.music.bitchord.ui.player.VideoLyricStyle) {
+        val normalized = style.normalized()
+        if (videoLyricStyle.value == normalized) return
+        videoLyricStyle.value = normalized
+        prefs.edit().putString(KEY_VIDEO_LYRIC_STYLE, writeVideoLyricStyle(normalized)).apply()
+    }
+
+    fun addImportedLyricsFont(font: com.music.bitchord.ui.player.LyricsFontOption) {
+        val next = importedLyricsFonts.value.filterNot { it.id == font.id } + font
+        importedLyricsFonts.value = next
+        prefs.edit().putString(KEY_IMPORTED_LYRICS_FONTS, writeImportedLyricsFonts(next)).apply()
+    }
+
+    private fun readVideoLyricOffsets(raw: String?): Map<String, Int> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val obj = org.json.JSONObject(raw)
+            buildMap {
+                for (key in obj.keys()) {
+                    val value = obj.optInt(key, 0).coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
+                    if (value != 0) put(key, value)
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun writeVideoLyricOffsets(offsets: Map<String, Int>): String {
+        val obj = org.json.JSONObject()
+        offsets.forEach { (key, value) -> obj.put(key, value) }
+        return obj.toString()
+    }
+
+    private fun readVideoLyricStyle(raw: String?): com.music.bitchord.ui.player.VideoLyricStyle {
+        val fallback = com.music.bitchord.ui.player.VideoLyricStyle()
+        if (raw.isNullOrBlank()) return fallback
+        return runCatching {
+            val obj = org.json.JSONObject(raw)
+            fallback.copy(
+                fontSizeScale = obj.optDouble("fontSizeScale", fallback.fontSizeScale.toDouble()).toFloat(),
+                fontId = obj.optString("fontId", fallback.fontId),
+                fontWeight = obj.optInt("fontWeight", fallback.fontWeight),
+                colorArgb = obj.optInt("colorArgb", fallback.colorArgb),
+                textAlpha = obj.optDouble("textAlpha", fallback.textAlpha.toDouble()).toFloat(),
+                animation = runCatching {
+                    com.music.bitchord.ui.player.VideoLyricAnimation.valueOf(
+                        obj.optString("animation", fallback.animation.name),
+                    )
+                }.getOrDefault(fallback.animation),
+            ).normalized()
+        }.getOrDefault(fallback)
+    }
+
+    private fun writeVideoLyricStyle(style: com.music.bitchord.ui.player.VideoLyricStyle): String =
+        org.json.JSONObject()
+            .put("fontSizeScale", style.fontSizeScale.toDouble())
+            .put("fontId", style.fontId)
+            .put("fontWeight", style.fontWeight)
+            .put("colorArgb", style.colorArgb)
+            .put("textAlpha", style.textAlpha.toDouble())
+            .put("animation", style.animation.name)
+            .toString()
+
+    private fun readImportedLyricsFonts(raw: String?): List<com.music.bitchord.ui.player.LyricsFontOption> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = org.json.JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val id = obj.optString("id")
+                    val name = obj.optString("name")
+                    val path = obj.optString("path")
+                    if (id.isNotBlank() && name.isNotBlank() && path.isNotBlank() && java.io.File(path).isFile) {
+                        add(com.music.bitchord.ui.player.LyricsFontOption(id, name, path))
+                    }
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun writeImportedLyricsFonts(fonts: List<com.music.bitchord.ui.player.LyricsFontOption>): String {
+        val arr = org.json.JSONArray()
+        fonts.forEach { font ->
+            arr.put(
+                org.json.JSONObject()
+                    .put("id", font.id)
+                    .put("name", font.name)
+                    .put("path", font.path),
+            )
+        }
+        return arr.toString()
     }
 
     /** Blank restores "follow the app language"; see [translationLanguage]. */
@@ -3191,6 +3307,9 @@ object AppSettings {
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
+    private const val KEY_VIDEO_LYRIC_OFFSETS = "video_lyric_offsets"
+    private const val KEY_VIDEO_LYRIC_STYLE = "video_lyric_style"
+    private const val KEY_IMPORTED_LYRICS_FONTS = "imported_lyrics_fonts"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
     private const val KEY_CANVAS_ENABLED = "canvas_enabled"

@@ -45,7 +45,11 @@ internal class WallpaperCanvasResolver(
     private var publishedSource: CanvasSource? = null
     private val failedUrls = HashSet<String>()
 
-    /** The queue moved to another song: drop the clip and cancel its lookup. */
+    /**
+     * The queue moved to another song: cancel the old lookup but keep the last
+     * frame/clip published until the new clip is ready. Publishing null here
+     * flashed the fallback while the next lookup was still loading.
+     */
     fun onSongChanged(newSongId: String?) {
         synchronized(lock) {
             job?.cancel()
@@ -56,7 +60,6 @@ internal class WallpaperCanvasResolver(
             publishedSource = null
             failedUrls.clear()
         }
-        publish(null)
     }
 
     /**

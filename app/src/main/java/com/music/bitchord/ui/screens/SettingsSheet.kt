@@ -545,7 +545,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .then(if (desktopPane) Modifier.padding(start = 264.dp) else Modifier)
+                .then(if (desktopPane) Modifier.padding(start = 300.dp) else Modifier)
                 // The themed picture, when one is in force, is part of the page's
                 // own background — never a card over the rows.
                 .themeBackdrop(activeTheme)
@@ -990,7 +990,7 @@ private fun DesktopSettingsSidebar(
 ) {
     Column(
         modifier = modifier
-            .width(264.dp)
+            .width(300.dp)
             .fillMaxHeight()
             .background(MaterialTheme.colorScheme.surface)
             .padding(top = 12.dp, bottom = 12.dp),

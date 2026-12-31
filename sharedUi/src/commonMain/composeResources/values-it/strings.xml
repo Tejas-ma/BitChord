@@ -335,4 +335,29 @@
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
+    <string name="video_lyrics_sync">Sincronizza</string>
+    <string name="video_lyrics_tap_first_line">Tocca quando viene cantata la prima riga</string>
+    <string name="video_lyrics_text">Testo</string>
+    <string name="video_lyrics_size">Dimensione</string>
+    <string name="video_lyrics_font">Carattere</string>
+    <string name="video_lyrics_font_system">Sistema</string>
+    <string name="video_lyrics_import_font">Importa carattere</string>
+    <string name="video_lyrics_weight">Peso</string>
+    <string name="video_lyrics_weight_normal">Normale</string>
+    <string name="video_lyrics_weight_medium">Medio</string>
+    <string name="video_lyrics_weight_semibold">Semigrassetto</string>
+    <string name="video_lyrics_weight_bold">Grassetto</string>
+    <string name="video_lyrics_weight_extrabold">Extra Grassetto</string>
+    <string name="video_lyrics_colour">Colore</string>
+    <string name="video_lyrics_transparency">Trasparenza</string>
+    <string name="video_lyrics_animation">Animazione</string>
+    <string name="video_lyrics_animation_minimal_fade">Scomparsa Minima</string>
+    <string name="video_lyrics_animation_fluid_glow">Bagliore Fluido</string>
+    <string name="video_lyrics_animation_kinetic_slam">Colpo Cinematico</string>
+    <string name="video_lyrics_animation_typewriter">Macchina da Scrivere</string>
+    <string name="video_lyrics_animation_neon_pulse">Impulso al Neon</string>
+    <string name="video_lyrics_song_options">Opzioni canzone</string>
+    <string name="video_lyrics_reset_default">Ripristina impostazioni predefinite</string>
+    <string name="video_fit">Fit</string>
+    <string name="video_fill">Fill</string>
 </resources>

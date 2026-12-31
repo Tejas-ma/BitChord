@@ -1123,16 +1123,16 @@ private fun ReleaseHeader(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    // Laid out shorter than it draws, so the title rides up into
-                    // the dissolve rather than starting under a band of page
-                    // colour where the sleeve has already gone.
+                    // Clip before the shorter layout so the video, its crop and
+                    // the palette fade all end at the header's real bounds; the
+                    // title can still ride up into the dissolve.
+                    .clipToBounds()
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
                         val height = (placeable.height - FULL_BLEED_TITLE_OVERLAP.roundToPx()).coerceAtLeast(0)
                         layout(placeable.width, height) { placeable.place(0, 0) }
                     }
-                    .let { if (headerHeight != null) it.height(headerHeight) else it.aspectRatio(1f) }
-                    .clipToBounds(),
+                    .let { if (headerHeight != null) it.height(headerHeight) else it.aspectRatio(1f) },
             ) {
                 var canvasCover by remember(canvas) { mutableStateOf(0f) }
                 AsyncImage(
@@ -1179,6 +1179,7 @@ private fun ReleaseHeader(
                         version = customVideoHash,
                         modifier = Modifier
                             .matchParentSize()
+                            .clipToBounds()
                             .graphicsLayer { alpha = 1f - canvasCover },
                     )
                 }

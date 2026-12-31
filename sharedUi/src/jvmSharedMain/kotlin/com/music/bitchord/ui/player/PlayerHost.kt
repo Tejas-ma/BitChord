@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.listentogether.PartyMember
@@ -388,6 +390,30 @@ interface PlayerSettingsSource {
     /** Karaoke here finds the vocals alone: the phone is too slow (or short of memory) for the four stems. */
     val karaokeVocalsOnly: StateFlow<Boolean>
 
+    /** Fill crops the fullscreen music video to the screen instead of fitting it. */
+    val musicVideoFill: StateFlow<Boolean> get() = DefaultMusicVideoFill
+
+    /** Fullscreen video lyric offsets, keyed by song/video. */
+    val videoLyricOffsets: StateFlow<Map<String, Int>> get() = EmptyVideoLyricOffsets
+
+    /** Saved fullscreen video lyric look (text and animation). */
+    val videoLyricStyle: StateFlow<VideoLyricStyle> get() = DefaultVideoLyricStyle
+
+    /** Imported .ttf/.otf fonts offered beside the bundled fonts. */
+    val importedLyricsFonts: StateFlow<List<LyricsFontOption>> get() = EmptyLyricsFonts
+
+    fun setMusicVideoFill(value: Boolean) {}
+    fun setVideoLyricOffsetMs(key: String, value: Int) {}
+    fun setVideoLyricStyle(style: VideoLyricStyle) {}
+
+    /** The font family for [fontId], or null for the app's default family. */
+    @Composable
+    fun rememberLyricsFontFamily(fontId: String, weight: FontWeight): FontFamily? = null
+
+    /** Starts importing a .ttf/.otf file; the picked font is reported to [onImported]. */
+    @Composable
+    fun rememberLyricsFontImport(onImported: (LyricsFontOption) -> Unit): () -> Unit = {}
+
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)
     fun setKaraokeEnabled(on: Boolean)
@@ -401,6 +427,10 @@ internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
 
 private val defaultAutoMixArtwork: StateFlow<AutoMixArtworkPreferences> = MutableStateFlow(AutoMixArtworkPreferences())
+private val DefaultMusicVideoFill: StateFlow<Boolean> = MutableStateFlow(false)
+private val EmptyVideoLyricOffsets: StateFlow<Map<String, Int>> = MutableStateFlow(emptyMap())
+private val DefaultVideoLyricStyle: StateFlow<VideoLyricStyle> = MutableStateFlow(VideoLyricStyle())
+private val EmptyLyricsFonts: StateFlow<List<LyricsFontOption>> = MutableStateFlow(emptyList())
 
 /** The lyric offset sheet's range, in milliseconds either way. */
 const val MIN_LYRICS_OFFSET_MS = -1_000

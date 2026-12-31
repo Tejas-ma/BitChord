@@ -335,4 +335,29 @@
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
+    <string name="video_lyrics_sync">همگام‌سازی</string>
+    <string name="video_lyrics_tap_first_line">هنگامی که خط اول خوانده شد ضربه بزنید</string>
+    <string name="video_lyrics_text">متن</string>
+    <string name="video_lyrics_size">اندازه</string>
+    <string name="video_lyrics_font">فونت</string>
+    <string name="video_lyrics_font_system">سیستم</string>
+    <string name="video_lyrics_import_font">وارد کردن فونت</string>
+    <string name="video_lyrics_weight">وزن</string>
+    <string name="video_lyrics_weight_normal">عادی</string>
+    <string name="video_lyrics_weight_medium">متوسط</string>
+    <string name="video_lyrics_weight_semibold">نیم‌برجسته</string>
+    <string name="video_lyrics_weight_bold">برجسته</string>
+    <string name="video_lyrics_weight_extrabold">خیلی برجسته</string>
+    <string name="video_lyrics_colour">رنگ</string>
+    <string name="video_lyrics_transparency">شفافیت</string>
+    <string name="video_lyrics_animation">انیمیشن</string>
+    <string name="video_lyrics_animation_minimal_fade">کمترین محو شدن</string>
+    <string name="video_lyrics_animation_fluid_glow">تابش سیال</string>
+    <string name="video_lyrics_animation_kinetic_slam">ضربه جنبشی</string>
+    <string name="video_lyrics_animation_typewriter">ماشین تحریر</string>
+    <string name="video_lyrics_animation_neon_pulse">نبض نئون</string>
+    <string name="video_lyrics_song_options">گزینه‌های آهنگ</string>
+    <string name="video_lyrics_reset_default">بازنشانی به پیش‌فرض</string>
+    <string name="video_fit">Fit</string>
+    <string name="video_fill">Fill</string>
 </resources>

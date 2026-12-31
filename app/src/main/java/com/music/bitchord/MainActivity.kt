@@ -5660,6 +5660,7 @@ private fun BitChordApp(
             SongActionsMenu(
                 song = song,
                 fromQueue = fromQueue,
+                fromPlayer = fromPlayer,
                 signedIn = signedIn,
                 likeStatus = likeStatusOf(song),
                 onPlayNext = { playNext(song); songActions = null },
@@ -5711,6 +5712,8 @@ private fun BitChordApp(
                     songActions = null
                     if (song.localUri != null && (song.videoId.startsWith("content://") || song.videoId.startsWith("file://"))) {
                         offlinePlaylistTarget = song
+                    } else if (!signedIn) {
+                        com.music.bitchord.ui.components.SignedOutPlaylist.target = song
                     } else {
                         viewModel.loadPlaylists()
                         playlistTarget = song
@@ -6351,6 +6354,9 @@ private fun BitChordApp(
                 },
             )
         }
+
+        // ---- Add to the app's own playlist while signed out ----
+        com.music.bitchord.ui.components.SignedOutPlaylistHost(localPlaylists, showQueueNotice)
 
         // ---- Add to a device playlist / new device playlist ----
         // The sheet above over the offline player's own playlists, for a track
@@ -8466,3 +8472,4 @@ private fun homeSectionsFor(
         add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, moodsTitle))
     }
 }.distinctBy { it.key }
+

@@ -335,4 +335,29 @@
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
+    <string name="video_lyrics_sync">सिंक</string>
+    <string name="video_lyrics_tap_first_line">पहली पंक्ति गाए जाने पर टैप करें</string>
+    <string name="video_lyrics_text">टेक्स्ट</string>
+    <string name="video_lyrics_size">आकार</string>
+    <string name="video_lyrics_font">फॉन्ट</string>
+    <string name="video_lyrics_font_system">सिस्टम</string>
+    <string name="video_lyrics_import_font">फॉन्ट आयात करें</string>
+    <string name="video_lyrics_weight">वज़न</string>
+    <string name="video_lyrics_weight_normal">सामान्य</string>
+    <string name="video_lyrics_weight_medium">मध्यम</string>
+    <string name="video_lyrics_weight_semibold">अर्ध-मोटा</string>
+    <string name="video_lyrics_weight_bold">मोटा</string>
+    <string name="video_lyrics_weight_extrabold">अत्यधिक मोटा</string>
+    <string name="video_lyrics_colour">रंग</string>
+    <string name="video_lyrics_transparency">पारदर्शिता</string>
+    <string name="video_lyrics_animation">एनिमेशन</string>
+    <string name="video_lyrics_animation_minimal_fade">न्यूनतम फ़ेड</string>
+    <string name="video_lyrics_animation_fluid_glow">फ्लुइड ग्लो</string>
+    <string name="video_lyrics_animation_kinetic_slam">काइनेटिक स्लैम</string>
+    <string name="video_lyrics_animation_typewriter">टाइपराइटर</string>
+    <string name="video_lyrics_animation_neon_pulse">नीऑन पल्स</string>
+    <string name="video_lyrics_song_options">संगीत विकल्प</string>
+    <string name="video_lyrics_reset_default">डिफ़ॉल्ट पर रीसेट करें</string>
+    <string name="video_fit">Fit</string>
+    <string name="video_fill">Fill</string>
 </resources>

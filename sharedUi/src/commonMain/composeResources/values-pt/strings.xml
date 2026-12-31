@@ -335,4 +335,29 @@
         <item quantity="one">%1$d item</item>
         <item quantity="other">%1$d items</item>
     </plurals>
+    <string name="video_lyrics_sync">Sincronizar</string>
+    <string name="video_lyrics_tap_first_line">Toque quando a primeira linha for cantada</string>
+    <string name="video_lyrics_text">Texto</string>
+    <string name="video_lyrics_size">Tamanho</string>
+    <string name="video_lyrics_font">Fonte</string>
+    <string name="video_lyrics_font_system">Sistema</string>
+    <string name="video_lyrics_import_font">Importar fonte</string>
+    <string name="video_lyrics_weight">Peso</string>
+    <string name="video_lyrics_weight_normal">Normal</string>
+    <string name="video_lyrics_weight_medium">Médio</string>
+    <string name="video_lyrics_weight_semibold">Seminegrito</string>
+    <string name="video_lyrics_weight_bold">Negrito</string>
+    <string name="video_lyrics_weight_extrabold">Extra Negrito</string>
+    <string name="video_lyrics_colour">Cor</string>
+    <string name="video_lyrics_transparency">Transparência</string>
+    <string name="video_lyrics_animation">Animação</string>
+    <string name="video_lyrics_animation_minimal_fade">Desvanecimento Mínimo</string>
+    <string name="video_lyrics_animation_fluid_glow">Brilho Fluido</string>
+    <string name="video_lyrics_animation_kinetic_slam">Golpe Cinético</string>
+    <string name="video_lyrics_animation_typewriter">Máquina de Escrever</string>
+    <string name="video_lyrics_animation_neon_pulse">Pulso Neon</string>
+    <string name="video_lyrics_song_options">Opções de música</string>
+    <string name="video_lyrics_reset_default">Redefinir para o padrão</string>
+    <string name="video_fit">Fit</string>
+    <string name="video_fill">Fill</string>
 </resources>

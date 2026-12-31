@@ -315,6 +315,7 @@ internal fun NetworkSettings(
     val proxyProtocol by AppSettings.proxyProtocol.collectAsStateWithLifecycle()
     val proxyHost by AppSettings.proxyHost.collectAsStateWithLifecycle()
     val proxyPort by AppSettings.proxyPort.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     SearchableSettingsGroup(search, header = stringResource(R.string.network)) {
         val proxyTitle = stringResource(R.string.proxy)
@@ -332,6 +333,24 @@ internal fun NetworkSettings(
                 },
                 value = stringResource(if (proxyEnabled) R.string.proxy_on else R.string.off),
                 onClick = actions.onEditProxy,
+            )
+        }
+        val logTitle = stringResource(R.string.export_wallpaper_log)
+        row(logTitle, "wallpaper", "log", "live", "export") {
+            SettingsRow(
+                icon = SfIcons.Dns,
+                title = logTitle,
+                subtitle = stringResource(R.string.export_wallpaper_log_subtitle),
+                onClick = {
+                    val log = com.music.bitchord.playback.WallpaperLog.text()
+                        .ifBlank { "No wallpaper events yet." }
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "BitChord wallpaper log")
+                        putExtra(Intent.EXTRA_TEXT, log)
+                    }
+                    context.startActivity(Intent.createChooser(send, logTitle))
+                },
             )
         }
     }

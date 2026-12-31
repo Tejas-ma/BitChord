@@ -72,6 +72,10 @@ internal class LiveWallpaperVideoRenderer(
     private var videoVisible = false
     private var videoFrameAvailable = false
 
+    /** Last EGL error from [start], for the wallpaper log. */
+    var lastEglError: Int = EGL14.EGL_SUCCESS
+        private set
+
     /** Still cover shown full screen while no video frame is drawn. */
     private var poster: Bitmap? = null
     private var posterDirty = true
@@ -101,9 +105,6 @@ internal class LiveWallpaperVideoRenderer(
 
     private val coverVertices = buffer(FloatArray(16))
 
-    /** Full-screen blurred fill behind fitted art. */
-    private val backgroundVertices = buffer(FloatArray(16))
-
     fun start(holder: SurfaceHolder, width: Int, height: Int): Boolean {
         if (started) return true
         if (width <= 0 || height <= 0) return false
@@ -111,10 +112,14 @@ internal class LiveWallpaperVideoRenderer(
         viewHeight = height
 
         val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
-        if (display == EGL14.EGL_NO_DISPLAY) return false
+        if (display == EGL14.EGL_NO_DISPLAY) {
+            lastEglError = EGL14.eglGetError()
+            return false
+        }
         eglDisplay = display
         val version = IntArray(2)
         if (!EGL14.eglInitialize(display, version, 0, version, 1)) {
+            lastEglError = EGL14.eglGetError()
             eglDisplay = EGL14.EGL_NO_DISPLAY
             return false
         }
@@ -133,6 +138,7 @@ internal class LiveWallpaperVideoRenderer(
         if (!EGL14.eglChooseConfig(display, attributes, 0, configs, 0, 1, count, 0) ||
             count[0] == 0 || configs[0] == null
         ) {
+            lastEglError = EGL14.eglGetError()
             release()
             return false
         }
@@ -145,6 +151,7 @@ internal class LiveWallpaperVideoRenderer(
             0,
         )
         if (eglContext == EGL14.EGL_NO_CONTEXT) {
+            lastEglError = EGL14.eglGetError()
             release()
             return false
         }
@@ -172,6 +179,7 @@ internal class LiveWallpaperVideoRenderer(
         if (eglSurface == EGL14.EGL_NO_SURFACE ||
             !EGL14.eglMakeCurrent(display, eglSurface, eglSurface, eglContext)
         ) {
+            lastEglError = EGL14.eglGetError()
             release()
             return false
         }
@@ -180,6 +188,7 @@ internal class LiveWallpaperVideoRenderer(
         cropImageProgram = buildProgram(CROP_VERTEX_SHADER, CROP_IMAGE_FRAGMENT_SHADER)
         cropVideoProgram = buildProgram(CROP_VERTEX_SHADER, CROP_VIDEO_FRAGMENT_SHADER)
         if (fullscreenProgram == 0 || cropImageProgram == 0 || cropVideoProgram == 0) {
+            lastEglError = EGL14.eglGetError()
             release()
             return false
         }
@@ -218,6 +227,7 @@ internal class LiveWallpaperVideoRenderer(
         videoSurface = Surface(texture).also(onSurfaceReady)
 
         Matrix.setIdentityM(identityMatrix, 0)
+        lastEglError = EGL14.EGL_SUCCESS
         started = true
         return true
     }
@@ -259,9 +269,9 @@ internal class LiveWallpaperVideoRenderer(
         }
     }
 
-    /** Unused by the full-screen cover; kept for the engine's call site. */
+    /** Unused: the cover always fills the screen. Kept for the engine's call site. */
     fun setBackdrop(bitmap: Bitmap?) {
-        backdrop = bitmap
+        backdrop = null
     }
 
     /** The complete software frame, used outside animated depth mode. */
@@ -340,18 +350,10 @@ internal class LiveWallpaperVideoRenderer(
         drawCoverPass(cropImageProgram, fit)
     }
 
-    /** Draws either the single cropped quad, or a blurred fill with the feathered art on top. */
+    /** Draws the single center-cropped quad that fills the whole screen. */
     private fun drawCoverPass(program: Int, fit: Boolean) {
-        if (!fit) {
-            drawCoverQuad(program, coverVertices, dim = 1f, blur = 0f, feather = 0f)
-            return
-        }
         GLES20.glDisable(GLES20.GL_BLEND)
-        drawCoverQuad(program, backgroundVertices, dim = 0.45f, blur = 1f, feather = 0f)
-        GLES20.glEnable(GLES20.GL_BLEND)
-        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-        drawCoverQuad(program, coverVertices, dim = 1f, blur = 0f, feather = WallpaperCoverFit.FEATHER)
-        GLES20.glDisable(GLES20.GL_BLEND)
+        drawCoverQuad(program, coverVertices, dim = 1f, blur = 0f, feather = 0f)
     }
 
     private fun drawCoverQuad(program: Int, vertices: FloatBuffer, dim: Float, blur: Float, feather: Float) {
@@ -366,9 +368,8 @@ internal class LiveWallpaperVideoRenderer(
     }
 
     /**
-     * Recomputes the geometry from the current view and content sizes, so a
-     * rotation or surface resize is picked up on the next frame. Returns true
-     * when the art is fitted over a blurred fill rather than center-cropped.
+     * Recomputes the center-crop quad from the current view and content sizes.
+     * The wallpaper always fills the screen: there is no fitted or blurred mode.
      */
     private fun fillCoverVertices(contentWidth: Int, contentHeight: Int, video: Boolean): Boolean {
         val cx = viewWidth * 0.5f
@@ -383,7 +384,6 @@ internal class LiveWallpaperVideoRenderer(
         val sinZ = sin(poseRoll)
 
         fun project(lx: Float, ly: Float, out: FloatArray, offset: Int) {
-            // Rotate around Y, then X, then Z; local z starts at zero.
             val x1 = lx * cosY
             val z1 = -lx * sinY
             val y2 = ly * cosX - z1 * sinX
@@ -398,59 +398,27 @@ internal class LiveWallpaperVideoRenderer(
         }
 
         val raw = FloatArray(16)
-        val fit = !WallpaperCoverFit.useCrop(viewWidth, viewHeight, contentWidth, contentHeight)
-
-        // Full-screen fill behind fitted art: same frame, center-cropped (never stretched).
-        val fillUv = WallpaperCoverFit.fillCropUv(viewWidth, viewHeight, contentWidth, contentHeight)
-        fun backgroundCorner(x: Float, y: Float, u: Float, v: Float, offset: Int) {
-            raw[offset] = x
-            raw[offset + 1] = y
+        val uv = WallpaperCoverFit.tiltCropUv(viewWidth, viewHeight, contentWidth, contentHeight)
+        val halfW = cx * (1f + QUAD_MARGIN)
+        val halfH = cy * (1f + QUAD_MARGIN)
+        fun corner(lx: Float, ly: Float, offset: Int) {
+            val uNorm = (cx + lx) / viewWidth
+            val vNorm = (cy + ly) / viewHeight
+            val u = (uv.u0 + uNorm * (uv.u1 - uv.u0)).coerceIn(0f, 1f)
+            var v = (uv.v0 + vNorm * (uv.v1 - uv.v0)).coerceIn(0f, 1f)
+            if (video) v = 1f - v
+            project(lx, ly, raw, offset)
             raw[offset + 2] = u
-            raw[offset + 3] = if (video) 1f - v else v
+            raw[offset + 3] = v
         }
-        backgroundCorner(-1f, -1f, fillUv.u0, fillUv.v1, 0)
-        backgroundCorner(1f, -1f, fillUv.u1, fillUv.v1, 4)
-        backgroundCorner(-1f, 1f, fillUv.u0, fillUv.v0, 8)
-        backgroundCorner(1f, 1f, fillUv.u1, fillUv.v0, 12)
-        backgroundVertices.position(0)
-        backgroundVertices.put(raw)
-        backgroundVertices.position(0)
-
-        if (fit) {
-            val rect = WallpaperCoverFit.fitRect(viewWidth, viewHeight, contentWidth, contentHeight)
-            fun artCorner(x: Float, y: Float, u: Float, v: Float, offset: Int) {
-                project(x - cx, y - cy, raw, offset)
-                raw[offset + 2] = u
-                raw[offset + 3] = if (video) 1f - v else v
-            }
-            // Bottom-left, bottom-right, top-left, top-right; UV origin is top-left.
-            artCorner(rect.left, rect.bottom, 0f, 1f, 0)
-            artCorner(rect.right, rect.bottom, 1f, 1f, 4)
-            artCorner(rect.left, rect.top, 0f, 0f, 8)
-            artCorner(rect.right, rect.top, 1f, 0f, 12)
-        } else {
-            val uv = WallpaperCoverFit.tiltCropUv(viewWidth, viewHeight, contentWidth, contentHeight)
-            val halfW = cx * (1f + QUAD_MARGIN)
-            val halfH = cy * (1f + QUAD_MARGIN)
-            fun corner(lx: Float, ly: Float, offset: Int) {
-                val uNorm = (cx + lx) / viewWidth
-                val vNorm = (cy + ly) / viewHeight
-                val u = (uv.u0 + uNorm * (uv.u1 - uv.u0)).coerceIn(0f, 1f)
-                var v = (uv.v0 + vNorm * (uv.v1 - uv.v0)).coerceIn(0f, 1f)
-                if (video) v = 1f - v
-                project(lx, ly, raw, offset)
-                raw[offset + 2] = u
-                raw[offset + 3] = v
-            }
-            corner(-halfW, halfH, 0)
-            corner(halfW, halfH, 4)
-            corner(-halfW, -halfH, 8)
-            corner(halfW, -halfH, 12)
-        }
+        corner(-halfW, halfH, 0)
+        corner(halfW, halfH, 4)
+        corner(-halfW, -halfH, 8)
+        corner(halfW, -halfH, 12)
         coverVertices.position(0)
         coverVertices.put(raw)
         coverVertices.position(0)
-        return fit
+        return false
     }
 
     private fun drawFullscreenFrame() {

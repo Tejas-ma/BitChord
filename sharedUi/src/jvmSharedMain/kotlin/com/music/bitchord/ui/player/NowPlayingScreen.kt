@@ -1095,14 +1095,16 @@ fun NowPlayingScreen(
     val syncedLyricsEnabled by PlayerSettings.syncedLyrics.collectAsStateWithLifecycle()
     val hideLyricsPreview by PlayerSettings.hideLyricsPreview.collectAsStateWithLifecycle()
     val lyricsOffsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val videoLyricOffsets by PlayerSettings.videoLyricOffsets.collectAsStateWithLifecycle()
+    val videoLyricOffset = videoLyricOffsets[song.videoId] ?: 0
     // A music video's lyrics are the audio version's, mapped from the video
     // timeline; an audio track reads the position unchanged.
     val videoLyricTiming = rememberVideoLyricTiming(song)
     // A lambda, not a value: read by the lyric strip and panel in scopes of
     // their own, so a tick recomposes them and not the player around them.
-    val lyricsPlayhead = rememberLyricPlayhead(position, videoLyricTiming)
+    val lyricsPlayhead = rememberLyricPlayhead(position, videoLyricTiming, song.videoId)
     val seekToLyric: (Long) -> Unit = { lineTimeMs ->
-        onSeek(lyricSeekPosition(lineTimeMs, videoLyricTiming, lyricsOffsetMs))
+        onSeek(lyricSeekPosition(lineTimeMs, videoLyricTiming, lyricsOffsetMs + videoLyricOffset))
     }
     // Left half goes back ten seconds, right half goes forward ten. The host
     // clamps the target to the track, and a locked party answers instead.

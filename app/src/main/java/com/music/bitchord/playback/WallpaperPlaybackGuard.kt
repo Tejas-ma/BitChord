@@ -4,25 +4,18 @@ package com.music.bitchord.playback
  * The live wallpaper's recovery state, kept out of the service class so the
  * retry rules can be tested without a surface.
  *
- * A GL start failure or a Canvas fallback used to block video for the whole
- * life of a surface, which meant the only way back to video was reapplying the
- * wallpaper. [onSync] clears both so every resync (song change, becoming
- * visible, a settings change, the periodic power check) can try GL again.
+ * The wallpaper never draws through Surface.lockCanvas: a canvas-locked
+ * surface cannot be handed to EGL. When GL fails the service releases the
+ * renderer completely and retries on a later sync, so no surface-lifetime
+ * canvas or GL failure flag can block video forever.
  */
 internal class WallpaperPlaybackGuard {
-
-    var glStartFailedForSurface: Boolean = false
-        private set
-    var surfaceUsedCanvas: Boolean = false
-        private set
 
     private var lastUrl: String? = null
     private var retriedUrl: String? = null
 
-    /** A new sync pass: let GL try this surface again and forget a retry for another URL. */
+    /** A new sync pass: forget a retry for another URL. */
     fun onSync(url: String?) {
-        glStartFailedForSurface = false
-        surfaceUsedCanvas = false
         onUrlChanged(url)
     }
 
@@ -33,17 +26,6 @@ internal class WallpaperPlaybackGuard {
             retriedUrl = null
         }
     }
-
-    fun onGlStartFailed() {
-        glStartFailedForSurface = true
-    }
-
-    fun onCanvasUsed() {
-        surfaceUsedCanvas = true
-    }
-
-    val glUsable: Boolean
-        get() = !glStartFailedForSurface && !surfaceUsedCanvas
 
     enum class PlayerErrorAction { RETRY, NEXT_SOURCE }
 
