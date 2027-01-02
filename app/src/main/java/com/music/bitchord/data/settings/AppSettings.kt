@@ -294,6 +294,9 @@ object AppSettings {
     val lanSyncEnabled = MutableStateFlow(false)
     val localPlaylistUploadAsked = MutableStateFlow(false)
 
+    /** Pull playback automatically when Nearby Devices finds a paired peer playing. Off by default. */
+    val autoContinuePlayback = MutableStateFlow(false)
+
     /**
      * Keep ordinary downloads in Music/BitChord where other music apps can see
      * them. Off (the default) keeps downloads in this app's private storage.
@@ -1386,6 +1389,7 @@ object AppSettings {
             prefs.edit().putBoolean(KEY_LAN_SYNC, false).apply()
         }
         localPlaylistUploadAsked.value = prefs.getBoolean(KEY_LOCAL_PLAYLIST_UPLOAD_ASKED, false)
+        autoContinuePlayback.value = prefs.getBoolean(KEY_AUTO_CONTINUE_PLAYBACK, false)
         exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
         syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
         downloadLikedSongs.value = prefs.getBoolean(KEY_DOWNLOAD_LIKED_SONGS, false)
@@ -1792,6 +1796,11 @@ object AppSettings {
     fun setLocalPlaylistUploadAsked(value: Boolean) {
         localPlaylistUploadAsked.value = value
         prefs.edit().putBoolean(KEY_LOCAL_PLAYLIST_UPLOAD_ASKED, value).apply()
+    }
+
+    fun setAutoContinuePlayback(value: Boolean) {
+        autoContinuePlayback.value = value
+        prefs.edit().putBoolean(KEY_AUTO_CONTINUE_PLAYBACK, value).apply()
     }
 
     fun setCrossfadeSeconds(value: Int) {
@@ -2305,6 +2314,11 @@ object AppSettings {
                         obj.optString("animation", fallback.animation.name),
                     )
                 }.getOrDefault(fallback.animation),
+                layout = runCatching {
+                    com.music.bitchord.ui.player.VideoLyricLayout.valueOf(
+                        obj.optString("layout", fallback.layout.name),
+                    )
+                }.getOrDefault(fallback.layout),
             ).normalized()
         }.getOrDefault(fallback)
     }
@@ -2317,6 +2331,7 @@ object AppSettings {
             .put("colorArgb", style.colorArgb)
             .put("textAlpha", style.textAlpha.toDouble())
             .put("animation", style.animation.name)
+            .put("layout", style.layout.name)
             .toString()
 
     private fun readImportedLyricsFonts(raw: String?): List<com.music.bitchord.ui.player.LyricsFontOption> {
@@ -3221,6 +3236,7 @@ object AppSettings {
     private const val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
     private const val KEY_LAN_SYNC = "lan_sync"
     private const val KEY_LOCAL_PLAYLIST_UPLOAD_ASKED = "local_playlist_upload_asked"
+    private const val KEY_AUTO_CONTINUE_PLAYBACK = "nearby_auto_continue_playback"
     private const val KEY_EXPORT_DOWNLOADS = "export_downloads"
     private const val KEY_SYNC_DOWNLOADED_PLAYLISTS = "sync_downloaded_playlists"
     private const val KEY_DOWNLOAD_LIKED_SONGS = "download_liked_songs"

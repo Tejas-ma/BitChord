@@ -60,10 +60,29 @@ import kotlin.math.sin
 class BitChordLiveWallpaperService : WallpaperService() {
 
     companion object {
-        /** At least one engine is visible: the static lock-screen painter stands down. */
+        /**
+         * At least one engine is visible on screen. This is deliberately
+         * separate from whether the wallpaper is selected: a hidden engine
+         * must never make the still-image painter think the live wallpaper is
+         * gone. Writers use [LiveWallpaperSelection.state].
+         */
+        @Volatile
+        var isVisible = false
+            private set
+
+        /** Deprecated visibility alias kept for older call sites; never use for write guards. */
         @Volatile
         var isActive = false
             private set
+
+        private var visibleEngineCount = 0
+
+        @Synchronized
+        private fun setEngineVisible(visible: Boolean) {
+            visibleEngineCount = (visibleEngineCount + if (visible) 1 else -1).coerceAtLeast(0)
+            isVisible = visibleEngineCount > 0
+            isActive = isVisible
+        }
 
         /** Animated mode breathes at 30 fps; a fade runs on every refresh. */
         private const val FRAME_MS = 33L
@@ -129,6 +148,7 @@ class BitChordLiveWallpaperService : WallpaperService() {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
         private var visible = false
+        private var engineVisible = false
         private var ticking = false
         private var width = 0
         private var height = 0
@@ -507,12 +527,22 @@ class BitChordLiveWallpaperService : WallpaperService() {
 
         override fun onCreate(holder: android.view.SurfaceHolder) {
             super.onCreate(holder)
+            // An engine is created only after the listener selected this live
+            // wallpaper; remember that on releases without per-flag info.
+            LiveWallpaperSelection.markChosen(this@BitChordLiveWallpaperService)
             requestCanvasIfMissing()
         }
 
         override fun onVisibilityChanged(visible: Boolean) {
+            if (this.visible != visible) {
+                engineVisible = visible
+                setEngineVisible(visible)
+            }
             this.visible = visible
-            isActive = visible
+            if (visible) {
+                LiveWallpaperSelection.markChosen(this@BitChordLiveWallpaperService)
+                WallpaperLog.add("selection ${LiveWallpaperSelection.state(this@BitChordLiveWallpaperService)}")
+            }
             WallpaperLog.add("visibility ${if (visible) "visible" else "hidden"}")
             if (visible) {
                 requestCanvasIfMissing()
@@ -583,6 +613,10 @@ class BitChordLiveWallpaperService : WallpaperService() {
         }
 
         override fun onDestroy() {
+            if (engineVisible) {
+                engineVisible = false
+                setEngineVisible(false)
+            }
             scope.cancel()
             stopFrames()
             handler.removeCallbacks(repaint)
@@ -600,7 +634,6 @@ class BitChordLiveWallpaperService : WallpaperService() {
             lyricOverlay = null
             stillBitmap = null
             stillSleeve = null
-            isActive = false
             super.onDestroy()
         }
 

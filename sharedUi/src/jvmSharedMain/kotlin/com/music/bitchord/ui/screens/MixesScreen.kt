@@ -3,6 +3,7 @@ package com.music.bitchord.ui.screens
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -26,7 +28,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -99,7 +104,35 @@ fun MixesScreen(
     podcastEpisodes: List<PodcastEpisode> = emptyList(),
     onPodcastShowClick: (PodcastShow) -> Unit = {},
     onPodcastEpisodeClick: (PodcastEpisode) -> Unit = {},
+    podcastCategories: List<String> = emptyList(),
+    continueListening: List<PodcastEpisode> = emptyList(),
+    followedShowIds: Set<String> = emptySet(),
+    downloadedEpisodeIds: Set<String> = emptySet(),
+    podcastProgress: Map<String, Long> = emptyMap(),
+    onPodcastFollowToggle: (PodcastShow) -> Unit = {},
+    onPodcastDownloadRequest: (PodcastEpisode) -> Unit = {},
+    /** Opens the full Podcast page from the Continue listening row. */
+    onOpenPodcasts: () -> Unit = {},
 ) {
+    var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var radioFilter by remember { mutableStateOf("all") }
+    var showsExpanded by remember { mutableStateOf(false) }
+    var episodesExpanded by remember { mutableStateOf(false) }
+    var continueExpanded by remember { mutableStateOf(false) }
+    val categories = remember(podcastCategories, podcastShows) {
+        podcastCategories.ifEmpty {
+            podcastShows.flatMap { it.categories }.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(24)
+        }
+    }
+    val visibleShows = remember(podcastShows, selectedCategory) {
+        selectedCategory?.let { category ->
+            podcastShows.filter { show -> show.categories.any { it.equals(category, ignoreCase = true) } }
+        } ?: podcastShows
+    }
+    val categoryShowIds = remember(visibleShows) { visibleShows.map { it.id }.toSet() }
+    val visibleEpisodes = remember(podcastEpisodes, selectedCategory, categoryShowIds) {
+        if (selectedCategory == null) podcastEpisodes else podcastEpisodes.filter { it.showId in categoryShowIds }
+    }
     val sections = remember(state) { (state as? UiState.Success)?.data?.let(::groupMixes) }
     PullToRefresh(
         refreshing = refreshing,
@@ -129,23 +162,79 @@ fun MixesScreen(
                     )
                 }
             }
-            // Signed in: the account's mixes. Signed out the page is still a
-            // full Radio tab, led by podcasts discovered without an account.
-            if (signedIn) {
+            item(key = "radio-filter") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf("all" to "All", "music" to "Music", "podcasts" to "Podcasts").forEach { (key, label) ->
+                        PodcastCategoryChip(
+                            label = label,
+                            selected = radioFilter == key,
+                            onClick = { radioFilter = key },
+                        )
+                    }
+                }
+            }
+            val showMusic = radioFilter != "podcasts" && signedIn
+            val showPodcasts = radioFilter != "music"
+            if (showMusic) {
                 when (state) {
                     is UiState.Loading -> feedSkeleton()
                     is UiState.Error -> item(key = "error") {
                         MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                     }
                     is UiState.Success -> {
+                        if (sections != null && sections.stations.isNotEmpty()) {
+                            item(key = "stations") {
+                                StationGrid(sections.stations, onItemClick, onItemLongPress)
+                            }
+                        }
+                    }
+                }
+            }
+            if (showPodcasts) {
+                // Radio keeps only one podcast row. Everything else lives on
+                // the Podcast page, opened from its See all action.
+                val shownContinue = if (continueExpanded) continueListening else continueListening.take(PODCAST_PREVIEW_COUNT)
+                item(key = "podcast-continue-title") {
+                    PodcastHeading(
+                        title = "Continue listening",
+                        actionLabel = "See all",
+                        onAction = onOpenPodcasts,
+                    )
+                }
+                if (continueListening.isEmpty()) {
+                    item(key = "podcast-continue-empty") {
+                        Text(
+                            text = "Open Podcasts to find shows, search and subscriptions.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+                        )
+                    }
+                } else {
+                    items(shownContinue, key = { "continue:${it.id}" }) { episode ->
+                        PodcastEpisodeRow(
+                            episode = episode,
+                            progressMs = podcastProgress[episode.id] ?: 0L,
+                            onClick = { onPodcastEpisodeClick(episode) },
+                        )
+                    }
+                }
+            }
+
+            if (showMusic) {
+                when (state) {
+                    is UiState.Loading -> Unit
+                    is UiState.Error -> Unit
+                    is UiState.Success -> {
                         if (sections == null || sections.isEmpty) {
                             item(key = "empty") { MessageState(stringResource(Res.string.mixes_none)) }
                         } else {
-                            if (sections.stations.isNotEmpty()) {
-                                item(key = "stations") {
-                                    StationGrid(sections.stations, onItemClick, onItemLongPress)
-                                }
-                            }
                             if (sections.yours.isNotEmpty()) {
                                 item(key = "yours") {
                                     FeatureCarousel(
@@ -156,31 +245,29 @@ fun MixesScreen(
                                     )
                                 }
                             }
-                            // A shelf per mood, its Supermix first — Home's own shelf,
-                            // so these rows read exactly like the feed's.
-                            sections.moods.forEach { mood ->
-                                item(key = "mood:${mood.key}") {
-                                    Shelf(
-                                        shelf = HomeShelf(title = mood.name, items = mood.items),
-                                        onItemClick = onItemClick,
-                                        onItemLongPress = onItemLongPress,
-                                    )
-                                }
-                            }
                         }
                     }
                 }
             }
-            if (podcastShows.isNotEmpty()) {
-                item(key = "podcast-shows-title") { PodcastHeading("Trending podcasts") }
-                items(podcastShows, key = { "show:${it.id}" }) { show ->
-                    PodcastShowRow(show, onClick = { onPodcastShowClick(show) })
-                }
-            }
-            if (podcastEpisodes.isNotEmpty()) {
-                item(key = "podcast-episodes-title") { PodcastHeading("New episodes") }
-                items(podcastEpisodes, key = { "ep:${it.id}" }) { episode ->
-                    PodcastEpisodeRow(episode, onClick = { onPodcastEpisodeClick(episode) })
+
+
+            if (showMusic) {
+                when (state) {
+                    is UiState.Loading -> Unit
+                    is UiState.Error -> Unit
+                    is UiState.Success -> {
+                        // A shelf per mood, its Supermix first — Home's own shelf,
+                        // so these rows read exactly like the feed's.
+                        sections?.moods?.forEach { mood ->
+                            item(key = "mood:${mood.key}") {
+                                Shelf(
+                                    shelf = HomeShelf(title = mood.name, items = mood.items),
+                                    onItemClick = onItemClick,
+                                    onItemLongPress = onItemLongPress,
+                                )
+                            }
+                        }
+                    }
                 }
             }
             if (!signedIn) {
@@ -523,19 +610,65 @@ private const val LOGO_ASPECT = 730f / 484f
 private val FEATURE_CARD_WIDTH = 240.dp
 private val FEATURE_CORNER = 14.dp
 
+private const val PODCAST_PREVIEW_COUNT = 6
+
 @Composable
-private fun PodcastHeading(title: String) {
+internal fun PodcastHeading(
+    title: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 18.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f),
+        )
+        if (actionLabel != null && onAction != null) {
+            Text(
+                text = actionLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable(onClick = onAction)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun PodcastCategoryChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Text(
-        text = title,
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 18.dp, bottom = 8.dp),
+        text = label,
+        style = MaterialTheme.typography.labelLarge,
+        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.surfaceVariant,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
     )
 }
 
 @Composable
-private fun PodcastShowRow(show: PodcastShow, onClick: () -> Unit) {
+internal fun PodcastShowRow(
+    show: PodcastShow,
+    followed: Boolean,
+    onClick: () -> Unit,
+    onFollow: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -570,11 +703,26 @@ private fun PodcastShowRow(show: PodcastShow, onClick: () -> Unit) {
                 )
             }
         }
+        Text(
+            text = if (followed) "Following" else "Follow",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .clickable(onClick = onFollow)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+        )
     }
 }
 
 @Composable
-private fun PodcastEpisodeRow(episode: PodcastEpisode, onClick: () -> Unit) {
+internal fun PodcastEpisodeRow(
+    episode: PodcastEpisode,
+    onClick: () -> Unit,
+    progressMs: Long = 0L,
+    downloaded: Boolean = false,
+    onDownload: (() -> Unit)? = null,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -600,11 +748,29 @@ private fun PodcastEpisodeRow(episode: PodcastEpisode, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = episode.showTitle,
+                text = buildString {
+                    append(episode.showTitle)
+                    if (progressMs > 1_000L) {
+                        val sec = progressMs / 1000L
+                        append(" • ")
+                        append("%d:%02d".format(sec / 60, sec % 60))
+                    }
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (onDownload != null) {
+            Text(
+                text = if (downloaded) "Downloaded" else "Download",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable(onClick = onDownload)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }
     }

@@ -124,11 +124,11 @@ private object AndroidSpeechToText : SpeechToText {
 
             /**
              * The platform's own level meter, in decibels, roughly -2 (silence)
-             * to 10 (loud). Mapped onto 0..1 so the sheet's bars have a scale
-             * that does not depend on the device's calibration.
+             * to 10 (loud). Passed through raw: the sheet tracks the room noise
+             * floor and maps floor..10 to 0..1 itself.
              */
             override fun onRmsChanged(rmsdB: Float) {
-                onRms(((rmsdB + 2f) / 12f).coerceIn(0f, 1f))
+                onRms(rmsdB)
             }
 
             override fun onBufferReceived(buffer: ByteArray?) = Unit

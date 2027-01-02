@@ -1216,6 +1216,7 @@ internal fun CircleGlyph(
     modifier: Modifier = Modifier,
     showDisc: Boolean = true,
     iconSize: androidx.compose.ui.unit.Dp = 19.dp,
+    customGlyph: (@Composable () -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
     val discAlpha by animateFloatAsState(
@@ -1249,17 +1250,21 @@ internal fun CircleGlyph(
             // Outside the blend: the rim is light catching the edge, not ink.
             Box(Modifier.matchParentSize().glassRim(CircleShape))
         }
-        Crossfade(
-            targetState = icon,
-            animationSpec = tween(durationMillis = 180),
-            label = "playerMenuGlyph",
-        ) { glyph ->
-            Icon(
-                imageVector = glyph,
-                contentDescription = contentDescription,
-                tint = Color.White,
-                modifier = Modifier.size(iconSize),
-            )
+        if (customGlyph != null) {
+            customGlyph()
+        } else {
+            Crossfade(
+                targetState = icon,
+                animationSpec = tween(durationMillis = 180),
+                label = "playerMenuGlyph",
+            ) { glyph ->
+                Icon(
+                    imageVector = glyph,
+                    contentDescription = contentDescription,
+                    tint = Color.White,
+                    modifier = Modifier.size(iconSize),
+                )
+            }
         }
     }
 }

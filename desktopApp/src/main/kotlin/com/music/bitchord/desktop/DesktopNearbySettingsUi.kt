@@ -34,6 +34,8 @@ internal fun DesktopNearbySettings() {
     val prompt by DesktopHandoff.codePrompt.collectAsState()
     val busy by DesktopHandoff.busy.collectAsState()
     val message by DesktopHandoff.message.collectAsState()
+    val autoContinue by DesktopHandoff.autoContinue.collectAsState()
+    val continuedFrom by DesktopHandoff.continuedFrom.collectAsState()
 
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -46,6 +48,23 @@ internal fun DesktopNearbySettings() {
                 )
             }
             Switch(checked = enabled, onCheckedChange = DesktopHandoff::setEnabled)
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Continue playback automatically", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(
+                    "When BitChord opens, pick up a paired device that is already playing",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = autoContinue, onCheckedChange = DesktopHandoff::setAutoContinue)
+        }
+        continuedFrom?.let { device ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Continued from ${device.name}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = DesktopHandoff::undoAutoContinue) { Text("Undo") }
+            }
         }
         incoming?.let { code ->
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {

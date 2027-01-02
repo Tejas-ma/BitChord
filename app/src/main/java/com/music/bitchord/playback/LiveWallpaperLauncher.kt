@@ -17,13 +17,8 @@ import android.content.Intent
 object LiveWallpaperLauncher {
 
     /** Whether [BitChordLiveWallpaperService] is the wallpaper currently in force. */
-    fun isActive(context: Context): Boolean {
-        return runCatching {
-            val manager = context.getSystemService(WallpaperManager::class.java) ?: return@runCatching false
-            manager.wallpaperInfo?.component ==
-                ComponentName(context, BitChordLiveWallpaperService::class.java)
-        }.getOrDefault(false)
-    }
+    fun isActive(context: Context): Boolean =
+        LiveWallpaperSelection.state(context) == LiveWallpaperSelectionState.SELECTED
 
     /**
      * Whether this process has already offered the picker automatically.

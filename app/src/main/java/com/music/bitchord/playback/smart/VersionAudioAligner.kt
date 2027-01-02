@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.media3.common.util.UnstableApi
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.VersionAlignment
 import com.music.bitchord.playback.AudioCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -40,6 +41,13 @@ object VersionAudioAligner {
     // Cache computed offsets so subsequent switches are instantaneous:
     // (sourceVideoId, targetVideoId) -> offsetMs
     private val offsetCache = ConcurrentHashMap<Pair<String, String>, Long>()
+
+    // Piecewise alignments for video lyrics, both directions.
+    private val lyricCache =
+        ConcurrentHashMap<Pair<String, String>, com.music.bitchord.data.model.VersionAlignment.LyricAlignment>()
+
+    /** Longest stretch decoded for piecewise alignment; a full song fits comfortably. */
+    private const val MAX_TRACK_SECONDS = 900.0
 
     /** How far a switch to the other cut has got; published for stats for nerds. */
     enum class CutPhase { FETCHING, MEASURING, ALIGNED, FAILED }
@@ -114,6 +122,98 @@ object VersionAudioAligner {
     fun getCachedOffsetMs(sourceVideoId: String, targetVideoId: String): Long? {
         if (sourceVideoId == targetVideoId) return 0L
         return offsetCache[sourceVideoId to targetVideoId]
+    }
+
+    /**
+     * Whole-track piecewise alignment for fullscreen video lyrics. Decodes both
+     * versions (bounded to [MAX_TRACK_SECONDS]) and matches 12 s windows at 6 s
+     * steps, so intros, mid-video dialogue and cuts each get their own segment.
+     * Also reports the first sustained vocal in the audio release for the
+     * weak-match fallback.
+     */
+    suspend fun findLyricAlignment(
+        context: Context,
+        videoSong: Song,
+        audioSong: Song,
+    ): VersionAlignment.LyricAlignment? = withContext(Dispatchers.IO) {
+        if (videoSong.videoId == audioSong.videoId) {
+            return@withContext VersionAlignment.LyricAlignment(offsetMs = 0L, confidence = 1.0)
+        }
+        val key = videoSong.videoId to audioSong.videoId
+        lyricCache[key]?.let { return@withContext it }
+        val sourceDs = openDataSource(context, videoSong)
+        val targetDs = openDataSource(context, audioSong)
+        if (sourceDs == null || targetDs == null) {
+            safeClose(sourceDs)
+            safeClose(targetDs)
+            TrackLog.w(TAG, "Lyric alignment for '${videoSong.title}': no bytes on disk to measure", videoSong.videoId)
+            return@withContext null
+        }
+        try {
+            val sourceSeconds = AudioDecoder.containerDurationSeconds(sourceDs)
+                ?.takeIf { it > 0.0 }?.coerceAtMost(MAX_TRACK_SECONDS) ?: 180.0
+            val targetSeconds = AudioDecoder.containerDurationSeconds(targetDs)
+                ?.takeIf { it > 0.0 }?.coerceAtMost(MAX_TRACK_SECONDS) ?: 180.0
+            val decodes = coroutineScope {
+                val source = async {
+                    runCatching { AudioDecoder.decodeRegion(sourceDs, 0.0, sourceSeconds) }.getOrNull()
+                }
+                val target = async {
+                    runCatching { AudioDecoder.decodeRegion(targetDs, 0.0, targetSeconds) }.getOrNull()
+                }
+                source.await() to target.await()
+            }
+            val (sourceDecode, targetDecode) = decodes
+            if (sourceDecode == null || targetDecode == null) return@withContext null
+            val (pcmSource, startSourceSec) = sourceDecode
+            val (pcmTarget, startTargetSec) = targetDecode
+            if (pcmSource.samples.isEmpty() || pcmTarget.samples.isEmpty()) return@withContext null
+            val sourceEnv = computeEnergyEnvelope(pcmSource.samples, pcmSource.sampleRate)
+            val targetEnv = computeEnergyEnvelope(pcmTarget.samples, pcmTarget.sampleRate)
+            val targetStartMs = (startTargetSec * 1000.0).toLong()
+            val result = VersionAlignment.align(
+                sourceEnvelope = sourceEnv,
+                targetEnvelope = targetEnv,
+                hopMs = HOP_MS,
+                windowMs = VersionAlignment.DEFAULT_WINDOW_MS,
+                stepMs = VersionAlignment.DEFAULT_STEP_MS,
+                maxLagMs = VersionAlignment.DEFAULT_MAX_LAG_MS,
+                minConfidence = MIN_CONFIDENCE,
+                sourceStartMs = (startSourceSec * 1000.0).toLong(),
+                targetStartMs = targetStartMs,
+            )
+            val vocalStart = VersionAlignment.firstSustainedVocalStart(
+                targetEnv,
+                hopMs = HOP_MS,
+                minDurationMs = 1_200L,
+            )?.let { targetStartMs + it }
+            val alignment = VersionAlignment.LyricAlignment(
+                timeMap = result.timeMap,
+                offsetMs = result.offsetMs,
+                confidence = result.confidence,
+                matchedRanges = result.matchedRanges,
+                firstVocalStartMs = vocalStart,
+            )
+            lyricCache[key] = alignment
+            result.offsetMs?.let { offset ->
+                offsetCache[key] = offset
+                offsetCache[audioSong.videoId to videoSong.videoId] = -offset
+            }
+            TrackLog.d(
+                TAG,
+                "Lyric alignment '${videoSong.title}' -> '${audioSong.title}': " +
+                    "confidence=${alignment.confidence}, segments=${result.timeMap?.segments?.size ?: 0}, " +
+                    "offset=${alignment.offsetMs}, vocalStart=${alignment.firstVocalStartMs}",
+                videoSong.videoId,
+            )
+            alignment
+        } catch (e: Exception) {
+            TrackLog.w(TAG, "Lyric alignment failed for ${videoSong.videoId} -> ${audioSong.videoId}: ${e.message}", videoSong.videoId)
+            null
+        } finally {
+            safeClose(sourceDs)
+            safeClose(targetDs)
+        }
     }
 
     /**

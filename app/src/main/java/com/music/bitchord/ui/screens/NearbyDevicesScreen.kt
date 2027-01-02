@@ -65,6 +65,8 @@ fun NearbyDevicesScreen(contentPadding: PaddingValues, modifier: Modifier = Modi
     val codePrompt by AndroidHandoff.codePrompt.collectAsStateWithLifecycle()
     val busy by AndroidHandoff.busy.collectAsStateWithLifecycle()
     val message by AndroidHandoff.message.collectAsStateWithLifecycle()
+    val continuedFrom by AndroidHandoff.continuedFrom.collectAsStateWithLifecycle()
+    val autoContinue by com.music.bitchord.data.settings.AppSettings.autoContinuePlayback.collectAsStateWithLifecycle()
     var editingName by remember { mutableStateOf<String?>(null) }
 
     Column(
@@ -82,6 +84,21 @@ fun NearbyDevicesScreen(contentPadding: PaddingValues, modifier: Modifier = Modi
                 subtitle = if (enabled) stringResource(R.string.nearby_this_device) + ": $name" else stringResource(R.string.nearby_off),
                 trailing = { IosSwitch(checked = enabled, onCheckedChange = AndroidHandoff::setEnabled) },
                 onClick = { AndroidHandoff.setEnabled(!enabled) },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = SfIcons.Wifi,
+                title = stringResource(R.string.nearby_auto_continue),
+                subtitle = stringResource(R.string.nearby_auto_continue_subtitle),
+                trailing = {
+                    IosSwitch(
+                        checked = autoContinue,
+                        onCheckedChange = com.music.bitchord.data.settings.AppSettings::setAutoContinuePlayback,
+                    )
+                },
+                onClick = {
+                    com.music.bitchord.data.settings.AppSettings.setAutoContinuePlayback(!autoContinue)
+                },
             )
             RowDivider()
             val editing = editingName
@@ -133,6 +150,24 @@ fun NearbyDevicesScreen(contentPadding: PaddingValues, modifier: Modifier = Modi
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+        }
+
+        if (continuedFrom != null) {
+            SettingsGroup {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.nearby_continued_from, continuedFrom!!.name),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = AndroidHandoff::undoAutoContinue) {
+                        Text(stringResource(R.string.nearby_undo))
+                    }
                 }
             }
         }

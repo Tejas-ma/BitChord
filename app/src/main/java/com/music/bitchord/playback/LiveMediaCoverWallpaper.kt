@@ -122,9 +122,14 @@ object LiveMediaCoverWallpaper {
      * debounce so a lyric lands on its timestamp rather than a beat late.
      */
     fun request(context: Context, song: Song, line: String?, urgent: Boolean = false) {
-        // The live engine is the wallpaper now: it is already following the
-        // track and needs no lock-screen bitmap written behind it.
-        if (BitChordLiveWallpaperService.isActive) return
+        // Selection is independent of engine visibility: a hidden live
+        // wallpaper engine is still the selected wallpaper, and writing a
+        // still bitmap behind it would replace it.
+        val skip = stillWriteSkipReason(context)
+        if (skip != null) {
+            WallpaperLog.add("still write skipped: song change reason=$skip")
+            return
+        }
         val artwork = song.thumbnailUrl ?: song.localUri ?: return
         val key = "$artwork|$line"
         if (key == appliedKey) return
@@ -133,6 +138,22 @@ object LiveMediaCoverWallpaper {
             delay(if (urgent) LINE_DEBOUNCE_MS else DEBOUNCE_MS)
             apply(context.applicationContext, artwork, key, line)
         }
+    }
+
+    /** Null when a still-image write is allowed; otherwise the logged reason. */
+    internal fun stillWriteSkipReason(context: Context): String? =
+        WallpaperWriteGuard.skipReason(
+            animatedLiveCover = AppSettings.animatedLiveCoverEnabled.value,
+            selection = LiveWallpaperSelection.state(context),
+        )
+
+    private fun canWriteStill(context: Context, what: String): Boolean {
+        val skip = stillWriteSkipReason(context)
+        if (skip != null) {
+            WallpaperLog.add("still write skipped: $what reason=$skip")
+            return false
+        }
+        return true
     }
 
     /** The switch went off: forget the last cover so turning it back on paints again. */
@@ -154,16 +175,19 @@ object LiveMediaCoverWallpaper {
         lastComposite = null
         lastArtwork = null
         scope.launch {
-            // The live engine owns the lock screen while it is up: writing the
-            // saved wallpaper back behind it would undo what it is drawing.
-            if (BitChordLiveWallpaperService.isActive) return@launch
+            // Never write the saved wallpaper back while BitChord's live
+            // wallpaper is selected (or selection cannot be confirmed).
+            if (!canWriteStill(context.applicationContext, "restore")) {
+                if (composed != null && !crossfading && !composed.isRecycled) composed.recycle()
+                return@launch
+            }
             restoreBackup(context.applicationContext)
             if (composed != null && !crossfading && !composed.isRecycled) composed.recycle()
         }
     }
 
     private suspend fun apply(context: Context, artwork: String, key: String, line: String?) {
-        if (BitChordLiveWallpaperService.isActive) return
+        if (!canWriteStill(context, "apply")) return
         val manager = runCatching { WallpaperManager.getInstance(context) }.getOrNull() ?: return
         if (!wallpaperAllowed(manager)) return
         ensureBackup(context, manager)
@@ -183,12 +207,12 @@ object LiveMediaCoverWallpaper {
         val written = if (blend) {
             crossfading = true
             try {
-                crossfade(manager, previous, next)
+                crossfade(context, manager, previous, next)
             } finally {
                 crossfading = false
             }
         } else {
-            setLockWallpaper(manager, next)
+            setLockWallpaper(context, manager, next)
         }
         if (!written) {
             next.recycle()
@@ -204,19 +228,27 @@ object LiveMediaCoverWallpaper {
         if (old != null && old !== next && !crossfading && !old.isRecycled) old.recycle()
     }
 
-    private fun setLockWallpaper(manager: WallpaperManager, bitmap: Bitmap): Boolean = try {
-        manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
-        if (restricted.value) restricted.value = false
-        true
-    } catch (_: SecurityException) {
+    private fun setLockWallpaper(
+        context: Context,
+        manager: WallpaperManager,
+        bitmap: Bitmap,
+    ): Boolean {
+        if (!canWriteStill(context, "setBitmap")) return false
+        return try {
+            manager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
+            WallpaperLog.add("still write setBitmap: live wallpaper not selected, animated off")
+            if (restricted.value) restricted.value = false
+            true
+        } catch (_: SecurityException) {
         // The OEM forbids third-party lock-screen wallpapers. Report it once so
         // the setting can explain itself; nothing else to do.
         restricted.value = true
         false
-    } catch (_: Exception) {
-        // IOException, IllegalArgumentException, a revoked permission — all
-        // equally unimportant next to the music that is still playing.
-        false
+        } catch (_: Exception) {
+            // IOException, IllegalArgumentException, a revoked permission — all
+            // equally unimportant next to the music that is still playing.
+            false
+        }
     }
 
     /**
@@ -227,6 +259,7 @@ object LiveMediaCoverWallpaper {
      * frame, leaving the last complete panel on screen.
      */
     private suspend fun crossfade(
+        context: Context,
         manager: WallpaperManager,
         from: Bitmap,
         to: Bitmap,
@@ -241,7 +274,7 @@ object LiveMediaCoverWallpaper {
                 canvas.drawBitmap(to, 0f, 0f, null)
                 paint.alpha = ((1f - progress) * 255f).toInt().coerceIn(0, 255)
                 canvas.drawBitmap(from, 0f, 0f, paint)
-                if (!setLockWallpaper(manager, frame)) return false
+                if (!setLockWallpaper(context, manager, frame)) return false
                 if (step < CROSSFADE_STEPS) delay(CROSSFADE_FRAME_MS)
             }
             return true
@@ -428,8 +461,9 @@ object LiveMediaCoverWallpaper {
     }
 
     private fun restoreBackup(context: Context) {
-        // Same guard as [apply]: the live wallpaper is the lock screen now.
-        if (BitChordLiveWallpaperService.isActive) return
+        // Same guard as [apply]: never write while BitChord's live wallpaper
+        // is selected or selection cannot be confirmed.
+        if (!canWriteStill(context, "restoreBackup")) return
         val marker = backupMarker(context)
         if (!marker.exists()) return
         val manager = runCatching { WallpaperManager.getInstance(context) }.getOrNull() ?: return
@@ -438,16 +472,20 @@ object LiveMediaCoverWallpaper {
                 "lock" -> {
                     val file = backupFile(context)
                     if (!file.exists()) return@runCatching false
+                    if (!canWriteStill(context, "restoreBackup setStream")) return@runCatching false
                     FileInputStream(file).use { stream ->
                         manager.setStream(stream, null, true, WallpaperManager.FLAG_LOCK)
                     }
+                    WallpaperLog.add("still write setStream: restore backup")
                     true
                 }
                 else -> {
                     // No separate lock wallpaper existed: let the lock screen
                     // follow the home wallpaper again.
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        if (!canWriteStill(context, "restoreBackup clear")) return@runCatching false
                         manager.clear(WallpaperManager.FLAG_LOCK)
+                        WallpaperLog.add("still write clear: restore backup")
                     }
                     true
                 }
@@ -492,10 +530,10 @@ fun LiveMediaCoverWallpaperEffect(
     // The engine is a separate surface; a slow poll is enough to notice it has
     // been picked or replaced, and keeps the static painter from writing a
     // lock-screen bitmap behind a wallpaper that is already live.
-    var liveWallpaperActive by remember { mutableStateOf(BitChordLiveWallpaperService.isActive) }
+    var liveWallpaperActive by remember { mutableStateOf(LiveWallpaperSelection.state(context) == LiveWallpaperSelectionState.SELECTED) }
     LaunchedEffect(Unit) {
         while (true) {
-            liveWallpaperActive = BitChordLiveWallpaperService.isActive
+            liveWallpaperActive = LiveWallpaperSelection.state(context) == LiveWallpaperSelectionState.SELECTED
             delay(1_000L)
         }
     }
@@ -567,7 +605,8 @@ fun LiveMediaCoverWallpaperEffect(
         // The live engine owns the wallpaper when it is selected; writing a
         // static lock-screen bitmap underneath it would fight it, and is the
         // one path that could make Android offer a wallpaper prompt again.
-        if (liveWallpaperActive) return@LaunchedEffect
+        // Animated live cover never uses the still painter at all.
+        if (liveWallpaperActive || animated) return@LaunchedEffect
         if (!showLyrics) {
             LiveMediaCoverWallpaper.request(context, current, line = null)
             return@LaunchedEffect

@@ -234,6 +234,36 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     override suspend fun canvasFor(song: Song): CanvasArtwork? = CanvasRepository.canvasFor(song)
 
+    override suspend fun versionLyricAlignment(
+        videoSong: Song,
+        audioSong: Song,
+    ): com.music.bitchord.data.model.VersionAlignment.LyricAlignment? {
+        if (videoSong.videoId == audioSong.videoId) {
+            return com.music.bitchord.data.model.VersionAlignment.LyricAlignment(offsetMs = 0L, confidence = 1.0)
+        }
+        return try {
+            withContext(Dispatchers.IO) {
+                coroutineScope {
+                    val sourceUri = Uri.parse(videoSong.localUri ?: AutomixAnalysisSource.opusUri(videoSong.videoId))
+                    val targetUri = Uri.parse(audioSong.localUri ?: AutomixAnalysisSource.opusUri(audioSong.videoId))
+                    val sourceReady = async {
+                        videoSong.localUri != null || AudioCache.awaitAnalysisHead(sourceUri, 8_000L)
+                    }
+                    val targetReady = async {
+                        audioSong.localUri != null || AudioCache.awaitAnalysisHead(targetUri, 8_000L)
+                    }
+                    sourceReady.await()
+                    targetReady.await()
+                }
+            }
+            withTimeoutOrNull(20_000L) {
+                VersionAudioAligner.findLyricAlignment(app, videoSong, audioSong)
+            }
+        } catch (failure: Exception) {
+            null
+        }
+    }
+
     override suspend fun versionAlignmentOffsetMs(videoSong: Song, audioSong: Song): Long? {
         if (videoSong.videoId == audioSong.videoId) return 0L
         VersionAudioAligner.getCachedOffsetMs(videoSong.videoId, audioSong.videoId)?.let { return it }

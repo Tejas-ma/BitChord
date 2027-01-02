@@ -58,9 +58,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.util.Log
+import com.music.bitchord.BuildConfig
 import com.music.bitchord.R
 import com.music.bitchord.audio.AcrCloudConfig
-import com.music.bitchord.audio.LiveLevelMeter
 import com.music.bitchord.audio.RecognitionResult
 import com.music.bitchord.audio.RecognitionStage
 import com.music.bitchord.audio.SongRecognition
@@ -70,6 +71,7 @@ import com.music.bitchord.themes.MobileThemeTokens
 import com.music.bitchord.themes.ThemeBaseMode
 import com.music.bitchord.ui.theme.LocalMobileTheme
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.pow
@@ -99,6 +101,12 @@ internal object WaveDynamics {
     const val RIBBON_TIME_RATE = 0.96f
     const val REDUCE_TIME_SCALE = 0.22f
     const val AMPLITUDE_EXPONENT = 0.6f
+    const val SMOOTH_PER_FRAME = 0.18f
+    const val SMOOTH_REFERENCE_HZ = 60f
+    const val VOICE_DB_FLOOR = -2f
+    const val VOICE_DB_CEILING = 10f
+    const val VOICE_MAX_NOISE_FLOOR_DB = 4f
+    const val SONG_RMS_GAIN = 4f
     const val REDUCE_RELEASE_MS = 200f
     const val MAX_FRAME_DT_SECONDS = 0.1f
     const val MAX_PHASE_STEP = 0.5f
@@ -183,7 +191,75 @@ internal object WaveDynamics {
         releaseMs = if (reduceAnimation) REDUCE_RELEASE_MS else releaseMs(layer),
     )
 
-    /** Perceptual curve: quiet speech sits visibly above the floor. */
+    /**
+     * Absolute mic level to 0..1 for the song tab: min(1, rms * 4).
+     * No peak normalisation and no power curve.
+     */
+    fun songLevel(rms: Float): Float {
+        if (!rms.isFinite()) return 0f
+        return (rms * SONG_RMS_GAIN).coerceIn(0f, 1f)
+    }
+
+    /**
+     * Voice tab: the recogniser reports dB roughly -2 (silence) to 10 (loud).
+     * Map room noise floor..10 to 0..1.
+     */
+    fun voiceLevel(db: Float, noiseFloorDb: Float): Float {
+        if (!db.isFinite()) return 0f
+        val floor = if (noiseFloorDb.isFinite()) {
+            noiseFloorDb.coerceIn(VOICE_DB_FLOOR, VOICE_MAX_NOISE_FLOOR_DB)
+        } else {
+            VOICE_DB_FLOOR
+        }
+        val top = maxOf(VOICE_DB_CEILING, floor + 1f)
+        return ((db - floor) / (top - floor)).coerceIn(0f, 1f)
+    }
+
+    /**
+     * Tracks the room's noise floor in dB: drops quickly when the room gets
+     * quieter, rises slowly over sustained room-level sound, and ignores loud
+     * speech so a spoken sentence cannot raise the floor.
+     */
+    fun nextNoiseFloor(floorDb: Float, db: Float, dtSeconds: Float): Float {
+        val floor = if (floorDb.isFinite()) {
+            floorDb.coerceIn(VOICE_DB_FLOOR, VOICE_MAX_NOISE_FLOOR_DB)
+        } else {
+            VOICE_DB_FLOOR
+        }
+        if (!db.isFinite() || !dtSeconds.isFinite() || dtSeconds <= 0f) return floor
+        val dt = dtSeconds.coerceAtMost(MAX_FRAME_DT_SECONDS)
+        return if (db < floor) {
+            (floor + (db - floor) * (1f - exp(-dt * 18f))).coerceAtLeast(VOICE_DB_FLOOR)
+        } else {
+            val near = minOf(db, floor + 2f).coerceAtMost(VOICE_MAX_NOISE_FLOOR_DB)
+            floor + (near - floor) * (1f - exp(-dt * 0.35f))
+        }
+    }
+
+    /**
+     * One display-frame smoothing step: 0.18 per 60 Hz frame, adjusted for the
+     * actual frame time. This is the only smoothing the ribbons use.
+     */
+    fun smoothInput(current: Float, target: Float, dtSeconds: Float): Float {
+        val cur = level(current)
+        val tar = level(target)
+        if (!dtSeconds.isFinite() || dtSeconds <= 0f) return cur
+        val dt = dtSeconds.coerceAtMost(MAX_FRAME_DT_SECONDS)
+        val frames = dt * SMOOTH_REFERENCE_HZ
+        val share = 1f - (1f - SMOOTH_PER_FRAME).pow(frames)
+        return (cur + (tar - cur) * share).coerceIn(0f, 1f)
+    }
+
+    /** Ribbon phase step: slower when quiet, faster when loud. */
+    fun ribbonPhaseAdvance(level: Float, dtSeconds: Float, reduceAnimation: Boolean = false): Float {
+        if (!dtSeconds.isFinite() || dtSeconds <= 0f) return 0f
+        val dt = dtSeconds.coerceAtMost(MAX_FRAME_DT_SECONDS)
+        val scale = if (reduceAnimation) REDUCE_TIME_SCALE else 1f
+        val speed = 0.35f + 0.65f * level(level)
+        return dt * RIBBON_TIME_RATE * speed * scale
+    }
+
+    /** Kept for older callers and tests, but the ribbon draw path no longer uses it. */
     fun amplitudeCurve(level: Float): Float {
         val clamped = level(level)
         if (clamped <= 0f) return 0f
@@ -288,14 +364,12 @@ fun VoiceInputDialog(
     var problem by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     var manuallyStopped by remember { mutableStateOf(false) }
-    // One meter for the sheet, reset per attempt: the capture's raw RMS and
-    // the speech recogniser's own scale both go through it, so the waveform
-    // moves the same way whichever tab is listening. Smoothing is disabled in
-    // the meter (attack/release = 1) because the draw loop now does the visible
-    // attack and release at display frame rate; noise floor and normalisation
-    // are unchanged.
-    val meter = remember { LiveLevelMeter(attack = 1f, release = 1f) }
+    // The mic level is absolute: no LiveLevelMeter peak normalisation and no
+    // pow(0.6) curve. The draw loop applies one frame-time smoothing step.
     val rawLevel = remember { AtomicInteger(0) }
+    val noiseFloorDb = remember { AtomicInteger(WaveDynamics.VOICE_DB_FLOOR.toRawBits()) }
+    val lastInputNanos = remember { AtomicLong(0L) }
+    val lastInputLogNanos = remember { AtomicLong(0L) }
 
     /** A recognised answer: fill the field, run the search, and get out of the way. */
     fun searchAndClose(query: String) {
@@ -310,15 +384,43 @@ fun VoiceInputDialog(
         matching = false
         stage = RecognitionStage.FINGERPRINT
         rawLevel.set(0)
+        noiseFloorDb.set(WaveDynamics.VOICE_DB_FLOOR.toRawBits())
+        lastInputNanos.set(0L)
         heard = ""
         problem = null
         // The capture thread hands over a level per audio buffer — dozens a
-        // second at 48 kHz. The newest normalised level goes into an atomic
+        // second at 48 kHz. The newest absolute level goes into an atomic
         // holder with a non-blocking store; the draw loop reads it once per
-        // display frame and does all visible attack and release there.
-        meter.reset()
+        // display frame and applies the 0.18/frame smoothing there.
         val publishLevel: (Float) -> Unit = { value ->
-            rawLevel.set(meter.accept(value).toRawBits())
+            val now = System.nanoTime()
+            val mapped = if (tab == Tab.VOICE) {
+                val previous = lastInputNanos.get()
+                val dt = if (previous == 0L) 0.05f else {
+                    ((now - previous) / 1_000_000_000.0).toFloat().coerceIn(0.005f, 0.5f)
+                }
+                lastInputNanos.set(now)
+                val floor = WaveDynamics.nextNoiseFloor(
+                    floorDb = Float.fromBits(noiseFloorDb.get()),
+                    db = value,
+                    dtSeconds = dt,
+                )
+                noiseFloorDb.set(floor.toRawBits())
+                WaveDynamics.voiceLevel(value, floor)
+            } else {
+                WaveDynamics.songLevel(value)
+            }
+            rawLevel.set(mapped.toRawBits())
+            if (BuildConfig.DEBUG) {
+                val previousLog = lastInputLogNanos.get()
+                if (now - previousLog > 100_000_000L && lastInputLogNanos.compareAndSet(previousLog, now)) {
+                    Log.d(
+                        "VoiceWave",
+                        "${if (tab == Tab.VOICE) "voice" else "song"} raw=$value target=$mapped" +
+                            if (tab == Tab.VOICE) " floor=${Float.fromBits(noiseFloorDb.get())} dB" else " rms",
+                    )
+                }
+            }
         }
         // Paused before the capture starts, not after: the first second of a
         // Shazam capture is the one that matters most.
@@ -374,7 +476,8 @@ fun VoiceInputDialog(
             listening = false
             matching = false
             rawLevel.set(0)
-            meter.reset()
+            noiseFloorDb.set(WaveDynamics.VOICE_DB_FLOOR.toRawBits())
+            lastInputNanos.set(0L)
             // Also covers a cancelled capture: the microphone must not stay
             // open because a coroutine has not resumed yet.
             runCatching { recognition.stop() }
@@ -607,6 +710,7 @@ private class WaveRenderState {
     var lastFrameNanos = 0L
     var phase = 0f
     var elapsedSeconds = 0f
+    var lastLogNanos = 0L
 }
 
 /**
@@ -696,18 +800,14 @@ private fun WaveformBody(
                         if (previewLevel != null) {
                             var i = 0
                             while (i < WaveDynamics.RIBBONS) {
-                                renderState.smoothed[i] = WaveDynamics.amplitudeCurve(target)
+                                renderState.smoothed[i] = target
                                 i++
                             }
                             renderState.lastFrameNanos = 0L
                             renderState.phase = 0f
                             renderState.elapsedSeconds = 0f
                         } else if (!listening) {
-                            val hold = if (stage == WaveStage.PROBLEM) {
-                                WaveDynamics.amplitudeCurve(0.18f)
-                            } else {
-                                0f
-                            }
+                            val hold = if (stage == WaveStage.PROBLEM) 0.18f else 0f
                             var i = 0
                             while (i < WaveDynamics.RIBBONS) {
                                 renderState.smoothed[i] = hold
@@ -722,21 +822,29 @@ private fun WaveformBody(
                                     .coerceIn(0L, MAX_FRAME_DT_NANOS)) / 1_000_000_000f
                             }
                             renderState.lastFrameNanos = now
-                            val powered = WaveDynamics.amplitudeCurve(target)
+                            // One smoothing step for every ribbon: 0.18 per
+                            // 60 Hz frame, adjusted for actual frame time.
+                            val drawn = WaveDynamics.smoothInput(
+                                current = renderState.smoothed[0],
+                                target = target,
+                                dtSeconds = dt,
+                            )
                             var i = 0
                             while (i < WaveDynamics.RIBBONS) {
-                                renderState.smoothed[i] = WaveDynamics.smoothLayer(
-                                    layer = i,
-                                    current = renderState.smoothed[i],
-                                    target = powered,
-                                    dtSeconds = dt,
-                                    reduceAnimation = reduceAnimation,
-                                )
+                                renderState.smoothed[i] = drawn
                                 i++
                             }
-                            renderState.phase += WaveDynamics.ribbonTimeAdvance(dt, reduceAnimation)
+                            renderState.phase += WaveDynamics.ribbonPhaseAdvance(
+                                level = drawn,
+                                dtSeconds = dt,
+                                reduceAnimation = reduceAnimation,
+                            )
                             if (renderState.phase > TWO_PI) renderState.phase -= TWO_PI
                             renderState.elapsedSeconds += dt
+                            if (BuildConfig.DEBUG && now - renderState.lastLogNanos > 100_000_000L) {
+                                renderState.lastLogNanos = now
+                                Log.d("VoiceWave", "raw=$target drawn=$drawn phase=${renderState.phase}")
+                            }
                         }
 
                         val pulse = if (reduceAnimation || stage != WaveStage.MATCHING) {

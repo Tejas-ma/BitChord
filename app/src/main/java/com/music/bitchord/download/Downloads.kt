@@ -211,6 +211,16 @@ object Downloads {
             scheduleRecovery(context.applicationContext)
             Log.d(TAG, "restored ${restored.size} pending download job(s)")
         }
+        val startupContext = appContext
+        runCatching {
+            if (startupContext != null && com.music.bitchord.data.LocalMediaRepository.hasStoragePermission(startupContext)) {
+                CoroutineScope(Dispatchers.IO).launch {
+                    runCatching {
+                        com.music.bitchord.data.LocalMediaRepository.reconcileDownloadedRecords(startupContext)
+                    }.onFailure { Log.w(TAG, "startup download reconcile failed: ${it.message}") }
+                }
+            }
+        }.onFailure { Log.w(TAG, "could not schedule download reconcile: ${it.message}") }
     }
 
     internal fun hasPersistedJobs(): Boolean = synchronized(lock) { pendingJobs.isNotEmpty() }
@@ -998,6 +1008,99 @@ object Downloads {
         }
         result
     }
+
+    /**
+     * Rebuild missing records for files found in Music/BitChord. A file is
+     * matched first by its embedded video id, then by normalised title, artist
+     * and duration within three seconds. User files are never renamed or
+     * deleted here; only the app's records are updated.
+     */
+    internal suspend fun reconcileDetectedDownloads(
+        context: Context,
+        files: List<DetectedDownloadFile>,
+    ) = withContext(Dispatchers.IO) {
+        if (files.isEmpty()) return@withContext
+        val saved = _saved.value.toMutableMap()
+        val meta = _savedMetadata.value.toMutableMap()
+        var changed = false
+        val byUri = files.associateBy { it.uri }
+
+        // Metadata records whose saved entry went missing.
+        for ((id, record) in meta.toMap()) {
+            if (record.uri !in byUri) continue
+            if (saved[id] != record.uri) {
+                saved[id] = record.uri
+                changed = true
+            }
+        }
+
+        // Saved entries without metadata, e.g. an old or partly lost profile.
+        val idsByUri = saved.entries.groupBy({ it.value }, { it.key })
+        for ((uri, ids) in idsByUri) {
+            val file = byUri[uri] ?: continue
+            for (id in ids) {
+                if (meta[id] == null) {
+                    meta[id] = file.toDownloadMetadata(id)
+                    changed = true
+                }
+            }
+        }
+
+        // Files not represented by any saved record.
+        for (file in files) {
+            if (saved.values.any { it == file.uri }) continue
+            val candidates = meta.values
+                .filter { record ->
+                    val recordedUri = saved[record.videoId] ?: return@filter true
+                    !DownloadStore.exists(context, recordedUri.toUri())
+                }
+                .map { record ->
+                    DownloadCandidate(
+                        videoId = record.videoId,
+                        title = record.title,
+                        artist = record.artist,
+                        durationMs = DownloadMatcher.parseDurationMs(record.durationText),
+                    )
+                }
+            val matched = DownloadMatcher.match(file, candidates)?.let { meta[it.videoId] }
+            if (matched != null) {
+                val oldUri = matched.uri
+                val ids = meta.filterValues { it.uri == oldUri }.keys + setOf(matched.videoId)
+                for (id in ids) {
+                    val record = meta[id] ?: continue
+                    saved[id] = file.uri
+                    meta[id] = record.copy(
+                        uri = file.uri,
+                        albumName = record.albumName ?: file.albumName,
+                        dateAddedSeconds = record.dateAddedSeconds ?: file.dateAddedSeconds,
+                    )
+                }
+                changed = true
+            } else {
+                val id = file.videoId?.trim()?.takeIf { it.isNotEmpty() } ?: file.uri
+                if (saved[id] != file.uri || meta[id] == null) {
+                    saved[id] = file.uri
+                    meta[id] = file.toDownloadMetadata(id)
+                    changed = true
+                }
+            }
+        }
+
+        if (changed) {
+            record(saved = { saved }, meta = { meta })
+            Log.d(TAG, "reconciled download records with ${files.size} file(s)")
+        }
+    }
+
+    private fun DetectedDownloadFile.toDownloadMetadata(videoId: String) = SavedSongMetadata(
+        videoId = videoId,
+        title = title,
+        artist = artist,
+        durationText = durationText,
+        albumName = albumName,
+        uri = uri,
+        dateAddedSeconds = dateAddedSeconds ?: (System.currentTimeMillis() / 1_000),
+    )
 
     /**
      * Returns the available files for one downloaded collection, in its saved

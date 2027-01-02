@@ -24,7 +24,7 @@ object SimpMusicLyrics {
     private const val BASE = "https://api-lyrics.simpmusic.org/v1/"
 
     /** Duration slack when the database holds several cuts of one video. */
-    private const val DURATION_TOLERANCE_SECONDS = 10
+    private const val DURATION_TOLERANCE_SECONDS = 2
 
     suspend fun lyrics(videoId: String, durationMs: Long): List<LyricLine>? =
         withContext(Dispatchers.IO) {

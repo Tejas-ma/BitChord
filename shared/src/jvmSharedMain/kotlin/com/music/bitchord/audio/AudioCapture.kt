@@ -45,7 +45,7 @@ expect class PcmRecorder() {
      * Runs for its whole duration rather than stopping early on silence: an
      * identified song is often quiet at the start.
      *
-     * [onAmplitude] is handed the level of each buffer as it arrives, 0..1,
+     * [onAmplitude] is handed the absolute RMS of each buffer as it arrives, 0..1,
      * for the live waveform the recognition sheet draws while it listens. It
      * is called off the recording thread, so a caller driving Compose state
      * does not need to hop threads itself.
@@ -148,6 +148,17 @@ fun amplitudeOf(samples: ShortArray, from: Int = 0, to: Int = samples.size): Flo
         sum += value * value
     }
     return levelOfRms(sqrt(sum / (to - from)))
+}
+
+/** Absolute RMS of a buffer, 0..1 of full scale, with no dB curve or gain. */
+fun rawRmsOf(samples: ShortArray, from: Int = 0, to: Int = samples.size): Float {
+    if (to <= from) return 0f
+    var sum = 0.0
+    for (index in from until to) {
+        val value = samples[index] / 32_768.0
+        sum += value * value
+    }
+    return sqrt(sum / (to - from)).toFloat().coerceIn(0f, 1f)
 }
 
 /**

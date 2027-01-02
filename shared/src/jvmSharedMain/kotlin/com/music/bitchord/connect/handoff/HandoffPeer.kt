@@ -36,6 +36,9 @@ interface HandoffLocal {
     /** The other device has it now: fade out and pause. */
     fun stepAside()
 
+    /** When playback started here, or null when this device is not actively playing. */
+    fun playingSince(): Long? = null
+
     /** Failure and lifecycle messages for the platform log. */
     fun log(message: String) {}
 }
@@ -44,6 +47,11 @@ data class LinkPeer(val device: String, val name: String, val tv: Boolean = fals
 
 sealed interface HandoffResult {
     data class Done(val note: String? = null, val peer: LinkPeer? = null) : HandoffResult
+    data class Status(
+        val playing: Boolean,
+        val since: Long,
+        val peer: LinkPeer? = null,
+    ) : HandoffResult
     data class Failed(val reason: String) : HandoffResult
     data object Unpaired : HandoffResult
     data object Cancelled : HandoffResult
@@ -52,6 +60,7 @@ sealed interface HandoffResult {
 sealed interface HandoffRequest {
     data object Move : HandoffRequest
     data object Pull : HandoffRequest
+    data object Status : HandoffRequest
     data object Pair : HandoffRequest
 }
 
@@ -60,6 +69,7 @@ enum class HandoffCommand { MOVE, PULL }
 data class HandoffExpect(
     val device: String? = null,
     val repair: Boolean = false,
+    val allowPairing: Boolean = true,
 )
 
 /**
@@ -192,6 +202,10 @@ class HandoffPeer(
                 link.send(HMsg.Snap(clean.copy(left = s.leftOut(clean))))
                 if (link.read() == HMsg.Moved) local.stepAside() else local.log("pull from $them: receiver did not confirm")
             }
+            HMsg.Status -> {
+                val since = local.playingSince()
+                link.send(HMsg.StatusInfo(playing = since != null, since = since ?: 0L))
+            }
             HMsg.Ok -> Unit
             else -> Unit
         }
@@ -232,6 +246,7 @@ class HandoffPeer(
             return HandoffResult.Failed("It didn't answer as $them")
         }
         if (pairingKey == null) {
+            if (!expect.allowPairing) return HandoffResult.Unpaired
             link.send(HMsg.PairRequest)
             when (val r = link.read()) {
                 HMsg.EnterCode -> Unit
@@ -297,6 +312,18 @@ class HandoffPeer(
                         link.send(HMsg.Moved)
                         HandoffResult.Done(r.snapshot.leftOut(clean).takeIf { it > 0 }?.let { "$it songs stayed on $them" })
                     }
+                    is HMsg.Denied -> HandoffResult.Failed(r.reason)
+                    else -> HandoffResult.Failed("It didn't answer")
+                }
+            }
+            HandoffRequest.Status -> {
+                link.send(HMsg.Status)
+                when (val r = link.read()) {
+                    is HMsg.StatusInfo -> HandoffResult.Status(
+                        playing = r.playing,
+                        since = r.since,
+                        peer = LinkPeer(ch.device, them, ch.tv),
+                    )
                     is HMsg.Denied -> HandoffResult.Failed(r.reason)
                     else -> HandoffResult.Failed("It didn't answer")
                 }

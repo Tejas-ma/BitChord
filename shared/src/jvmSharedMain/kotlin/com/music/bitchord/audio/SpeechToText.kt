@@ -15,9 +15,9 @@ interface SpeechToText {
      * or the recogniser was cancelled.
      *
      * [onPartial] carries the best transcription so far while the listener is
-     * still speaking, and [onRms] the input level as it changes (0..1), so the
-     * sheet can show the words appearing and a waveform that moves with the
-     * voice rather than a spinner that says nothing.
+     * still speaking, and [onRms] the recogniser's raw level in decibels
+     * (roughly -2 silence to 10 loud), so the sheet can track the room noise
+     * floor and show a waveform that moves with the voice.
      */
     suspend fun listen(
         timeoutMs: Int = LISTEN_TIMEOUT_MS,

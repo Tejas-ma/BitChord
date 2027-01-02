@@ -153,6 +153,7 @@ import com.music.bitchord.data.remote.RemoteArtworkStore
 import com.music.bitchord.data.scrobbling.LastFM
 import com.music.bitchord.data.scrobbling.ListenBrainzManager
 import com.music.bitchord.data.scrobbling.ResonanceManager
+import com.music.bitchord.data.PodcastStore
 import com.music.bitchord.data.scrobbling.ScrobbleRetry
 import com.music.bitchord.data.scrobbling.ScrobbleManager
 import com.music.bitchord.data.settings.AppSettings
@@ -1940,6 +1941,25 @@ class PlaybackService : MediaLibraryService() {
             // usually *not* the one playing, which is exactly why the lines
             // have to say. See [TrackLog.about].
             val about = TrackLog.about(mediaIdIn(dataSpec.uri))
+            // Podcast enclosures are wrapped by PodcastRepository so they never
+            // enter the YouTube or addon resolvers. Unwrap the real URL here,
+            // with a podcast user agent; OkHttp follows redirects and accepts
+            // cleartext hosts on the ordinary HTTP data source path.
+            if (dataSpec.uri.scheme == "bitchord" && dataSpec.uri.authority == "podcast") {
+                val audioUrl = dataSpec.uri.getQueryParameter("u")
+                if (audioUrl.isNullOrBlank()) {
+                    throw java.io.IOException("Podcast episode has no audio URL")
+                }
+                return@Resolver dataSpec.buildUpon()
+                    .setUri(Uri.parse(audioUrl))
+                    .setHttpRequestHeaders(
+                        mapOf(
+                            "User-Agent" to "BitChord/1.0",
+                            "Accept" to "*/*",
+                        ),
+                    )
+                    .build()
+            }
             // A source-backed track is resolved by whichever source can serve
             // it, which is not necessarily the one it was queued from — see
             // [SourceResolver.resolve]. Handled ahead of the YouTube path
@@ -2750,18 +2770,12 @@ class PlaybackService : MediaLibraryService() {
      * against, unless it uses device likes, which are kept in the
      * device's own Liked playlist instead (see [OfflinePlaylists]).
      */
-    private fun canLike(item: MediaItem?): Boolean =
-        item != null && (SignedIn.state(this).value || item.toSong().usesDeviceLikes(signedIn = false))
+    private fun canLike(item: MediaItem?): Boolean = item != null
 
-    /** Whether [item] is liked, by whichever of the two records owns it. */
+    /** Likes always live in the device's Liked Songs list first. */
     private fun isLiked(item: MediaItem?): Boolean {
         val song = item?.toSong() ?: return false
-        // Downloaded YouTube tracks retain their account identity.
-        return if (song.usesDeviceLikes(SignedIn.state(this).value)) {
-            OfflinePlaylists.isLiked(song)
-        } else {
-            LikeState.overrides.value[song.videoId] == LikeStatus.LIKE
-        }
+        return OfflinePlaylists.isLiked(song)
     }
 
     /** Favorite and Shuffle: the only actions shown on the phone notification. */
@@ -2773,7 +2787,7 @@ class PlaybackService : MediaLibraryService() {
         val favorite = if (!canLike(player?.currentMediaItem)) null else CommandButton.Builder(
             if (liked) CommandButton.ICON_STAR_FILLED else CommandButton.ICON_STAR_UNFILLED,
         )
-            .setCustomIconResId(if (liked) R.drawable.ic_notification_star_filled else R.drawable.ic_notification_star)
+            .setCustomIconResId(if (liked) R.drawable.ic_notification_heart_filled else R.drawable.ic_notification_heart)
             .setSessionCommand(favoriteCommand)
             .setSlots(CommandButton.SLOT_OVERFLOW)
             .setDisplayName(getString(if (liked) R.string.remove_from_liked else R.string.like))
@@ -4717,28 +4731,27 @@ class PlaybackService : MediaLibraryService() {
         exoPlayer.addMediaItems(restored)
     }
 
-    private fun toggleFavoriteFromNotification(videoId: String) {
+    private fun toggleFavoriteFromNotification(
+        videoId: String,
+        forceTarget: LikeStatus? = null,
+    ) {
         favoriteActionJob?.cancel()
-        val previous = LikeState.overrides.value[videoId] ?: LikeStatus.INDIFFERENT
-        val target = if (previous == LikeStatus.LIKE) {
+        val current = LikeState.overrides.value[videoId] ?: LikeStatus.INDIFFERENT
+        val target = forceTarget ?: if (current == LikeStatus.LIKE) {
             LikeStatus.INDIFFERENT
         } else {
             LikeStatus.LIKE
         }
-
-        // Match the player UI: update both surfaces immediately, then reconcile
-        // the optimistic state with YouTube in the background.
         LikeState.set(videoId, target)
         com.music.bitchord.connect.LanConnect.announceLike(videoId, target)
         refreshCustomLayouts()
         favoriteActionJob = scope.launch {
-            YtMusicRepository.rate(videoId, target)
-                .onFailure {
-                    LikeState.set(videoId, previous)
-                    com.music.bitchord.connect.LanConnect.announceLike(videoId, previous)
-                    refreshCustomLayouts()
-                    TrackLog.w("BitChord", "notification favorite failed: ${it.message}", about = videoId)
-                }
+            repeat(3) { attempt ->
+                val result = YtMusicRepository.rate(videoId, target)
+                if (result.isSuccess) return@launch
+                if (attempt < 2) delay(5_000L * (attempt + 1))
+            }
+            TrackLog.w("BitChord", "notification favorite failed for $videoId", about = videoId)
         }
     }
 
@@ -5103,6 +5116,13 @@ class PlaybackService : MediaLibraryService() {
         ListeningRecorder.onStopped()
         val newSong = mediaItem?.toSong()
         val durationMs = exoPlayer.duration.takeIf { it > 0 }
+        if (newSong?.isPodcast == true) {
+            PodcastStore.markOpened(newSong.videoId)
+            val resume = PodcastStore.resumePositionMs(newSong.videoId)
+            if (resume != null && exoPlayer.currentPosition < 1_000L) {
+                runCatching { exoPlayer.seekTo(resume) }
+            }
+        }
         if (exoPlayer.isPlaying) {
             scrobbleManager?.onSongStart(newSong, durationMs)
         }
@@ -7923,10 +7943,7 @@ class PlaybackService : MediaLibraryService() {
         // started from the widget or a restart has none until something seeds
         // it. Unknown is not "not liked", so keep what was last published for
         // this same track rather than emptying a heart that was right.
-        val liked = (if (song.usesDeviceLikes(SignedIn.state(this).value)) OfflinePlaylists.isLiked(song) else null)
-            ?: LikeState.overrides.value[song.videoId]?.let { it == LikeStatus.LIKE }
-            ?: MediaWidgetSnapshot.load(this).takeIf { it.mediaId == song.videoId }?.isLiked
-            ?: false
+        val liked = OfflinePlaylists.isLiked(song)
         val reported: Player = mediaSession?.player ?: exoPlayer
         val snapshot = MediaWidgetSnapshot(
             mediaId = song.videoId,
@@ -8408,6 +8425,13 @@ class PlaybackService : MediaLibraryService() {
                     // makes it the right place to count from.
                     player.currentMediaItem?.toSong()?.let {
                         ListeningRecorder.onSample(it, player.duration)
+                        if (it.isPodcast) {
+                            PodcastStore.saveProgress(
+                                videoId = it.videoId,
+                                positionMs = player.currentPosition,
+                                durationMs = player.duration.takeIf { d -> d > 0 } ?: 0L,
+                            )
+                        }
                     }
                     // Only two primitive preference values. Queue JSON is
                     // written from onTimelineChanged, never from this loop.
@@ -9746,6 +9770,7 @@ class PlaybackService : MediaLibraryService() {
      * stays a no-op whenever ListenBrainz is switched off.
      */
     private fun submitListenBrainzFinished(song: Song, startMs: Long, durationMs: Long?) {
+        if (song.isPodcast) return
         val lbEnabled = AppSettings.scrobblingAvailable && AppSettings.listenBrainzEnabled.value
         val lbToken = AppSettings.listenBrainzToken.value
         if (!lbEnabled || lbToken.isBlank()) return
@@ -9764,6 +9789,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Sends a ListenBrainz "now playing" update for the current track. */
     private fun submitListenBrainzPlayingNow(song: Song, positionMs: Long, durationMs: Long?) {
+        if (song.isPodcast) return
         val lbEnabled = AppSettings.scrobblingAvailable && AppSettings.listenBrainzEnabled.value
         val lbToken = AppSettings.listenBrainzToken.value
         if (!lbEnabled || lbToken.isBlank()) return
@@ -9779,7 +9805,7 @@ class PlaybackService : MediaLibraryService() {
      * its server, username or API key is missing.
      */
     private fun submitResonanceFinished(song: Song, startMs: Long, durationMs: Long?) {
-        if (!isResonanceScrobbling()) return
+        if (song.isPodcast || !isResonanceScrobbling()) return
         val endMs = System.currentTimeMillis()
         scope.launch {
             // Queued first, sent second: the listen survives the process now.
@@ -9795,7 +9821,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Sends a Resonance "now playing" update for the current track. */
     private fun submitResonancePlayingNow(song: Song, positionMs: Long, durationMs: Long?) {
-        if (!isResonanceScrobbling()) return
+        if (song.isPodcast || !isResonanceScrobbling()) return
         val server = AppSettings.resonanceServer.value
         val username = AppSettings.resonanceUsername.value
         val apiKey = AppSettings.resonanceApiKey.value
@@ -10977,11 +11003,15 @@ class PlaybackService : MediaLibraryService() {
                     ?.takeIf(::canLike)
                     ?.let { item ->
                         val song = item.toSong()
-                        // Device likes do not send a YouTube rating.
-                        if (song.usesDeviceLikes(SignedIn.state(this@PlaybackService).value)) {
-                            OfflinePlaylists.toggleLike(song)
-                        } else {
-                            toggleFavoriteFromNotification(item.mediaId)
+                        val liked = OfflinePlaylists.toggleLike(song)
+                        LikeState.set(song.videoId, if (liked) LikeStatus.LIKE else LikeStatus.INDIFFERENT)
+                        refreshCustomLayouts()
+                        publishWidgetState()
+                        // Signed in, the same change also goes to YouTube.
+                        if (SignedIn.state(this@PlaybackService).value &&
+                            com.music.bitchord.data.LikedSongsPolicy.isYouTubeSong(song)
+                        ) {
+                            toggleFavoriteFromNotification(item.mediaId, forceTarget = if (liked) LikeStatus.LIKE else LikeStatus.INDIFFERENT)
                         }
                     }
                 else -> return Futures.immediateFuture(
@@ -11765,6 +11795,18 @@ class PlaybackService : MediaLibraryService() {
                     .request(item.requestMetadata.extras, searchQuery)
                     .takeUnless { it.isEmpty }
                 when {
+                    // Podcast rows are already fully described: never send their
+                    // `podcast:` ids through YouTube or source resolution.
+                    id.startsWith("podcast:") -> {
+                        val cached = songCache[id]
+                        resolved.add(
+                            when {
+                                item.localConfiguration != null -> item
+                                cached != null -> cached.toMediaItem()
+                                else -> item
+                            },
+                        )
+                    }
                     // Adding one browsed track to an existing queue must resolve
                     // the browser-only id too, without replacing that queue.
                     id.startsWith("auto-browse:") -> {

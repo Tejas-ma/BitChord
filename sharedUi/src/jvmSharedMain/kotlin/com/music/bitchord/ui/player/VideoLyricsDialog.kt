@@ -62,6 +62,12 @@ import com.music.bitchord.sharedui.resources.video_lyrics_animation_typewriter
 import com.music.bitchord.sharedui.resources.video_lyrics_colour
 import com.music.bitchord.sharedui.resources.video_lyrics_font
 import com.music.bitchord.sharedui.resources.video_lyrics_font_system
+import com.music.bitchord.sharedui.resources.video_lyrics_layout
+import com.music.bitchord.sharedui.resources.video_lyrics_layout_bottom_left
+import com.music.bitchord.sharedui.resources.video_lyrics_layout_centre
+import com.music.bitchord.sharedui.resources.video_lyrics_layout_classic
+import com.music.bitchord.sharedui.resources.video_lyrics_layout_dynamic
+import com.music.bitchord.sharedui.resources.video_lyrics_layout_dynamic_hint
 import com.music.bitchord.sharedui.resources.video_lyrics_import_font
 import com.music.bitchord.sharedui.resources.video_lyrics_reset_default
 import com.music.bitchord.sharedui.resources.video_lyrics_size
@@ -118,6 +124,7 @@ data class VideoLyricStyle(
     val colorArgb: Int = 0xFFFFFFFF.toInt(),
     val textAlpha: Float = 1f,
     val animation: VideoLyricAnimation = VideoLyricAnimation.MinimalFade,
+    val layout: VideoLyricLayout = VideoLyricLayout.Classic,
 ) {
     fun normalized(): VideoLyricStyle = copy(
         fontSizeScale = fontSizeScale.coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE),
@@ -258,7 +265,8 @@ internal fun VideoLyricsDialog(
         contentAlignment = Alignment.Center,
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(12.dp)) {
-            val maxCardHeight = (maxHeight - 8.dp).coerceAtLeast(120.dp)
+            val landscape = maxWidth > maxHeight
+            val maxCardHeight = (if (landscape) maxHeight * 0.8f else maxHeight - 8.dp).coerceAtLeast(120.dp)
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -492,6 +500,33 @@ internal fun VideoLyricsDialog(
                         inactiveColor = scheme.onSurface.copy(alpha = 0.22f),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                }
+
+                SettingLabel(stringResource(Res.string.video_lyrics_layout))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    VideoLyricLayout.entries.forEach { option ->
+                        val label = when (option) {
+                            VideoLyricLayout.Classic -> stringResource(Res.string.video_lyrics_layout_classic)
+                            VideoLyricLayout.Dynamic -> stringResource(Res.string.video_lyrics_layout_dynamic)
+                            VideoLyricLayout.Center -> stringResource(Res.string.video_lyrics_layout_centre)
+                            VideoLyricLayout.BottomLeft -> stringResource(Res.string.video_lyrics_layout_bottom_left)
+                        }
+                        ChoiceChip(
+                            label = label,
+                            selected = style.layout == option,
+                            onClick = {
+                                haptics.play(Haptic.Select)
+                                PlayerSettings.setVideoLyricStyle(style.copy(layout = option).normalized())
+                            },
+                        )
+                    }
+                }
+                if (style.layout == VideoLyricLayout.Dynamic) {
+                    SettingLabel(stringResource(Res.string.video_lyrics_layout_dynamic_hint))
                 }
 
                 SettingLabel(stringResource(Res.string.video_lyrics_animation))

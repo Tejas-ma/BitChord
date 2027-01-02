@@ -46,7 +46,9 @@ class HandoffPeerTest {
             return c
         }
         override fun codeDone(code: String, from: String) { shownCode = null }
+        @Volatile var since: Long? = null
         override fun snapshot(): HandoffSnapshot? = snap
+        override fun playingSince(): Long? = if (snap?.playing == true) since else null
         override fun takeOver(s: HandoffSnapshot, from: String): String? {
             tookOver = s
             takeLatch.countDown()
@@ -142,6 +144,53 @@ class HandoffPeerTest {
         })
         assertTrue(result.get() is HandoffResult.Failed)
         assertFalse(senderLocal.steppedAside)
+    }
+
+    @Test
+    fun statusRequestIsReadOnlyAndRequiresPairing() {
+        val snap = HandoffSnapshot(listOf(song("dQw4w9WgXcQ", "One")), index = 0, positionMs = 10, playing = true)
+        val remote = FakeLocal("remote-id", "Remote", snap).apply { since = 12345L }
+        val local = FakeLocal("local-id", "Local")
+        val key = LinkKeys.hex(LinkKeys.hkdf(ByteArray(32) { 7 }, ByteArray(0), "test", 32))
+        remote.secrets["local-id"] = key
+        local.secrets["remote-id"] = key
+        val remotePeer = HandoffPeer(remote)
+        val localPeer = HandoffPeer(local)
+        val result = AtomicReference<HandoffResult>()
+        linkPair(remotePeer, localPeer, { link -> remotePeer.serve(link) }, { link ->
+            result.set(localPeer.request(link, HandoffRequest.Status, HandoffExpect(device = "remote-id", allowPairing = false)) { null })
+        })
+        val r = result.get()
+        assertTrue("result was $r", r is HandoffResult.Status)
+        assertTrue((r as HandoffResult.Status).playing)
+        assertEquals(12345L, r.since)
+        assertFalse(remote.steppedAside)
+        assertEquals(null, remote.tookOver)
+
+        val stranger = FakeLocal("stranger-id", "Stranger")
+        val strangerPeer = HandoffPeer(stranger)
+        val unpairedResult = AtomicReference<HandoffResult>()
+        linkPair(remotePeer, strangerPeer, { link -> remotePeer.serve(link) }, { link ->
+            unpairedResult.set(strangerPeer.request(link, HandoffRequest.Status, HandoffExpect(device = "remote-id", allowPairing = false)) { "000000" })
+        })
+        assertTrue("unpaired status was ${unpairedResult.get()}", unpairedResult.get() is HandoffResult.Unpaired)
+        assertFalse(remote.secrets.containsKey("stranger-id"))
+    }
+
+    @Test
+    fun autoContinueChoosesMostRecentPairedPlayingPeer() {
+        val chosen = AutoContinuePolicy.chooseMostRecent(listOf(
+            PeerPlaybackStatus("a", "A", paired = true, playing = true, since = 100L),
+            PeerPlaybackStatus("b", "B", paired = false, playing = true, since = 999L),
+            PeerPlaybackStatus("c", "C", paired = true, playing = false, since = 900L),
+            PeerPlaybackStatus("d", "D", paired = true, playing = true, since = 300L),
+        ))
+        assertEquals("d", chosen?.deviceId)
+        assertFalse(AutoContinuePolicy.shouldAttempt(attempted = true, localPlaying = false, inCall = false, manualPlayObserved = false, discoveryDone = true))
+        assertFalse(AutoContinuePolicy.shouldAttempt(attempted = false, localPlaying = true, inCall = false, manualPlayObserved = false, discoveryDone = true))
+        assertFalse(AutoContinuePolicy.shouldAttempt(attempted = false, localPlaying = false, inCall = true, manualPlayObserved = false, discoveryDone = true))
+        assertFalse(AutoContinuePolicy.shouldAttempt(attempted = false, localPlaying = false, inCall = false, manualPlayObserved = true, discoveryDone = true))
+        assertTrue(AutoContinuePolicy.shouldAttempt(attempted = false, localPlaying = false, inCall = false, manualPlayObserved = false, discoveryDone = true))
     }
 
     @Test

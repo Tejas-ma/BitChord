@@ -294,6 +294,8 @@ internal fun FullscreenVideoPlayer(
     /** True when the audio version could not be aligned with the video. */
     lyricsAlignmentFailed: Boolean = false,
     onOpenLyricsOffset: (() -> Unit)? = null,
+    lyricsTiming: VideoLyricTiming? = null,
+    lyricsVideoPositionMs: () -> Long = { 0L },
     modifier: Modifier = Modifier,
 ) {
     HideSystemBars(true)
@@ -361,6 +363,8 @@ internal fun FullscreenVideoPlayer(
                 onOpenLyricsOffset = onOpenLyricsOffset,
                 videoAspect = videoAspect,
                 videoFill = videoFill,
+                lyricTiming = lyricsTiming,
+                videoPositionMs = lyricsVideoPositionMs,
                 modifier = Modifier.fillMaxSize(),
             )
         }

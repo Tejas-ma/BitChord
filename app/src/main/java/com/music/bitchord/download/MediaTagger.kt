@@ -272,6 +272,7 @@ object MediaTagger {
                     artwork?.bytes,
                     coverIsPng = false,
                     wordLyrics = words,
+                    videoId = track.videoId,
                 )
                 "flac" -> FlacTagger.tag(
                     original,
@@ -282,6 +283,7 @@ object MediaTagger {
                     artwork?.bytes,
                     artwork?.mime ?: "image/jpeg",
                     wordLyrics = words,
+                    videoId = track.videoId,
                 )
                 else -> WebmTagger.tag(
                     original,
@@ -292,6 +294,7 @@ object MediaTagger {
                     artwork?.bytes,
                     artwork?.mime ?: "image/jpeg",
                     wordLyrics = words,
+                    videoId = track.videoId,
                 )
             }
         }.onFailure {
@@ -360,6 +363,7 @@ object MediaTagger {
             artwork?.bytes,
             artwork?.mime ?: "image/jpeg",
             wordLyrics = wordLyrics,
+            videoId = track.videoId,
         ) ?: return wholeFile
 
         val temp = File(context.cacheDir, "tagging-${track.videoId.hashCode()}-${System.nanoTime()}.flac")

@@ -65,7 +65,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -134,6 +136,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -376,6 +379,9 @@ import com.music.bitchord.ui.icons.BitChordIcons
 import androidx.media3.common.Player
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.PodcastRepository
+import com.music.bitchord.data.PodcastStore
+import com.music.bitchord.data.podcast.PodcastEpisode
+import com.music.bitchord.data.podcast.PodcastShow
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
@@ -429,6 +435,7 @@ import com.music.bitchord.data.settings.LibraryViewType
 import com.music.bitchord.data.settings.LocalMusicSort
 import com.music.bitchord.ui.screens.HomeScreen
 import com.music.bitchord.ui.screens.MixesScreen
+import com.music.bitchord.ui.screens.PodcastScreen
 import com.music.bitchord.ui.screens.LibraryGridPage
 import com.music.bitchord.ui.screens.usesSpotifyStylePage
 import com.music.bitchord.ui.screens.LibraryScreen
@@ -1214,6 +1221,10 @@ private fun BitChordApp(
     val mixesState by viewModel.mixes.collectAsStateWithLifecycle()
     val podcastShows by viewModel.podcastShows.collectAsStateWithLifecycle()
     val podcastEpisodes by viewModel.podcastEpisodes.collectAsStateWithLifecycle()
+    val podcastCategories by viewModel.podcastCategories.collectAsStateWithLifecycle()
+    val podcastFollowed by PodcastStore.followed.collectAsStateWithLifecycle()
+    val podcastDownloaded by PodcastStore.downloaded.collectAsStateWithLifecycle()
+    val podcastProgress by PodcastStore.progress.collectAsStateWithLifecycle()
     val selectedMoodGenre by viewModel.selectedMoodGenre.collectAsStateWithLifecycle()
     val moodGenreShelves by viewModel.moodGenreShelves.collectAsStateWithLifecycle()
     val libraryState by viewModel.library.collectAsStateWithLifecycle()
@@ -1322,17 +1333,14 @@ private fun BitChordApp(
     val offlinePlaylists by OfflinePlaylists.playlists.collectAsStateWithLifecycle()
     val offlinePlaylistGroups = remember(offlinePlaylists) { offlinePlaylists.map { it.toGroup() } }
     val likeStatusOf: (Song) -> LikeStatus = { song ->
-        val uri = song.localUri
         when {
-            // Device files and downloaded non-YouTube sources use the offline liked list.
-            song.usesDeviceLikes(signedIn) ->
-                if (uri != null && uri in offlineLiked) LikeStatus.LIKE else LikeStatus.INDIFFERENT
-            else -> likeStatuses[song.videoId] ?: LikeStatus.INDIFFERENT
+            OfflinePlaylists.isLiked(song) -> LikeStatus.LIKE
+            else -> likeStatuses[song.videoId]?.takeIf { it == LikeStatus.DISLIKE } ?: LikeStatus.INDIFFERENT
         }
     }
     val toggleLikeOf: (Song) -> Unit = { song ->
-        // YouTube downloads retain their account identity.
-        if (song.usesDeviceLikes(signedIn)) OfflinePlaylists.toggleLike(song) else viewModel.toggleLike(song.videoId)
+        val liked = OfflinePlaylists.toggleLike(song)
+        viewModel.onLocalLikeChanged(song, liked)
     }
     // Which tracks are being held on YouTube's own upload, so the player's menu
     // offers the way back out of a revert rather than the revert again.
@@ -4729,44 +4737,25 @@ private fun BitChordApp(
                                     )
                                 },
                             )
-                            TAB_RADIO -> MixesScreen(
-                                title = radioLabel,
-                                state = mixesState,
+                            TAB_RADIO -> RadioTabContent(
+                                radioLabel = radioLabel,
+                                mixesState = mixesState,
                                 signedIn = signedIn,
-                                listState = mixesListState,
-                                podcastShows = (podcastShows as? UiState.Success)?.data.orEmpty(),
-                                podcastEpisodes = (podcastEpisodes as? UiState.Success)?.data.orEmpty(),
-                                onPodcastShowClick = { show ->
-                                    val showEpisodes = (podcastEpisodes as? UiState.Success)?.data.orEmpty()
-                                        .filter { it.showId == show.id }
-                                    val songs = PodcastRepository.episodesAsSongs(showEpisodes)
-                                    if (songs.isNotEmpty()) {
-                                        playFrom(songs, 0, QueueSource("Podcasts", PlaybackSourceType.BROWSE, "podcasts"))
-                                    }
+                                mixesListState = mixesListState,
+                                podcastShows = podcastShows,
+                                podcastEpisodes = podcastEpisodes,
+                                podcastCategories = podcastCategories,
+                                podcastFollowed = podcastFollowed,
+                                podcastDownloaded = podcastDownloaded,
+                                podcastProgress = podcastProgress,
+                                context = context,
+                                scope = scope,
+                                viewModel = viewModel,
+                                onPlayPodcast = { songs, index ->
+                                    playFrom(songs, index, QueueSource("Podcasts", PlaybackSourceType.BROWSE, "podcasts"))
                                 },
-                                onPodcastEpisodeClick = { episode ->
-                                    val all = (podcastEpisodes as? UiState.Success)?.data.orEmpty()
-                                    val songs = PodcastRepository.episodesAsSongs(all)
-                                    val index = all.indexOfFirst { it.id == episode.id }
-                                    if (index >= 0) {
-                                        playFrom(songs, index, QueueSource("Podcasts", PlaybackSourceType.BROWSE, "podcasts"))
-                                    }
-                                },
-                                // A mix opens as the playlist it is, as its card
-                                // does on Home and in the web player.
-                                onItemClick = { item ->
-                                    item.browseId?.let { browseId ->
-                                        viewModel.openDetail(
-                                            browseId = browseId,
-                                            title = item.title,
-                                            subtitle = item.subtitle,
-                                            thumbnailUrl = item.thumbnailUrl,
-                                        )
-                                    }
-                                },
-                                onItemLongPress = onShelfLongPress,
-                                onRetry = viewModel::loadMixes,
                                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                onItemLongPress = onShelfLongPress,
                                 refreshing = MainViewModel.Feed.MIXES in refreshing,
                                 onRefresh = { viewModel.refresh(MainViewModel.Feed.MIXES) },
                                 pullState = mixesPull,
@@ -6184,6 +6173,9 @@ private fun BitChordApp(
             onClose = { yearStoryOpen = false },
         )
 
+
+
+
         // ---- Track menu ----
         // In a recompose scope of its own: whether a menu is up is read in
         // here, and read in the app's own body it recomposed all of the app
@@ -7079,6 +7071,7 @@ private fun BitChordApp(
             )
         }
 
+        val appOverlayTail: @Composable () -> Unit = {
         val menuFolder = detail?.browseId?.takeIf { it.isDeviceFolder() }
         if (folderMenuOpen && menuFolder != null) {
             BackHandler { folderMenuOpen = false }
@@ -7551,6 +7544,8 @@ private fun BitChordApp(
                 inOwnWindow = playerRaised || songActions != null || browseActions != null,
             )
         }
+        }
+        appOverlayTail()
 
     }
 }
@@ -8473,3 +8468,210 @@ private fun homeSectionsFor(
     }
 }.distinctBy { it.key }
 
+
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun RadioTabContent(
+    radioLabel: String,
+    mixesState: UiState<List<com.music.bitchord.data.model.KeyedMix>>,
+    signedIn: Boolean,
+    mixesListState: androidx.compose.foundation.lazy.LazyListState,
+    podcastShows: UiState<List<PodcastShow>>,
+    podcastEpisodes: UiState<List<PodcastEpisode>>,
+    podcastCategories: List<String>,
+    podcastFollowed: Set<String>,
+    podcastDownloaded: Map<String, String>,
+    podcastProgress: Map<String, PodcastStore.EpisodeState>,
+    context: Context,
+    scope: kotlinx.coroutines.CoroutineScope,
+    viewModel: MainViewModel,
+    onPlayPodcast: (List<com.music.bitchord.data.model.Song>, Int) -> Unit,
+    onSignIn: () -> Unit,
+    onItemLongPress: (com.music.bitchord.data.model.ShelfItem) -> Unit,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+    pullState: androidx.compose.material3.pulltorefresh.PullToRefreshState,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues,
+) {
+    var showSheet by remember { mutableStateOf<PodcastShow?>(null) }
+    var showEpisodes by remember { mutableStateOf<List<PodcastEpisode>>(emptyList()) }
+    var showLoading by remember { mutableStateOf(false) }
+    var showError by remember { mutableStateOf<String?>(null) }
+    val shows = (podcastShows as? UiState.Success)?.data.orEmpty()
+    val episodes = (podcastEpisodes as? UiState.Success)?.data.orEmpty()
+    val continueListening = remember(podcastProgress, podcastEpisodes) {
+        PodcastStore.continueListening(episodes)
+    }
+    val openShow: (PodcastShow) -> Unit = { show ->
+        val cached = episodes.filter { it.showId == show.id }
+        showSheet = show
+        showEpisodes = cached
+        showError = null
+        showLoading = cached.isEmpty()
+        if (cached.isEmpty()) {
+            scope.launch {
+                val fetched = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    show.feedUrl?.let { PodcastRepository.fetchFeed(it)?.episodes }.orEmpty()
+                }
+                if (showSheet?.id == show.id) {
+                    showEpisodes = fetched
+                    showLoading = false
+                    showError = if (fetched.isEmpty()) "Could not load episodes" else null
+                }
+            }
+        }
+    }
+    val playEpisode: (PodcastEpisode) -> Unit = { episode ->
+        val songs = PodcastRepository.episodesAsSongs(episodes, context)
+        val index = episodes.indexOfFirst { it.id == episode.id }
+        if (index >= 0) onPlayPodcast(songs, index)
+    }
+    MixesScreen(
+        title = radioLabel,
+        state = mixesState,
+        signedIn = signedIn,
+        listState = mixesListState,
+        podcastShows = shows,
+        podcastEpisodes = episodes,
+        podcastCategories = podcastCategories,
+        continueListening = continueListening,
+        followedShowIds = podcastFollowed,
+        downloadedEpisodeIds = podcastDownloaded.keys,
+        podcastProgress = podcastProgress.mapValues { it.value.positionMs },
+        onPodcastFollowToggle = { show -> PodcastStore.toggleFollow(show.id) },
+        onPodcastDownloadRequest = { episode ->
+            scope.launch {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    PodcastStore.downloadFile(context, episode)
+                }
+            }
+        },
+        onPodcastShowClick = openShow,
+        onPodcastEpisodeClick = playEpisode,
+        onItemClick = { item ->
+            item.browseId?.let { browseId ->
+                viewModel.openDetail(browseId, item.title, item.subtitle, item.thumbnailUrl)
+            }
+        },
+        onItemLongPress = onItemLongPress,
+        onRetry = viewModel::loadMixes,
+        onSignIn = onSignIn,
+        refreshing = refreshing,
+        onRefresh = onRefresh,
+        pullState = pullState,
+        contentPadding = contentPadding,
+    )
+    PodcastShowSheetHost(
+        show = showSheet,
+        episodes = showEpisodes,
+        loading = showLoading,
+        error = showError,
+        context = context,
+        onDismiss = { showSheet = null },
+        onPlay = { songs, index ->
+            onPlayPodcast(songs, index)
+            showSheet = null
+        },
+    )
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun PodcastShowSheetHost(
+    show: PodcastShow?,
+    episodes: List<PodcastEpisode>,
+    loading: Boolean,
+    error: String?,
+    context: Context,
+    onDismiss: () -> Unit,
+    onPlay: (List<com.music.bitchord.data.model.Song>, Int) -> Unit,
+) {
+    if (show == null) return
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.background,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+        ) {
+            Text(
+                text = show.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (show.author.isNotBlank()) {
+                Text(
+                    text = show.author,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
+                )
+            }
+            when {
+                loading -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(vertical = 16.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text(
+                        text = "Loading episodes…",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 12.dp),
+                    )
+                }
+                error != null -> Text(
+                    text = error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(vertical = 16.dp),
+                )
+                episodes.isEmpty() -> Text(
+                    text = "No episodes loaded",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 16.dp),
+                )
+                else -> LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                    items(episodes, key = { it.id }) { episode ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val index = episodes.indexOfFirst { it.id == episode.id }
+                                    if (index >= 0) {
+                                        val songs = PodcastRepository.episodesAsSongs(episodes, context)
+                                        onPlay(songs, index)
+                                    }
+                                }
+                                .padding(vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = episode.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            episode.durationMs?.let { ms ->
+                                val sec = ms / 1000L
+                                Text(
+                                    text = "%d:%02d".format(sec / 60, sec % 60),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

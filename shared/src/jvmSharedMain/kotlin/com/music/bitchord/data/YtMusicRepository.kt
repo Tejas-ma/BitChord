@@ -130,6 +130,87 @@ object YtMusicRepository {
     )
 
     /**
+     * Public browse pages used when the listener is not signed in: home,
+     * explore, new releases, charts and moods. Each is asked anonymously and
+     * independently, so one unavailable page does not empty the rest.
+     */
+    val ANONYMOUS_SUGGESTION_BROWSE_IDS = listOf(
+        "FEmusic_home",
+        "FEmusic_explore",
+        "FEmusic_new_releases",
+        "FEmusic_charts",
+        "FEmusic_moods_and_genres",
+    )
+
+    /** Anonymous feed shelves for suggestions; failures on one source are ignored. */
+    suspend fun anonymousSuggestionShelves(): Result<List<HomeShelf>> = call("suggest:feeds") {
+        anonymousSuggestionFeed().shelves
+    }
+
+    /**
+     * First page of the signed-out suggestion feeds: anonymous home (with its
+     * continuation token for scrolling), explore, new releases, charts and a
+     * few mood categories. Source failures are ignored so the rest paints.
+     */
+    suspend fun anonymousSuggestionPage(): Result<HomeFeed> = call("suggest:page") {
+        anonymousSuggestionFeed()
+    }
+
+    private suspend fun anonymousSuggestionFeed(): HomeFeed = coroutineScope {
+        val home = async {
+            runCatching {
+                val response = Innertube.browseAnonymous("FEmusic_home")
+                HomeFeed(
+                    shelves = InnertubeParser.parseHome(response),
+                    continuation = InnertubeParser.continuationToken(response),
+                    chips = emptyList(),
+                )
+            }.getOrDefault(HomeFeed(emptyList(), null, emptyList()))
+        }
+        val others = listOf("FEmusic_explore", "FEmusic_new_releases", "FEmusic_charts")
+            .map { browseId ->
+                async {
+                    runCatching {
+                        InnertubeParser.parseHome(Innertube.browseAnonymous(browseId))
+                    }.getOrDefault(emptyList())
+                }
+            }
+        val moods = async {
+            runCatching {
+                val sections = InnertubeParser.parseMoodAndGenres(Innertube.browseAnonymous("FEmusic_moods_and_genres"))
+                sections.take(4).map { section ->
+                    async {
+                        section.items.take(4).flatMap { item ->
+                            runCatching {
+                                InnertubeParser.parseHome(Innertube.browseAnonymous(item.browseId, item.params))
+                            }.getOrDefault(emptyList())
+                        }
+                    }
+                }.awaitAll().flatten()
+            }.getOrDefault(emptyList())
+        }
+        val homeFeed = home.await()
+        HomeFeed(
+            shelves = homeFeed.shelves + others.awaitAll().flatten() + moods.await(),
+            continuation = homeFeed.continuation,
+            chips = emptyList(),
+        )
+    }
+
+    /** Continuation of an anonymous shelf feed, for scrolling signed out. */
+    suspend fun anonymousMoreShelves(token: String): Result<List<HomeShelf>> =
+        anonymousMoreFeed(token).map { it.shelves }
+
+    suspend fun anonymousMoreFeed(token: String): Result<HomeFeed> = call("suggest:more") {
+        val response = Innertube.browseContinuationAnonymous(token)
+        HomeFeed(
+            shelves = InnertubeParser.parseHomeContinuation(response),
+            continuation = InnertubeParser.continuationToken(response),
+            chips = emptyList(),
+        )
+    }
+
+    /**
      * More Home shelves past [home]'s first page, following FEmusic_home's
      * own continuation — the lever the official app pulls as you scroll
      * rather than a fixed one-shot page. "Recently played" and

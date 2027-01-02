@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,8 +59,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.Manifest
+import android.os.Build
 import android.text.format.Formatter
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import coil3.compose.AsyncImage
+import com.music.bitchord.data.LocalMediaRepository
 import com.music.bitchord.data.canvas.OfflineCanvasStore
 import kotlinx.coroutines.launch
 import com.music.bitchord.R
@@ -217,6 +223,21 @@ fun DownloadManagerPage(
     var canvasBusy by remember { mutableStateOf(false) }
     var canvasSummary by remember { mutableStateOf<OfflineCanvasStore.FetchSummary?>(null) }
     val scope = rememberCoroutineScope()
+    val mediaPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.READ_MEDIA_AUDIO
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+    val mediaPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) scope.launch { LocalMediaRepository.reconcileDownloadedRecords(context) }
+    }
+    LaunchedEffect(Unit) {
+        if (!LocalMediaRepository.hasStoragePermission(context)) {
+            mediaPermissionLauncher.launch(mediaPermission)
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose { DownloadSession.markSeen() }

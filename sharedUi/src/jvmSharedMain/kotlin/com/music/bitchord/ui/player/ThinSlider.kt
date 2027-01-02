@@ -93,8 +93,10 @@ fun ThinSlider(
      * unplayed bar so the mix is visible before it arrives.
      */
     transitionWindow: ClosedFloatingPointRange<Float>? = null,
-    idleHeight: Dp = 7.dp,
-    activeHeight: Dp = 12.dp,
+    idleHeight: Dp = 4.dp,
+    activeHeight: Dp = 8.dp,
+    /** Small knob at the playhead so the 4dp bar still has a visible grab point. */
+    showThumb: Boolean = true,
     activeColor: Color = Color.White.copy(alpha = 0.92f),
     inactiveColor: Color = Color.White.copy(alpha = 0.26f),
     /** Halfway between the two track colours: visible against unplayed, invisible under played. */
@@ -275,6 +277,14 @@ fun ThinSlider(
                         size.height,
                     ),
                     cornerRadius = radius,
+                )
+            }
+            if (showThumb && !sheenVisible && fillFactor > 0f) {
+                val x = (size.width * fraction).coerceIn(0f, size.width)
+                drawCircle(
+                    color = fillColor.copy(alpha = activeColor.alpha),
+                    radius = if (dragging) 6.dp.toPx() else 4.dp.toPx(),
+                    center = androidx.compose.ui.geometry.Offset(x, size.height / 2f),
                 )
             }
         }

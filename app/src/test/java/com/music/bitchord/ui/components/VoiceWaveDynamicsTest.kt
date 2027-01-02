@@ -80,4 +80,44 @@ class VoiceWaveDynamicsTest {
         assertEquals(0.22f, WaveDynamics.ribbonFillAlpha(isDark = true), 0.0001f)
         assertEquals(0.28f, WaveDynamics.ribbonFillAlpha(isDark = false), 0.0001f)
     }
+
+    @Test
+    fun roomNoiseStaysLowAndSpeechGoesHigh() {
+        var floor = WaveDynamics.VOICE_DB_FLOOR
+        // Five seconds of a quiet room: the recogniser reports near-silence.
+        repeat(100) {
+            floor = WaveDynamics.nextNoiseFloor(floor, db = -1f, dtSeconds = 0.05f)
+        }
+        val room = WaveDynamics.voiceLevel(db = -1f, noiseFloorDb = floor)
+        assertTrue("room noise drew too high at $room (floor $floor)", room < 0.15f)
+        // A spoken word jumps to the upper part of the waveform.
+        val speech = WaveDynamics.voiceLevel(db = 7f, noiseFloorDb = floor)
+        assertTrue("speech drew too low at $speech (floor $floor)", speech > 0.6f)
+        assertTrue(speech > room + 0.5f)
+    }
+
+    @Test
+    fun songLevelUsesAbsoluteRmsTimesFour() {
+        assertEquals(0f, WaveDynamics.songLevel(0f), 0.0001f)
+        assertEquals(0.08f, WaveDynamics.songLevel(0.02f), 0.0001f)
+        assertEquals(0.8f, WaveDynamics.songLevel(0.2f), 0.0001f)
+        assertEquals(1f, WaveDynamics.songLevel(0.9f), 0.0001f)
+    }
+
+    @Test
+    fun smoothingIsPointEighteenPerSixtyHzFrameAndFallsInAboutPointThreeSeconds() {
+        assertEquals(0.18f, WaveDynamics.smoothInput(0f, 1f, 1f / 60f), 0.001f)
+        assertEquals(0.18f, WaveDynamics.smoothInput(0f, 1f, 2f / 120f), 0.001f)
+        var level = 1f
+        repeat(18) { level = WaveDynamics.smoothInput(level, 0f, 1f / 60f) }
+        assertTrue("after 0.3s down from 1 the level is $level", level < 0.05f)
+    }
+
+    @Test
+    fun ribbonsMoveSlowerWhenQuietAndFasterWhenLoud() {
+        val quiet = WaveDynamics.ribbonPhaseAdvance(0f, 1f / 60f)
+        val loud = WaveDynamics.ribbonPhaseAdvance(1f, 1f / 60f)
+        assertTrue(quiet > 0f)
+        assertTrue(loud > quiet)
+    }
 }

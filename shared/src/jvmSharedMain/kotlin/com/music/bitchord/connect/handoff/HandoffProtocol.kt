@@ -202,6 +202,13 @@ sealed class HMsg {
     @Serializable @SerialName("pull")
     data object Pull : HMsg()
 
+    /** Ask whether this device is playing and since when, without changing anything. */
+    @Serializable @SerialName("status")
+    data object Status : HMsg()
+
+    @Serializable @SerialName("status_info")
+    data class StatusInfo(val playing: Boolean, val since: Long) : HMsg()
+
     @Serializable @SerialName("snapshot")
     data class Snap(val snapshot: HandoffSnapshot) : HMsg()
 

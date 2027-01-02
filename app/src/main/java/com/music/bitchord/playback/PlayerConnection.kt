@@ -854,8 +854,10 @@ fun Song.toMediaItem(): MediaItem {
     // [MediaItem.toSong], so an item waiting in the live queue can carry a URI
     // that has become stale since it was created. Checking only the lookup
     // leaves that path unguarded.
-    val offlineUri = localUri?.takeUnless(Downloads::isMissingLocalFile)
-        ?: Downloads.verifiedSavedUri(videoId)
+    val offlineUri = (localUri?.takeUnless(Downloads::isMissingLocalFile)
+        ?: Downloads.verifiedSavedUri(videoId))?.let { uri ->
+        if (uri.startsWith("/")) Uri.fromFile(File(uri)).toString() else uri
+    }
     val uriString = offlineUri ?: when {
         videoId.startsWith("content://") || videoId.startsWith("file://") -> videoId
         // Title, artist and runtime ride along in the URI because they are what

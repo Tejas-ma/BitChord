@@ -76,6 +76,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -443,6 +444,13 @@ fun DetailScreen(
     val coverVideo = remember(coverVideoKey, coverVideos) {
         coverVideoKey?.let(PlaylistCoverVideoStore::videoFor)?.takeIf { File(it.path).isFile }
     }
+    val coverVideoHeaderVisible by remember(listState) {
+        derivedStateOf {
+            listState.layoutInfo.visibleItemsInfo
+                .firstOrNull { it.key == "header" }
+                ?.let { it.offset + it.size > 0 } == true
+        }
+    }
     // Portrait cover videos get a taller, 3:4 full-width header; square and
     // landscape ones keep the header shape they already had.
     val coverVideoPortrait = rememberPortraitVideo(coverVideo?.path, coverVideo?.hash)
@@ -651,8 +659,14 @@ fun DetailScreen(
                 // play/shuffle buttons still fit on the first screen.
                 val portraitHeaderHeight = (maxWidth * (4f / 3f))
                     .coerceAtMost(maxHeight * PORTRAIT_HEADER_MAX_FRACTION)
+                val videoWide = maxWidth > maxHeight || maxWidth >= 600.dp
+                val immersiveVideoHeight = if (coverVideo != null) {
+                    maxHeight * if (videoWide) 0.70f else 0.80f
+                } else {
+                    null
+                }
                 val fullBleedHeight = when {
-                    coverVideoPortrait && coverVideo != null -> portraitHeaderHeight
+                    coverVideo != null -> immersiveVideoHeight
                     wideHero -> maxHeight * 0.58f
                     else -> null
                 }
@@ -680,7 +694,13 @@ fun DetailScreen(
                     reorder(palette)
                 } else LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize(),
+                    // On a wide landscape or tablet window the rows stay in a
+                    // readable centred column instead of stretching edge to edge.
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxHeight()
+                        .widthIn(max = 720.dp)
+                        .fillMaxWidth(),
                     // The artist photo runs edge-to-edge up under the glass bar;
                     // a release header clears the bar itself, see [ReleaseHeader].
                     contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
@@ -709,6 +729,8 @@ fun DetailScreen(
                         customCoverHash = customCoverHash ?: albumCover?.hash,
                         customVideoPath = coverVideo?.path,
                         customVideoHash = coverVideo?.hash,
+                        immersiveVideoHeight = immersiveVideoHeight,
+                        videoVisible = coverVideoHeaderVisible,
                     )
                 }
             }
@@ -1056,6 +1078,10 @@ private fun ReleaseHeader(
     customVideoPath: String? = null,
     /** Hash of [customVideoPath], so replacing it restarts the player. */
     customVideoHash: String? = null,
+    /** Height of the immersive custom-video header; null for image and canvas covers. */
+    immersiveVideoHeight: Dp? = null,
+    /** False while the header has scrolled completely out of view. */
+    videoVisible: Boolean = true,
     /** True when that cover video is portrait: both layouts use a 3:4 full-width header. */
     portraitVideo: Boolean = false,
     /** Height of that portrait header, capped by the page. */
@@ -1108,11 +1134,158 @@ private fun ReleaseHeader(
     val bleed = fullBleed && hasCover && (customVideoPath != null || !artFailed)
     // A portrait cover video is taller in both layouts: full-bleed still bleeds,
     // and the framed layout becomes a full-width 3:4 header instead of a square.
+    val immersiveVideo = customVideoPath != null && hasCover && immersiveVideoHeight != null && immersiveVideoHeight > 0.dp
     val portraitHeader = customVideoPath != null && portraitVideo && hasCover && portraitHeight > 0.dp
-    val artworkFullWidth = bleed || portraitHeader
+    val artworkFullWidth = immersiveVideo || bleed || portraitHeader
     val headerHeight = if (portraitHeader && !bleed) portraitHeight else fullBleedHeight
 
-    Column(
+    if (immersiveVideo) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(immersiveVideoHeight!!)
+                .clipToBounds(),
+        ) {
+            AsyncImage(
+                model = coverModel,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize().background(palette.elevated),
+            )
+            MutedLoopingVideo(
+                path = customVideoPath!!,
+                version = customVideoHash,
+                playWhenVisible = videoVisible,
+                modifier = Modifier.matchParentSize().clipToBounds(),
+            )
+            // Only the bottom 25% dissolves into the page colour.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colorStops = Array(FADE_CURVE_STOPS + 1) { i ->
+                                    val t = i / FADE_CURVE_STOPS.toFloat()
+                                    t to palette.background.copy(alpha = smootherStep(t))
+                                },
+                                startY = size.height * 0.75f,
+                                endY = size.height,
+                            ),
+                        )
+                    },
+            )
+            // Readable dark scrim behind the title and actions.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                0.35f to Color.Transparent,
+                                1f to Color.Black.copy(alpha = 0.74f),
+                            ),
+                        )
+                    },
+            )
+            if (lockBadge) LockBadge(modifier = Modifier.align(Alignment.TopEnd))
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (titleLogo != null) {
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = HEADER_GUTTER)
+                            .fillMaxWidth(0.8f)
+                            .heightIn(max = 108.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TitleLogoImage(
+                            logo = titleLogo,
+                            contentDescription = page.title,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 108.dp),
+                        )
+                    }
+                } else {
+                    Text(
+                        text = page.title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = HEADER_GUTTER),
+                    )
+                }
+                if (credit.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = credit,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White.copy(alpha = 0.86f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(horizontal = HEADER_GUTTER)
+                            .let { m ->
+                                val id = artist?.artistId
+                                if (id == null || onArtistClick == null) m
+                                else m.clip(RoundedCornerShape(6.dp)).clickable { onArtistClick(id, artist.artist) }
+                            },
+                    )
+                }
+                if (meta.isNotBlank()) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.72f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = HEADER_GUTTER),
+                    )
+                }
+                if (songs.isNotEmpty()) {
+                    Spacer(Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier
+                            .widthIn(max = RELEASE_ACTIONS_MAX_WIDTH)
+                            .fillMaxWidth()
+                            .padding(horizontal = HEADER_GUTTER),
+                        horizontalArrangement = Arrangement.spacedBy(RELEASE_ACTION_GAP),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ActionPill(
+                            icon = BitChordIcons.Play,
+                            label = stringResource(R.string.play),
+                            onClick = onPlay,
+                            filled = true,
+                            size = RELEASE_SIDE_BUTTON,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ActionPill(
+                            icon = BitChordIcons.Shuffle,
+                            label = stringResource(R.string.shuffle),
+                            onClick = onShuffle,
+                            filled = false,
+                            size = RELEASE_SIDE_BUTTON,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+    } else Column(
         modifier = Modifier
             .fillMaxWidth()
             // Clear of the floating bar, which only a full-bleed sleeve runs under.
@@ -1177,6 +1350,7 @@ private fun ReleaseHeader(
                     MutedLoopingVideo(
                         path = path,
                         version = customVideoHash,
+                        playWhenVisible = videoVisible,
                         modifier = Modifier
                             .matchParentSize()
                             .clipToBounds()
@@ -1251,6 +1425,7 @@ private fun ReleaseHeader(
                 MutedLoopingVideo(
                     path = path,
                     version = customVideoHash,
+                    playWhenVisible = videoVisible,
                     modifier = Modifier.matchParentSize(),
                 )
             }
@@ -2786,6 +2961,7 @@ private const val COVER_VIDEO_TAG = "CoverVideo"
 private fun MutedLoopingVideo(
     path: String,
     version: String? = null,
+    playWhenVisible: Boolean = true,
     modifier: Modifier = Modifier,
     onRenderedChanged: (Boolean) -> Unit = {},
 ) {
@@ -2837,8 +3013,9 @@ private fun MutedLoopingVideo(
         modifier = modifier,
     )
 
-    DisposableEffect(path, version, textureView, lifecycleOwner) {
+    DisposableEffect(path, version, textureView, lifecycleOwner, playWhenVisible) {
         val view = textureView ?: return@DisposableEffect onDispose {}
+        if (!playWhenVisible) return@DisposableEffect onDispose {}
         var failed = false
         fun showFailure(message: String, error: Throwable?) {
             if (error != null) Log.e(COVER_VIDEO_TAG, message, error) else Log.e(COVER_VIDEO_TAG, message)
@@ -2876,6 +3053,10 @@ private fun MutedLoopingVideo(
                 view.applyCenterCrop(videoAspect)
             }
 
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                Log.d(COVER_VIDEO_TAG, "state=$playbackState path=$path version=$version")
+            }
+
             override fun onRenderedFirstFrame() {
                 Log.d(COVER_VIDEO_TAG, "first frame path=$path version=$version")
                 if (!failed) rendered = true
@@ -2902,13 +3083,13 @@ private fun MutedLoopingVideo(
 
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> if (!failed) player.playWhenReady = true
+                Lifecycle.Event.ON_START -> if (!failed && playWhenVisible) player.playWhenReady = true
                 Lifecycle.Event.ON_STOP -> player.pause()
                 else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        if (!failed && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+        if (!failed && playWhenVisible && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             player.playWhenReady = true
         }
 

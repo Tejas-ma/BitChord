@@ -564,6 +564,26 @@ object Innertube {
         }
 
     /**
+     * [browse] with the session cookie deliberately left off, so signed-out
+     * suggestions come from YouTube Music's public feeds and never touch any
+     * account's history or recommendations.
+     */
+    suspend fun browseAnonymous(browseId: String, params: String? = null): JsonObject =
+        postMusicAnonymous("browse") {
+            put("browseId", browseId)
+            params?.let { put("params", it) }
+        }
+
+    /** Next page of an anonymous browse feed, for live scrolling while signed out. */
+    suspend fun browseContinuationAnonymous(token: String): JsonObject =
+        postMusicAnonymous(
+            "browse",
+            query = mapOf("ctoken" to token, "continuation" to token, "type" to "next"),
+        ) {
+            put("continuation", token)
+        }
+
+    /**
      * The same page as [browse], asked as the Android Music client.
      *
      * YouTube Music only hands out its timed lyrics to the mobile clients: the
@@ -1300,12 +1320,14 @@ object Innertube {
         clientId: String = WEB_REMIX_CLIENT_ID,
         clientName: String = "WEB_REMIX",
         clientVersion: String = webRemixVersion,
+        query: Map<String, String> = emptyMap(),
         bodyExtras: JsonObjectBuilder.() -> Unit,
     ): JsonObject {
         return withRetry {
             client.post("$MUSIC_BASE/$endpoint") {
                 contentType(ContentType.Application.Json)
                 parameter("prettyPrint", "false")
+                query.forEach { (key, value) -> parameter(key, value) }
                 header("X-Origin", MUSIC_ORIGIN)
                 header("Origin", MUSIC_ORIGIN)
                 header("Referer", "$MUSIC_ORIGIN/")

@@ -156,7 +156,7 @@ actual class PcmRecorder actual constructor() {
                     samples[written++] = (sum / channels).toShort()
                     if (written >= framesWanted) break
                 }
-                if (written > chunkStart) onAmplitude(amplitudeOf(samples, chunkStart, written))
+                if (written > chunkStart) onAmplitude(rawRmsOf(samples, chunkStart, written))
                 if (!checkpointFired && onCheckpoint != null && checkpointFrames > 0 && written >= checkpointFrames) {
                     checkpointFired = true
                     // The caller must hand this to another coroutine and return:

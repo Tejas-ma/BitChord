@@ -616,10 +616,10 @@ internal fun LandscapeCredits(
         // guest — but a device file is liked on the device, which needs none.
         // An in-app YouTube download keeps its account identity.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (signedIn || song.usesDeviceLikes(signedIn)) {
+            run {
                 val liked = likeStatus == LikeStatus.LIKE
                 CircleGlyph(
-                    icon = if (liked) BitChordIcons.StarFilled else BitChordIcons.Star,
+                    icon = BitChordIcons.Heart,
                     contentDescription = stringResource(
                         if (liked) Res.string.remove_from_liked else Res.string.like,
                     ),
@@ -628,6 +628,15 @@ internal fun LandscapeCredits(
                     haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
                     showDisc = false,
                     iconSize = iconSize,
+                    customGlyph = {
+                        com.music.bitchord.ui.icons.LikeHeartIcon(
+                            liked = liked,
+                            contentDescription = stringResource(
+                                if (liked) Res.string.remove_from_liked else Res.string.like,
+                            ),
+                            size = iconSize,
+                        )
+                    },
                 )
                 Spacer(Modifier.width(8.dp))
             }

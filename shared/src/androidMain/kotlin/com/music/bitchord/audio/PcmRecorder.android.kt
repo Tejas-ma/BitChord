@@ -138,7 +138,7 @@ actual class PcmRecorder actual constructor() {
                     mono[written++] = (sum / capture.channels).toShort()
                     if (written >= framesWanted) break
                 }
-                if (written > chunkStart) onAmplitude(amplitudeOf(mono, chunkStart, written))
+                if (written > chunkStart) onAmplitude(rawRmsOf(mono, chunkStart, written))
                 if (!checkpointFired && onCheckpoint != null && checkpointFrames > 0 && written >= checkpointFrames) {
                     checkpointFired = true
                     // Handed over on this thread, which is why the caller must

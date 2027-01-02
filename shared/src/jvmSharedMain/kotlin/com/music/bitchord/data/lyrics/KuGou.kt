@@ -21,7 +21,7 @@ import kotlin.math.min
  */
 object KuGou {
 
-    private const val DURATION_TOLERANCE_SECONDS = 8
+    private const val DURATION_TOLERANCE_SECONDS = 2
 
     suspend fun lyrics(
         title: String,

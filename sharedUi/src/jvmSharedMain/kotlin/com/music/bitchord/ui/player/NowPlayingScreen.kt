@@ -2458,6 +2458,8 @@ fun NowPlayingScreen(
                     lyricsTint = videoLyricTint,
                     lyricsAlignmentFailed = videoLyricTiming?.failed == true,
                     onOpenLyricsOffset = onOpenLyricsOffset,
+                    lyricsTiming = videoLyricTiming,
+                    lyricsVideoPositionMs = { position.positionMs },
                     scrubber = {
                         PlayerScrubber(
                             shown = shown,
@@ -4626,17 +4628,12 @@ fun NowPlayingScreen(
                                 }
                             }
                             Spacer(Modifier.width(10.dp))
-                            // Beside the credits rather than down in the toggle row:
-                            // liking is about *this song*, and the row below is about
-                            // how the queue plays. Guests get nothing to tap, since
-                            // there's no account to record it against — except on a
-                            // song using the device's Liked playlist, which needs no
-                            // account. YouTube downloads keep their account identity.
+                            // Liking is local and works signed out for every song.
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (signedIn || song.usesDeviceLikes(signedIn)) {
+                                run {
                                     val liked = likeStatus == LikeStatus.LIKE
                                     CircleGlyph(
-                                        icon = if (liked) BitChordIcons.StarFilled else BitChordIcons.Star,
+                                        icon = BitChordIcons.Heart,
                                         contentDescription = stringResource(
                                             if (liked) Res.string.remove_from_liked else Res.string.like,
                                         ),
@@ -4645,6 +4642,15 @@ fun NowPlayingScreen(
                                         haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
                                         showDisc = false,
                                         iconSize = 25.dp,
+                                        customGlyph = {
+                                            com.music.bitchord.ui.icons.LikeHeartIcon(
+                                                liked = liked,
+                                                contentDescription = stringResource(
+                                                    if (liked) Res.string.remove_from_liked else Res.string.like,
+                                                ),
+                                                size = 25.dp,
+                                            )
+                                        },
                                     )
                                     Spacer(Modifier.width(8.dp))
                                 }

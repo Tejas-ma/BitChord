@@ -15,8 +15,10 @@ import com.music.bitchord.data.DebugLog as Log
 import androidx.core.content.ContextCompat
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.download.DetectedDownloadFile
 import com.music.bitchord.download.DownloadStore
 import com.music.bitchord.download.Downloads
+import com.music.bitchord.download.EmbeddedVideoId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -79,6 +81,7 @@ object LocalMediaRepository {
         val appDownloads = Downloads.getDownloadedSongs(context)
         val knownUris = appDownloads.mapNotNull { it.localUri }.toSet()
         val extraSongs = mutableListOf<Song>()
+        val embeddedIds = mutableMapOf<String, String>()
 
         /** uri to what the media scanner read off that file. */
         val scanned = mutableMapOf<String, ScannedTags>()
@@ -121,7 +124,10 @@ object LocalMediaRepository {
                         )
                         scanned[contentUri] = tags
                         if (contentUri !in knownUris && isAudioFileName(name)) {
-                            extraSongs.add(buildSongFromUri(context, contentUri, name, tags))
+                            val built = buildSongFromUri(context, contentUri, name, tags)
+                            val embedded = EmbeddedVideoId.fromFile(context, Uri.parse(contentUri))
+                            if (embedded != null) embeddedIds[contentUri] = embedded
+                            extraSongs.add(if (embedded != null) built.copy(videoId = embedded) else built)
                         }
                     }
                 }
@@ -138,14 +144,15 @@ object LocalMediaRepository {
                             val uriStr = Uri.fromFile(file).toString()
                             if (uriStr !in knownUris) {
                                 val modified = file.lastModified().takeIf { it > 0 }?.div(1_000)
-                                extraSongs.add(
-                                    buildSongFromUri(
-                                        context,
-                                        uriStr,
-                                        file.name,
-                                        ScannedTags(null, null, modified, modified),
-                                    ),
+                                val built = buildSongFromUri(
+                                    context,
+                                    uriStr,
+                                    file.name,
+                                    ScannedTags(null, null, modified, modified),
                                 )
+                                val embedded = EmbeddedVideoId.fromFile(context, Uri.parse(uriStr))
+                                if (embedded != null) embeddedIds[uriStr] = embedded
+                                extraSongs.add(if (embedded != null) built.copy(videoId = embedded) else built)
                             }
                         }
                     }
@@ -163,7 +170,26 @@ object LocalMediaRepository {
             )
         }
 
-        (filled + extraSongs).distinctBy { it.localUri ?: it.videoId }
+        val combined = (filled + extraSongs).distinctBy { it.localUri ?: it.videoId }
+        val detected = combined.mapNotNull { song ->
+            val uri = song.localUri ?: return@mapNotNull null
+            DetectedDownloadFile(
+                uri = uri,
+                videoId = embeddedIds[uri] ?: song.videoId.takeIf { it != uri && it.isNotBlank() },
+                title = song.title,
+                artist = song.artist,
+                durationText = song.durationText,
+                albumName = song.albumName,
+                dateAddedSeconds = song.localDateAddedSeconds,
+            )
+        }
+        Downloads.reconcileDetectedDownloads(context, detected)
+        combined
+    }
+
+    /** Rebuild missing download records from files already in Music/BitChord. */
+    suspend fun reconcileDownloadedRecords(context: Context) {
+        getDownloadedSongs(context)
     }
 
     /**
@@ -371,7 +397,8 @@ object LocalMediaRepository {
         // downloads, which it always sees.
         val trustMissing = canAsk && hasStoragePermission(context)
         songs.filter { song ->
-            val uri = song.localUri ?: return@filter false
+            // Online likes have no local file to check; keep them on the page.
+            val uri = song.localUri ?: return@filter true
             val id = uri.mediaStoreAudioId()
             when {
                 id != null -> id in existing || !trustMissing

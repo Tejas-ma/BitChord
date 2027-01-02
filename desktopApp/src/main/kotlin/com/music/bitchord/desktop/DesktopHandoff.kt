@@ -5,6 +5,7 @@
  */
 package com.music.bitchord.desktop
 
+import com.music.bitchord.connect.handoff.AutoContinuePolicy
 import com.music.bitchord.connect.handoff.FoundHandoff
 import com.music.bitchord.connect.handoff.Handoff
 import com.music.bitchord.connect.handoff.HandoffAnnouncer
@@ -21,11 +22,13 @@ import com.music.bitchord.connect.handoff.IncomingPairing
 import com.music.bitchord.connect.handoff.Lan
 import com.music.bitchord.connect.handoff.LinkGate
 import com.music.bitchord.connect.handoff.LinkReach
+import com.music.bitchord.connect.handoff.PeerPlaybackStatus
 import com.music.bitchord.data.DebugLog as Log
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,6 +60,8 @@ internal object DesktopHandoff : HandoffLocal {
     private const val KEY_ENABLED = "nearby_enabled"
     private const val KEY_PAIRED = "nearby_paired"
     private const val KEY_NAME = "nearby_device_name"
+    private const val KEY_AUTO_CONTINUE = "nearby_auto_continue_playback"
+    private const val AUTO_WAIT_MS = 8_000L
 
     private val persistence = DesktopPersistence()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -100,6 +105,12 @@ internal object DesktopHandoff : HandoffLocal {
     val busy: StateFlow<String?> = _busy.asStateFlow()
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
+    private val _autoContinue = MutableStateFlow(persistence.boolean(KEY_AUTO_CONTINUE, false))
+    val autoContinue: StateFlow<Boolean> = _autoContinue.asStateFlow()
+    private val _continuedFrom = MutableStateFlow<FoundHandoff?>(null)
+    val continuedFrom: StateFlow<FoundHandoff?> = _continuedFrom.asStateFlow()
+    @Volatile private var autoContinueAttempted = false
+    @Volatile private var playingSinceMs: Long? = null
 
     private var server: ServerSocket? = null
     private var gate: LinkGate? = null
@@ -122,6 +133,86 @@ internal object DesktopHandoff : HandoffLocal {
         _name.value = name
         _paired.value = loadPaired()
         if (_enabled.value) start()
+        if (_autoContinue.value && !autoContinueAttempted) {
+            autoContinueAttempted = true
+            scope.launch {
+                runCatching { autoContinueIfNeeded() }
+                    .onFailure { Log.d(TAG, "auto continue failed: ${it.message}") }
+            }
+        }
+    }
+
+    fun setAutoContinue(on: Boolean) {
+        persistence.saveBoolean(KEY_AUTO_CONTINUE, on)
+        _autoContinue.value = on
+    }
+
+    fun undoAutoContinue() {
+        val device = _continuedFrom.value ?: return
+        _continuedFrom.value = null
+        playThere(device)
+    }
+
+    private fun localIsPlaying(): Boolean = snapshot()?.playing == true
+
+    private suspend fun autoContinueIfNeeded() {
+        if (!_autoContinue.value || localIsPlaying()) return
+        val deadline = System.currentTimeMillis() + AUTO_WAIT_MS
+        var candidates: List<Pair<FoundHandoff, DesktopTrustedDevice>> = emptyList()
+        while (System.currentTimeMillis() < deadline) {
+            if (!_autoContinue.value) return
+            if (localIsPlaying()) return
+            val trusted = _paired.value
+            candidates = _nearby.value.mapNotNull { d ->
+                val match = trusted.firstOrNull { it.id == d.id || it.name == d.name }
+                if (match != null) d to match else null
+            }
+            if (candidates.isNotEmpty()) break
+            delay(250)
+        }
+        if (candidates.isEmpty() || localIsPlaying()) return
+        val statuses = ArrayList<PeerPlaybackStatus>()
+        for ((device, trusted) in candidates) {
+            if (localIsPlaying()) return
+            val link = connectTo(device) ?: continue
+            val result = link.use {
+                peer.request(
+                    link,
+                    HandoffRequest.Status,
+                    HandoffExpect(device = device.id ?: trusted.id, allowPairing = false),
+                ) { null }
+            }
+            if (result is HandoffResult.Status) {
+                statuses += PeerPlaybackStatus(
+                    deviceId = device.id ?: trusted.id,
+                    deviceName = device.name,
+                    paired = true,
+                    playing = result.playing,
+                    since = result.since,
+                )
+            }
+        }
+        val chosen = AutoContinuePolicy.chooseMostRecent(statuses) ?: return
+        if (localIsPlaying()) return
+        val chosenDevice = candidates.firstOrNull { (d, t) -> (d.id ?: t.id) == chosen.deviceId }?.first ?: return
+        _busy.value = "Continuing from ${chosenDevice.name}…"
+        try {
+            val link = connectTo(chosenDevice) ?: return
+            val result = link.use {
+                peer.request(
+                    link,
+                    HandoffRequest.Pull,
+                    HandoffExpect(device = chosen.deviceId, allowPairing = false),
+                ) { null }
+            }
+            if (result is HandoffResult.Done) {
+                _continuedFrom.value = chosenDevice
+                _message.value = null
+                Log.d(TAG, "continued playback from ${chosenDevice.name}")
+            }
+        } finally {
+            _busy.value = null
+        }
     }
 
     @Synchronized
@@ -228,11 +319,28 @@ internal object DesktopHandoff : HandoffLocal {
     override fun pairingEnded(code: String, matched: Boolean): Boolean = matched
     override fun takesPairing(): Boolean = _enabled.value && server != null
 
-    override fun snapshot(): HandoffSnapshot? = hooks?.let { runCatching { runBlocking { it.snapshot() } }.getOrNull() }
+    override fun snapshot(): HandoffSnapshot? {
+        val s = hooks?.let { runCatching { runBlocking { it.snapshot() } }.getOrNull() } ?: return null
+        if (s.playing) {
+            if (playingSinceMs == null) playingSinceMs = System.currentTimeMillis()
+        } else {
+            playingSinceMs = null
+        }
+        return s
+    }
+    override fun playingSince(): Long? {
+        val s = snapshot() ?: return null
+        return if (s.playing) playingSinceMs ?: System.currentTimeMillis().also { playingSinceMs = it } else null
+    }
     override fun takeOver(s: HandoffSnapshot, from: String): String? =
-        hooks?.let { runCatching { runBlocking { it.takeOver(s) } }.getOrElse { "Couldn't start playback" } } ?: "This desktop is not ready"
+        hooks?.let {
+            val err = runCatching { runBlocking { it.takeOver(s) } }.getOrElse { "Couldn't start playback" }
+            if (err == null && s.playing) playingSinceMs = System.currentTimeMillis()
+            err
+        } ?: "This desktop is not ready"
     override fun stepAside() {
         val h = hooks ?: return
+        playingSinceMs = null
         scope.launch { runCatching { h.stepAside() } }
     }
 
@@ -291,6 +399,7 @@ internal object DesktopHandoff : HandoffLocal {
                         Log.d(TAG, "pairing cancelled")
                         _message.value = "Pairing cancelled"
                     }
+                    is HandoffResult.Status -> Unit
                 }
             } catch (t: Throwable) {
                 Log.d(TAG, "handoff with ${d.name} failed: ${t.message}")

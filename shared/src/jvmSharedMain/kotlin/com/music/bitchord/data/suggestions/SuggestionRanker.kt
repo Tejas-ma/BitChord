@@ -15,6 +15,7 @@ data class SuggestionItem(
     val isNewArtist: Boolean = false,
     val artworkUrl: String? = null,
     val subtitle: String = "",
+    val browseId: String? = null,
 )
 
 /**

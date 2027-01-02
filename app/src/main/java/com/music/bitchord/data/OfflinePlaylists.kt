@@ -92,22 +92,45 @@ object OfflinePlaylists {
         return _playlists.value.firstOrNull { it.id == id }
     }
 
-    fun isLiked(song: Song): Boolean = song.localUri?.let { it in _liked.value } == true
+    fun isLiked(song: Song): Boolean = LikedSongsPolicy.isLiked(likedSongs(), song)
 
-    /** Likes or unlikes a device file; returns whether it is liked now. */
+    fun likedSongs(): List<Song> =
+        _playlists.value.firstOrNull { it.isLiked }?.songs.orEmpty()
+
+    /** Likes or unlikes any song; returns whether it is liked now. */
     fun toggleLike(song: Song): Boolean {
-        val key = song.localUri ?: return false
-        var nowLiked = false
+        val before = likedSongs()
+        val next = LikedSongsPolicy.toggle(before, song)
+        val nowLiked = next.size > before.size
         mutate { list ->
-            nowLiked = key !in _liked.value
             list.map { playlist ->
-                if (!playlist.isLiked) return@map playlist
-                val rest = playlist.songs.filterNot { it.localUri == key }
-                playlist.copy(songs = if (nowLiked) listOf(song.stored()) + rest else rest)
+                if (playlist.isLiked) playlist.copy(songs = next) else playlist
             }
         }
         return nowLiked
     }
+
+    /**
+     * Adds cloud likes to local ones without deleting either side. Returns the
+     * local YouTube likes the cloud does not have yet, for upload.
+     */
+    fun mergeLiked(cloud: List<Song>): List<Song> {
+        val before = likedSongs()
+        val toUpload = LikedSongsPolicy.likesToUpload(before, cloud)
+        val merged = LikedSongsPolicy.merge(before, cloud)
+        if (merged != before) {
+            mutate { list ->
+                list.map { playlist ->
+                    if (playlist.isLiked) playlist.copy(songs = merged) else playlist
+                }
+            }
+        }
+        return toUpload
+    }
+
+    /** Local YouTube likes that still need to reach the account. */
+    fun likesToUpload(cloud: List<Song>): List<Song> =
+        LikedSongsPolicy.likesToUpload(likedSongs(), cloud)
 
     /** A new, empty playlist — or one holding [songs], when it was made to take them. */
     fun create(title: String, songs: List<Song> = emptyList()): OfflinePlaylist {
@@ -133,6 +156,18 @@ object OfflinePlaylists {
         mutate { list ->
             list.map { playlist ->
                 if (playlist.id !in ids) return@map playlist
+                if (playlist.isLiked) {
+                    val known = playlist.songs.mapTo(HashSet()) { LikedSongsPolicy.likeKey(it) }
+                    val fresh = songs.distinctBy { LikedSongsPolicy.likeKey(it) }
+                        .filter { known.add(LikedSongsPolicy.likeKey(it)) }
+                        .map { it.stored() }
+                    if (fresh.isEmpty()) {
+                        alreadyThere++
+                        return@map playlist
+                    }
+                    added++
+                    return@map playlist.copy(songs = fresh + playlist.songs)
+                }
                 val known = playlist.songs.mapTo(HashSet()) { it.localUri }
                 val fresh = incoming.filter { known.add(it.localUri) }.map { it.stored() }
                 if (fresh.isEmpty()) {
@@ -140,8 +175,7 @@ object OfflinePlaylists {
                     return@map playlist
                 }
                 added++
-                // Liked keeps its newest first, as a like from the menu does.
-                playlist.copy(songs = if (playlist.isLiked) fresh + playlist.songs else playlist.songs + fresh)
+                playlist.copy(songs = playlist.songs + fresh)
             }
         }
         return AddResult(added, alreadyThere)
@@ -149,9 +183,15 @@ object OfflinePlaylists {
 
     fun remove(browseId: String, song: Song) {
         val id = browseId.removePrefix(PREFIX)
-        val key = song.localUri ?: return
+        val key = LikedSongsPolicy.likeKey(song)
         mutate { list ->
-            list.map { if (it.id == id) it.copy(songs = it.songs.filterNot { s -> s.localUri == key }) else it }
+            list.map {
+                if (it.id == id) {
+                    it.copy(songs = it.songs.filterNot { s -> LikedSongsPolicy.likeKey(s) == key })
+                } else {
+                    it
+                }
+            }
         }
     }
 
@@ -177,7 +217,7 @@ object OfflinePlaylists {
         val liked = list.firstOrNull { it.isLiked } ?: OfflinePlaylist(LIKED_ID, likedTitle, emptyList())
         val ordered = listOf(liked.copy(title = likedTitle)) + list.filterNot { it.isLiked }
         _playlists.value = ordered
-        _liked.value = liked.songs.mapNotNullTo(HashSet()) { it.localUri }
+        _liked.value = liked.songs.mapTo(HashSet()) { LikedSongsPolicy.likeKey(it) }
     }
 
     /**
@@ -255,9 +295,9 @@ object OfflinePlaylists {
 
     private fun songFrom(obj: JSONObject): Song? {
         fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }
-        val uri = obj.text("localUri") ?: return null
+        val videoId = obj.text("videoId") ?: return null
         return Song(
-            videoId = obj.text("videoId") ?: uri,
+            videoId = videoId,
             title = obj.optString("title"),
             artist = obj.optString("artist"),
             thumbnailUrl = obj.text("thumbnailUrl"),
@@ -265,7 +305,7 @@ object OfflinePlaylists {
             artistId = obj.text("artistId"),
             albumId = obj.text("albumId"),
             albumName = obj.text("albumName"),
-            localUri = uri,
+            localUri = obj.text("localUri"),
             localPath = obj.text("localPath"),
             localDateAddedSeconds = if (obj.has("added")) obj.getLong("added") else null,
             localDateModifiedSeconds = if (obj.has("modified")) obj.getLong("modified") else null,

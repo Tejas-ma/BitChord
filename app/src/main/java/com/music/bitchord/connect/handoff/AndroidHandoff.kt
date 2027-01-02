@@ -1,7 +1,11 @@
 package com.music.bitchord.connect.handoff
 
+import android.app.Activity
+import android.app.Application
 import android.content.ComponentName
 import android.content.Context
+import android.media.AudioManager
+import android.os.Bundle
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
@@ -79,6 +83,11 @@ object AndroidHandoff : HandoffLocal {
     val busy: StateFlow<String?> = _busy.asStateFlow()
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
+    private val _continuedFrom = MutableStateFlow<NearbyDevice?>(null)
+    val continuedFrom: StateFlow<NearbyDevice?> = _continuedFrom.asStateFlow()
+
+    @Volatile private var autoContinueAttempted = false
+    @Volatile private var playingSinceMs: Long? = null
 
     private var server: ServerSocket? = null
     private var gate: LinkGate? = null
@@ -102,6 +111,17 @@ object AndroidHandoff : HandoffLocal {
         _name.value = s.customName ?: HandoffStore.systemName(app)
         _paired.value = s.paired()
         if (s.enabled) start()
+        runCatching {
+            (app as? Application)?.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+                override fun onActivityResumed(activity: Activity) { onAppForeground() }
+                override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+                override fun onActivityStarted(activity: Activity) = Unit
+                override fun onActivityPaused(activity: Activity) = Unit
+                override fun onActivityStopped(activity: Activity) = Unit
+                override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+                override fun onActivityDestroyed(activity: Activity) = Unit
+            })
+        }.onFailure { Log.w(TAG, "could not watch foreground: ${it.message}") }
     }
 
     override fun secretFor(device: String): String? = runCatching { store.secretFor(device) }.getOrNull()
@@ -143,6 +163,95 @@ object AndroidHandoff : HandoffLocal {
     }
 
     fun dismissMessage() { _message.value = null }
+
+    fun undoAutoContinue() {
+        val device = _continuedFrom.value ?: return
+        _continuedFrom.value = null
+        playThere(device)
+    }
+
+    private fun inCall(): Boolean = runCatching {
+        val audio = app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+        audio.mode == AudioManager.MODE_IN_CALL || audio.mode == AudioManager.MODE_IN_COMMUNICATION
+    }.getOrDefault(false)
+
+    private fun localIsPlaying(): Boolean = snapshot()?.playing == true
+
+    private fun onAppForeground() {
+        if (autoContinueAttempted) return
+        if (!AppSettings.autoContinuePlayback.value) return
+        autoContinueAttempted = true
+        scope.launch {
+            runCatching { autoContinueIfNeeded() }
+                .onFailure { Log.w(TAG, "auto continue failed: ${it.message}") }
+        }
+    }
+
+    private suspend fun autoContinueIfNeeded() {
+        if (!AppSettings.autoContinuePlayback.value || inCall() || localIsPlaying()) return
+        // Wait for discovery to find a paired peer, but stop at once if the
+        // user starts playback or a call begins while we wait.
+        val deadline = SystemClock.uptimeMillis() + AUTO_WAIT_MS
+        var candidates: List<Pair<NearbyDevice, TrustedDevice>> = emptyList()
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (!AppSettings.autoContinuePlayback.value) return
+            if (inCall()) return
+            if (localIsPlaying()) return
+            val trusted = _paired.value
+            candidates = _nearby.value.mapNotNull { device ->
+                val match = trusted.firstOrNull { it.id == device.id || it.name == device.name }
+                if (match != null) device to match else null
+            }
+            if (candidates.isNotEmpty()) break
+            delay(250)
+        }
+        if (candidates.isEmpty()) return
+        if (inCall() || localIsPlaying()) return
+        val statuses = ArrayList<PeerPlaybackStatus>()
+        for ((device, trusted) in candidates) {
+            if (inCall() || localIsPlaying()) return
+            val link = connectTo(device) ?: continue
+            val result = link.use {
+                peer.request(
+                    link,
+                    HandoffRequest.Status,
+                    HandoffExpect(device = device.id ?: trusted.id, allowPairing = false),
+                ) { null }
+            }
+            if (result is HandoffResult.Status) {
+                statuses += PeerPlaybackStatus(
+                    deviceId = device.id ?: trusted.id,
+                    deviceName = device.name,
+                    paired = true,
+                    playing = result.playing,
+                    since = result.since,
+                )
+            }
+        }
+        val chosen = AutoContinuePolicy.chooseMostRecent(statuses) ?: return
+        if (inCall() || localIsPlaying()) return
+        val chosenDevice = candidates.firstOrNull { (d, t) -> (d.id ?: t.id) == chosen.deviceId }?.first ?: return
+        _busy.value = "Continuing from ${chosenDevice.name}…"
+        try {
+            val link = connectTo(chosenDevice) ?: return
+            val result = link.use {
+                peer.request(
+                    link,
+                    HandoffRequest.Pull,
+                    HandoffExpect(device = chosen.deviceId, allowPairing = false),
+                ) { null }
+            }
+            if (result is HandoffResult.Done) {
+                _continuedFrom.value = chosenDevice
+                _message.value = null
+                Log.i(TAG, "continued playback from ${chosenDevice.name}")
+            } else {
+                Log.i(TAG, "auto continue skipped: $result")
+            }
+        } finally {
+            _busy.value = null
+        }
+    }
 
     fun submitCode(code: String) {
         codeAnswer?.complete(code.filter { it.isDigit() }.take(6))
@@ -397,6 +506,7 @@ object AndroidHandoff : HandoffLocal {
                         Log.i(TAG, "pairing cancelled")
                         _message.value = "Pairing cancelled"
                     }
+                    is HandoffResult.Status -> Unit
                 }
             } catch (t: Throwable) {
                 Log.w(TAG, "handoff to ${device.name} failed: ${t.message}", t)
@@ -472,11 +582,17 @@ object AndroidHandoff : HandoffLocal {
                 }
                 if (newIndex < 0 || songs.isEmpty()) return@withContext null
                 val shuffle = QueueShuffle.enabled.value
+                val playingNow = c.isPlaying
+                if (playingNow) {
+                    if (playingSinceMs == null) playingSinceMs = System.currentTimeMillis()
+                } else {
+                    playingSinceMs = null
+                }
                 HandoffSnapshot(
                     songs = songs,
                     index = newIndex,
                     positionMs = c.currentPosition.coerceAtLeast(0L),
-                    playing = c.isPlaying,
+                    playing = playingNow,
                     shuffle = shuffle,
                     order = if (shuffle) songs.indices.toList() else emptyList(),
                     repeat = c.repeatMode,
@@ -520,12 +636,25 @@ object AndroidHandoff : HandoffLocal {
                         Log.w(TAG, "playback did not start within ${PLAY_START_WAIT_MS}ms")
                         return@withContext "Playback did not start on ${name}"
                     }
+                    playingSinceMs = System.currentTimeMillis()
                 }
                 Log.i(TAG, "took over ${s.title} from $from at ${s.positionMs}ms")
                 null
             } catch (t: Throwable) {
                 Log.w(TAG, "takeOver failed: ${t.message}", t)
                 "Couldn't start playback on ${name}"
+            }
+        }
+    }
+
+    override fun playingSince(): Long? = runBlocking {
+        val c = controllerOrNull() ?: return@runBlocking null
+        withContext(Dispatchers.Main) {
+            if (!c.isPlaying) {
+                playingSinceMs = null
+                null
+            } else {
+                playingSinceMs ?: System.currentTimeMillis().also { playingSinceMs = it }
             }
         }
     }
@@ -540,9 +669,11 @@ object AndroidHandoff : HandoffLocal {
             }
             c.pause()
             c.volume = start
+            playingSinceMs = null
             Log.i(TAG, "stepped aside: faded out and paused")
         }
     }
 
     private const val PLAY_START_WAIT_MS = 5_000L
+    private const val AUTO_WAIT_MS = 8_000L
 }

@@ -251,7 +251,8 @@ fun SongActionsMenu(
     val disliked = likeStatus == LikeStatus.DISLIKE
     // This is about the rating identity, not whether local bytes exist.
     val isOffline = song.usesDeviceLikes(signedIn)
-    val canRate = isOffline || signedIn
+    // Liking is local and always available; only dislike needs an account.
+    val canRate = true
     val rowPlan = songMenuRowPlan(fromQueue = fromQueue, fromPlayer = fromPlayer, canRate = canRate)
 
     val rows: @Composable ColumnScope.() -> Unit = {
@@ -269,8 +270,8 @@ fun SongActionsMenu(
             IosMenuQuickActions {
                 if (canRate) {
                     IosMenuQuickAction(
-                        icon = if (liked) SfIcons.StarFill else SfIcons.Star,
-                        label = stringResource(R.string.like),
+                        icon = if (liked) SfIcons.HeartFill else SfIcons.Heart,
+                        label = stringResource(if (liked) R.string.remove_from_liked else R.string.like),
                         tint = if (liked) palette.accent else null,
                         onClick = onToggleLike,
                     )

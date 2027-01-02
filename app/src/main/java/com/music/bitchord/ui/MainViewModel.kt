@@ -67,6 +67,10 @@ import com.music.bitchord.data.model.PlaylistPrivacy
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.ShelfItem
+import com.music.bitchord.data.suggestions.SuggestionFeedRepository
+import com.music.bitchord.data.suggestions.SuggestionItem
+import com.music.bitchord.data.suggestions.SuggestionPage
+import com.music.bitchord.data.suggestions.SuggestionTaste
 import com.music.bitchord.data.model.KeyedMix
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.SongMenu
@@ -128,6 +132,7 @@ import com.music.bitchord.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.music.bitchord.data.LocalGroup
 import com.music.bitchord.data.LocalGroups
 import com.music.bitchord.data.OfflinePlaylists
+import com.music.bitchord.data.LikedSongsPolicy
 import com.music.bitchord.data.matchesSearch
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -157,6 +162,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Titles already on screen, so a later page can't repeat a shelf. */
     private val homeSeenTitles = mutableSetOf<String>()
+
+    /** Signed-out suggestion feed page and its identity; null when signed in. */
+    private var suggestionPage: SuggestionPage? = null
+    private var suggestionIdentity: String? = null
 
     /**
      * YouTube Music's chips across the top of Home (Energize, Workout,
@@ -227,6 +236,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** New podcast episodes from the shows' own RSS feeds. */
     private val _podcastEpisodes = MutableStateFlow<UiState<List<PodcastEpisode>>>(UiState.Loading)
     val podcastEpisodes: StateFlow<UiState<List<PodcastEpisode>>> = _podcastEpisodes.asStateFlow()
+
+    /** Categories reported by the discovered podcast shows. */
+    private val _podcastCategories = MutableStateFlow<List<String>>(emptyList())
+    val podcastCategories: StateFlow<List<String>> = _podcastCategories.asStateFlow()
 
     private val _selectedMoodGenre = MutableStateFlow<MoodGenre?>(null)
     val selectedMoodGenre: StateFlow<MoodGenre?> = _selectedMoodGenre.asStateFlow()
@@ -870,7 +883,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * registered, and people tap again.
      */
     fun setLike(videoId: String, status: LikeStatus) {
-        if (!requireSignIn()) return
         val previous = likeStatusOf(videoId)
         if (previous == status) return
         LikeState.set(videoId, status)
@@ -948,6 +960,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 page.copy(songs = UiState.Success(songs.filterNot { it.videoId == videoId }))
             }
+        }
+    }
+
+    /**
+     * Called after a heart changes the local Liked Songs list. Signed in, the
+     * same change is carried to YouTube with retries; signed out it stays local.
+     */
+    fun onLocalLikeChanged(song: Song, liked: Boolean) {
+        val status = if (liked) LikeStatus.LIKE else LikeStatus.INDIFFERENT
+        LikeState.set(song.videoId, status)
+        if (!_signedIn.value || !LikedSongsPolicy.isYouTubeSong(song)) return
+        viewModelScope.launch {
+            uploadLikeWithRetry(song.videoId, status)
+        }
+    }
+
+    private suspend fun uploadLikeWithRetry(videoId: String, status: LikeStatus) {
+        repeat(3) { attempt ->
+            val result = YtMusicRepository.rate(videoId, status)
+            if (result.isSuccess) {
+                libraryStale = true
+                return
+            }
+            if (attempt < 2) kotlinx.coroutines.delay(5_000L * (attempt + 1))
         }
     }
 
@@ -1904,6 +1940,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }.getOrNull() ?: return
         _podcastShows.value = UiState.Success(snapshot.shows)
         _podcastEpisodes.value = UiState.Success(snapshot.episodes)
+        _podcastCategories.value = snapshot.categories
     }
 
     private suspend fun fetchExplore(language: String? = null) {
@@ -2013,6 +2050,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 } finally {
                     homeShelfRequestSettled(identity, generation)
                 }
+            }
+            if (!_signedIn.value) {
+                launch { fetchSuggestions(identity, generation, refresh = false) }
             }
             if (_signedIn.value) {
                 launch {
@@ -2198,7 +2238,77 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         recent?.await()?.onSuccess { shelf ->
             if (identity == listenerKey()) shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
         }
+        if (!_signedIn.value) fetchSuggestions(identity, homeLoadGeneration.get(), refresh = true)
     }
+
+    /**
+     * Loads or appends the signed-out suggestion shelf. It paints beside the
+     * anonymous home feed; a failed fetch keeps the cached page on screen.
+     */
+    private suspend fun fetchSuggestions(
+        identity: String?,
+        generation: Long,
+        refresh: Boolean,
+        append: Boolean = false,
+    ) {
+        if (_signedIn.value) return
+        val file = File(getApplication<Application>().filesDir, SUGGESTIONS_FILE)
+        val taste = suggestionTaste()
+        val previous = suggestionPage.takeIf { suggestionIdentity == identity }
+        val page = if (append) {
+            previous?.let { SuggestionFeedRepository.loadMore(it, file, taste) } ?: return
+        } else {
+            val shown = if (refresh) previous?.items?.map { it.id }?.toSet().orEmpty() else emptySet()
+            withContext(Dispatchers.IO) {
+                SuggestionFeedRepository.load(
+                    cacheFile = file,
+                    refresh = refresh,
+                    taste = taste,
+                    recentlyShown = shown,
+                )
+            }
+        }
+        if (identity != listenerKey() || _signedIn.value) return
+        if (append) {
+            if (page == previous) return
+        } else if (!isCurrentHomeLoad(identity, generation)) {
+            return
+        }
+        suggestionPage = page
+        suggestionIdentity = identity
+        if (page.items.isEmpty()) return
+        val shelf = suggestionsShelf(page.items)
+        if (append) {
+            val existing = (_home.value as? UiState.Success)?.data.orEmpty()
+            val replaced = existing.map { if (it.title == shelf.title) shelf else it }
+            if (replaced != existing) _home.value = UiState.Success(replaced)
+        } else {
+            publishHomeShelves(listOf(shelf))
+        }
+    }
+
+    private suspend fun suggestionTaste(): SuggestionTaste {
+        val summary = runCatching { ListeningStats.summary(ReplayPeriod.ALL_TIME) }.getOrNull()
+            ?: return SuggestionTaste()
+        val plays = summary.artists.take(50).associate { entry ->
+            SuggestionTaste.normalize(entry.title) to entry.plays
+        }
+        return SuggestionTaste(artistPlays = plays)
+    }
+
+    private fun suggestionsShelf(items: List<SuggestionItem>): HomeShelf = HomeShelf(
+        title = text(R.string.suggested),
+        items = items.map { item ->
+            val playable = item.kind == "song"
+            ShelfItem(
+                title = item.title,
+                subtitle = item.subtitle.ifBlank { item.artist },
+                thumbnailUrl = item.artworkUrl,
+                videoId = if (playable) item.id else null,
+                browseId = if (playable) item.browseId else item.browseId ?: item.id,
+            )
+        },
+    )
 
     /**
      * Called as the Home list nears its end. A no-op while a page is already
@@ -2206,9 +2316,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * loaded — [homeContinuation] covers all three by construction.
      */
     fun loadMoreHome() {
-        val token = homeContinuation ?: return
         if (_homeLoadingMore.value) return
         val identity = listenerKey()
+        if (!_signedIn.value && suggestionPage?.continuation != null) {
+            _homeLoadingMore.value = true
+            viewModelScope.launch {
+                try {
+                    fetchSuggestions(identity, homeLoadGeneration.get(), refresh = false, append = true)
+                } finally {
+                    if (identity == listenerKey()) _homeLoadingMore.value = false
+                }
+            }
+            return
+        }
+        val token = homeContinuation ?: return
         _homeLoadingMore.value = true
         viewModelScope.launch {
             YtMusicRepository.moreHome(token).onSuccess { feed ->
@@ -2321,6 +2442,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // this ViewModel's scope, so it is cancelled with the screen and
                 // a liked track past the first page still reads as liked.
                 page.likedContinuation?.let { token -> syncLikedMusic(identity, token) }
+                // Merge both sides without deleting anything, then upload the
+                // local likes the account has not seen yet.
+                val toUpload = OfflinePlaylists.mergeLiked(page.likedSongs)
+                toUpload.forEach { song ->
+                    viewModelScope.launch { uploadLikeWithRetry(song.videoId, LikeStatus.LIKE) }
+                }
                 if (page.isEmpty) UiState.Error(text(R.string.library_empty))
                 else UiState.Success(page.copy(likedContinuation = null))
             },
@@ -2978,6 +3105,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         /** The most of a playlist the Santa cap reads to find where it got to and queue round to the start. */
         private const val CHRISTMAS_MAX_TRACKS = 2_000
+
+        /** Signed-out suggestion page, kept so the shelf paints offline. */
+        private const val SUGGESTIONS_FILE = "suggestions_feed.json"
 
         /** Today's Top Picks row, kept so the next launch paints it before any request. */
         private const val TOP_PICKS_FILE = "top_picks_v4.json"

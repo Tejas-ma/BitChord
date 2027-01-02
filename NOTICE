@@ -8,4 +8,6 @@ license; this file records where it comes from.
 
 - Theme textures (app/src/main/res/drawable-nodpi/theme_texture_*.jpg): CC0 1.0 Universal, from ambientCG (https://ambientcg.com/): Wood049, Metal055A, Clay005. Downloaded and renamed for the .bitlook material themes.
 
+- Podcast feed, directory and playback conventions follow AntennaPod (https://github.com/AntennaPod/AntennaPod), GPL-3.0. BitChord's podcast code is an independent Kotlin implementation, not a copy of AntennaPod's Java sources, except where a file header says otherwise. Reference: AntennaPod's RSS parser, Apple Podcasts search, episode playback position and podcast speed/skip controls.
+
 - Nearby Devices handoff protocol adapted from Prism Connect (https://github.com/Yigder/Prism), app/src/main/java/com/prism/music/connect/ (Handoff.kt, HandoffPeer.kt, HandoffProtocol.kt, LinkReach.kt, LinkCrypto.kt, HttpServer.kt), GPL-3.0, modified for BitChord. Shared protocol code is under shared/src/jvmSharedMain/kotlin/com/music/bitchord/connect/handoff/; the desktop side (desktopApp/src/main/kotlin/com/music/bitchord/desktop/DesktopHandoff.kt) also follows Prism's DesktopHandoff.kt.

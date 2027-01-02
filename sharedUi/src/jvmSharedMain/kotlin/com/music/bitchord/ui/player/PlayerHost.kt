@@ -67,6 +67,19 @@ interface PlayerHost {
      */
     suspend fun versionAlignmentOffsetMs(videoSong: Song, audioSong: Song): Long? = null
 
+    /**
+     * Piecewise alignment for video lyrics: a whole-track map where possible,
+     * confidence, the video stretches that match the song, and a sustained
+     * vocal start for the weak-match fallback.
+     */
+    suspend fun versionLyricAlignment(
+        videoSong: Song,
+        audioSong: Song,
+    ): com.music.bitchord.data.model.VersionAlignment.LyricAlignment? =
+        versionAlignmentOffsetMs(videoSong, audioSong)?.let {
+            com.music.bitchord.data.model.VersionAlignment.LyricAlignment(offsetMs = it)
+        }
+
     /** Goes up when the current song's canvas changed in place ("Pick another part"). */
     val canvasRevision: StateFlow<Int> get() = NeverCanvasRevision
 

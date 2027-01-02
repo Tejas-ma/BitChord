@@ -36,7 +36,7 @@ class ScrobbleManager(
         song: Song?,
         durationMs: Long? = null,
     ) {
-        if (song == null) return
+        if (song == null || song.isPodcast) return
         songStartedAt = System.currentTimeMillis() / 1000
         songStarted = true
         startScrobbleTimer(song, durationMs)
@@ -46,6 +46,7 @@ class ScrobbleManager(
     }
 
     fun onSongResume(song: Song) {
+        if (song.isPodcast) return
         resumeScrobbleTimer(song)
     }
 
@@ -159,7 +160,7 @@ class ScrobbleManager(
         song: Song?,
         durationMs: Long? = null,
     ) {
-        if (song == null) return
+        if (song == null || song.isPodcast) return
         if (isPlaying) {
             if (!songStarted) {
                 onSongStart(song, durationMs)
