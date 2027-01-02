@@ -360,4 +360,10 @@
     <string name="video_lyrics_reset_default">Restablecer al predeterminado</string>
     <string name="video_fit">Fit</string>
     <string name="video_fill">Fill</string>
+    <string name="video_lyrics_layout">Layout</string>
+    <string name="video_lyrics_layout_bottom_left">Bottom left</string>
+    <string name="video_lyrics_layout_centre">Centre</string>
+    <string name="video_lyrics_layout_classic">Classic</string>
+    <string name="video_lyrics_layout_dynamic">Dynamic</string>
+    <string name="video_lyrics_layout_dynamic_hint">Verses bottom left, chorus centred</string>
 </resources>

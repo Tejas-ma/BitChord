@@ -1957,4 +1957,8 @@
     <string name="nearby_no_nearby">Још нема приближних уређаја</string>
     <string name="nearby_no_paired">Још нема упарених уређаја</string>
     <string name="nearby_edit_name">Промените име уређаја</string>
+    <string name="nearby_auto_continue">Continue playback automatically</string>
+    <string name="nearby_auto_continue_subtitle">When BitChord opens, pick up a paired device that is already playing</string>
+    <string name="nearby_continued_from">Continued from %1$s</string>
+    <string name="nearby_undo">Undo</string>
 </resources>

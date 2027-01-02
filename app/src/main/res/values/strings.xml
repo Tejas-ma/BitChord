@@ -1887,6 +1887,10 @@
     <string name="nearby_no_nearby">No nearby devices yet</string>
     <string name="nearby_no_paired">No paired devices yet</string>
     <string name="nearby_edit_name">Change device name</string>
+    <string name="nearby_auto_continue">Continue playback automatically</string>
+    <string name="nearby_auto_continue_subtitle">When BitChord opens, pick up a paired device that is already playing</string>
+    <string name="nearby_continued_from">Continued from %1$s</string>
+    <string name="nearby_undo">Undo</string>
     <string name="connect_addon_added">Added %1$s</string>
     <string name="connect_addon_already">%1$s is already here</string>
     <string name="connect_addon_failed">Couldn\'t add %1$s</string>

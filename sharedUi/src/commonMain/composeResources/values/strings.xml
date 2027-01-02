@@ -320,6 +320,12 @@
     <string name="video_lyrics_weight_extrabold">Extra Bold</string>
     <string name="video_lyrics_colour">Color</string>
     <string name="video_lyrics_transparency">Transparency</string>
+    <string name="video_lyrics_layout">Layout</string>
+    <string name="video_lyrics_layout_classic">Classic</string>
+    <string name="video_lyrics_layout_dynamic">Dynamic</string>
+    <string name="video_lyrics_layout_centre">Centre</string>
+    <string name="video_lyrics_layout_bottom_left">Bottom left</string>
+    <string name="video_lyrics_layout_dynamic_hint">Verses bottom left, chorus centred</string>
     <string name="video_lyrics_animation">Animation</string>
     <string name="video_lyrics_animation_minimal_fade">Minimal Fade</string>
     <string name="video_lyrics_animation_fluid_glow">Fluid Glow</string>

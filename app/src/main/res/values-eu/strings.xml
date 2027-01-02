@@ -1957,4 +1957,8 @@
     <string name="nearby_edit_name">Aldatu gailuaren izena</string>
     <string name="export_wallpaper_log">Export wallpaper log</string>
     <string name="export_wallpaper_log_subtitle">Share song changes, lookup results, visibility, surface events and errors</string>
+    <string name="nearby_auto_continue">Continue playback automatically</string>
+    <string name="nearby_auto_continue_subtitle">When BitChord opens, pick up a paired device that is already playing</string>
+    <string name="nearby_continued_from">Continued from %1$s</string>
+    <string name="nearby_undo">Undo</string>
 </resources>
