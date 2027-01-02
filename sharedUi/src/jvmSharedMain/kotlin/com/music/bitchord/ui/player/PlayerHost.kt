@@ -218,6 +218,20 @@ interface PlayerHost {
      */
     suspend fun podcastSummary(song: Song): com.music.bitchord.data.podcast.PodcastSummary? = null
 
+    /** Translates a podcast summary into [targetLanguage], with cache and fallback. */
+    suspend fun translatePodcastSummary(
+        summary: com.music.bitchord.data.podcast.PodcastSummary,
+        targetLanguage: String,
+    ): com.music.bitchord.data.podcast.PodcastSummaryTranslationResult =
+        com.music.bitchord.data.podcast.PodcastSummaryTranslationResult.Failed(summary, onlineProvider = false)
+
+    /** Writes the summary as a PDF and returns where it was saved, or null on failure. */
+    suspend fun exportPodcastSummaryPdf(
+        song: Song,
+        summary: com.music.bitchord.data.podcast.PodcastSummary,
+        language: String,
+    ): String? = null
+
     /**
      * Whether lines can be put on a share card here. False hides the pick mode
      * altogether rather than offering a mode with nowhere to put its result.

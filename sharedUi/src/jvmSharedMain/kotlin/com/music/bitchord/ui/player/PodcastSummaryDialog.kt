@@ -2,9 +2,13 @@ package com.music.bitchord.ui.player
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -16,13 +20,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.music.bitchord.data.lyrics.TRANSLATION_LANGUAGES
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.podcast.PodcastSummary
+import com.music.bitchord.data.podcast.PodcastSummaryTranslationResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Summary of the playing podcast episode, shown in place of lyrics. */
 @Composable
@@ -32,6 +42,9 @@ internal fun PodcastSummaryDialog(
 ) {
     var summary by remember(song.videoId) { mutableStateOf<PodcastSummary?>(null) }
     var loading by remember(song.videoId) { mutableStateOf(true) }
+    var translating by remember(song.videoId) { mutableStateOf(false) }
+    var showLanguagePicker by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(song.videoId) {
         loading = true
         summary = PlayerPlatform.host.podcastSummary(song)
@@ -102,10 +115,80 @@ internal fun PodcastSummaryDialog(
                                 )
                             }
                         }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(
+                                onClick = { showLanguagePicker = true },
+                                enabled = !translating,
+                            ) {
+                                Text(if (translating) "Translating…" else "Translate")
+                            }
+                            TextButton(
+                                onClick = {
+                                    scope.launch {
+                                        val path = withContext(Dispatchers.Default) {
+                                            PlayerPlatform.host.exportPodcastSummaryPdf(song, current, current.language)
+                                        }
+                                        PlayerPlatform.host.showMessage(
+                                            path?.let { "Saved PDF: $it" } ?: "Could not save PDF",
+                                        )
+                                    }
+                                },
+                            ) {
+                                Text("Export PDF")
+                            }
+                        }
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onDismiss) { Text("Close") }
+                }
+            }
+        }
+    }
+    if (showLanguagePicker) {
+        Dialog(onDismissRequest = { showLanguagePicker = false }) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                Column(Modifier.padding(20.dp)) {
+                    Text(
+                        text = "Translate to",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                        items(TRANSLATION_LANGUAGES, key = { it.code }) { language ->
+                            Text(
+                                text = language.fallbackName,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        showLanguagePicker = false
+                                        val original = summary ?: return@clickable
+                                        translating = true
+                                        scope.launch {
+                                            val result = PlayerPlatform.host.translatePodcastSummary(
+                                                original, language.code,
+                                            )
+                                            when (result) {
+                                                is PodcastSummaryTranslationResult.Available ->
+                                                    summary = result.summary
+                                                is PodcastSummaryTranslationResult.Failed ->
+                                                    PlayerPlatform.host.showMessage(
+                                                        "Translation is unavailable right now.",
+                                                    )
+                                            }
+                                            translating = false
+                                        }
+                                    }
+                                    .padding(vertical = 10.dp),
+                            )
+                        }
+                    }
                 }
             }
         }

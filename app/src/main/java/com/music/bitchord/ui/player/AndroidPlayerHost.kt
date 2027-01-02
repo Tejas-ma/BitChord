@@ -444,6 +444,135 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         return com.music.bitchord.data.podcast.SentencePickerSummarizer.summarize(text, source)
     }
 
+    private val podcastSummaryCache = com.music.bitchord.data.podcast.PodcastSummaryCache()
+
+    override suspend fun translatePodcastSummary(
+        summary: com.music.bitchord.data.podcast.PodcastSummary,
+        targetLanguage: String,
+    ): com.music.bitchord.data.podcast.PodcastSummaryTranslationResult =
+        com.music.bitchord.data.podcast.PodcastSummaryTranslation.translate(
+            original = summary,
+            targetLanguage = targetLanguage,
+            cache = podcastSummaryCache,
+            online = true,
+            providerOnline = true,
+        ) { text, language ->
+            when (val result = LyricsTranslation.translate(
+                "podcast-summary:${summary.source.name}:${summary.overview.hashCode()}",
+                listOf(LyricLine(0L, text)),
+                language,
+            )) {
+                is LyricsTranslation.Result.Translated ->
+                    Result.success(result.lines.firstOrNull()?.text ?: text)
+                is LyricsTranslation.Result.SameLanguage -> Result.success(text)
+                LyricsTranslation.Result.Unavailable ->
+                    Result.failure(IllegalStateException("translation unavailable"))
+            }
+        }
+
+    override suspend fun exportPodcastSummaryPdf(
+        song: Song,
+        summary: com.music.bitchord.data.podcast.PodcastSummary,
+        language: String,
+    ): String? = withContext(Dispatchers.IO) {
+        val id = song.videoId.removePrefix("podcast:")
+        val episode = com.music.bitchord.data.PodcastStore.episode(id)
+        val export = if (episode != null) {
+            com.music.bitchord.data.podcast.PodcastSummaryDocuments.export(
+                episode, summary, language, summary.source, complete = true,
+            )
+        } else {
+            com.music.bitchord.data.podcast.PodcastSummaryExport(
+                title = song.title,
+                show = song.artist,
+                date = null,
+                artworkUrl = song.thumbnailUrl,
+                summary = summary,
+                source = summary.source,
+                episodeLink = song.videoId,
+                language = language,
+                partial = summary.partial,
+            )
+        }
+        val dir = File(
+            app.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: app.filesDir,
+            "podcast_summaries",
+        ).apply { mkdirs() }
+        val file = File(dir, com.music.bitchord.data.podcast.PodcastSummaryDocuments.fileName(export.title, export.language))
+        val doc = android.graphics.pdf.PdfDocument()
+        try {
+            val body = android.graphics.Paint().apply {
+                textSize = 11f
+                isAntiAlias = true
+                color = android.graphics.Color.BLACK
+            }
+            val titlePaint = android.graphics.Paint(body).apply {
+                textSize = 18f
+                isFakeBoldText = true
+            }
+            val headingPaint = android.graphics.Paint(body).apply {
+                textSize = 13f
+                isFakeBoldText = true
+            }
+            val lines = mutableListOf<Pair<String, android.graphics.Paint>>()
+            fun addWrapped(text: String, paint: android.graphics.Paint) {
+                for (paragraph in text.split('\n')) {
+                    var line = ""
+                    for (word in paragraph.split(' ')) {
+                        val test = if (line.isEmpty()) word else "$line $word"
+                        if (paint.measureText(test) > 515f && line.isNotEmpty()) {
+                            lines += line to paint
+                            line = word
+                        } else {
+                            line = test
+                        }
+                    }
+                    if (line.isNotEmpty()) lines += line to paint
+                }
+            }
+            addWrapped(export.title, titlePaint)
+            addWrapped(export.show, body)
+            addWrapped(export.summary.source.label + " • " + export.language, body)
+            lines += "" to body
+            addWrapped(export.summary.overview, body)
+            if (export.summary.keyPoints.isNotEmpty()) {
+                lines += "" to body
+                addWrapped("Key points", headingPaint)
+                export.summary.keyPoints.forEach { addWrapped("• $it", body) }
+            }
+            export.summary.sections.forEach { section ->
+                lines += "" to body
+                addWrapped(section.heading, headingPaint)
+                addWrapped(section.text, body)
+            }
+            var pageNumber = 1
+            var page = doc.startPage(
+                android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, pageNumber).create(),
+            )
+            var y = 50f
+            for ((line, paint) in lines) {
+                val step = paint.textSize + 5f
+                if (y + step > 800f) {
+                    doc.finishPage(page)
+                    pageNumber++
+                    page = doc.startPage(
+                        android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, pageNumber).create(),
+                    )
+                    y = 50f
+                }
+                page.canvas.drawText(line, 40f, y, paint)
+                y += step
+            }
+            doc.finishPage(page)
+            file.outputStream().use { doc.writeTo(it) }
+            file.absolutePath
+        } catch (_: Exception) {
+            null
+        } finally {
+            doc.close()
+        }
+    }
+
     override val castState: StateFlow<CastUi> by lazy {
         CastController.ensureStarted(app)
         CastController.state
