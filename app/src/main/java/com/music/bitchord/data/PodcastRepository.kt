@@ -34,6 +34,7 @@ object PodcastRepository {
     data class Snapshot(
         val shows: List<PodcastShow> = emptyList(),
         val episodes: List<PodcastEpisode> = emptyList(),
+        val categories: List<String> = emptyList(),
         val fetchedAtMs: Long = 0L,
     )
 
@@ -71,8 +72,15 @@ object PodcastRepository {
         val snapshot = Snapshot(
             shows = mergedShows,
             episodes = PodcastMerge.mergeEpisodes(episodes),
+            categories = mergedShows.flatMap { it.categories }
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .sorted()
+                .take(24),
             fetchedAtMs = now,
         )
+        PodcastStore.rememberEpisodes(snapshot.episodes)
         runCatching { cacheFile.writeText(json.encodeToString(Snapshot.serializer(), snapshot)) }
         snapshot
     }
@@ -98,22 +106,60 @@ object PodcastRepository {
                 if (response.isSuccessful) response.body?.string() else null
             }
         }.getOrNull() ?: return null
-        return PodcastRssParser.parse(body, feedUrl)
+        return PodcastRssParser.parse(body, feedUrl)?.also { data ->
+            PodcastStore.rememberEpisodes(data.episodes)
+        }
     }
 
-    /** Episodes as playable rows. The enclosure URL rides in [Song.localUri]. */
-    fun episodesAsSongs(episodes: List<PodcastEpisode>): List<Song> =
+    /** Fetches a publisher transcript and turns it into plain text. */
+    fun fetchTranscript(episode: PodcastEpisode): String? {
+        val url = episode.transcriptUrl?.takeIf { it.isNotBlank() } ?: return null
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "BitChord/1.0")
+            .build()
+        val body = runCatching {
+            Http.transportClient.newCall(request).execute().use { response ->
+                if (response.isSuccessful) response.body?.string() else null
+            }
+        }.getOrNull() ?: return null
+        return com.music.bitchord.data.podcast.PodcastTranscript.parse(body, episode.transcriptType)
+            .takeIf { it.isNotBlank() }
+    }
+
+    /** Episodes as playable rows. A downloaded copy wins over the enclosure URL. */
+    fun episodesAsSongs(episodes: List<PodcastEpisode>, context: Context? = null): List<Song> =
         episodes.map { episode ->
+            val downloaded = PodcastStore.downloadedPath(context, episode.id)
             Song(
                 videoId = "podcast:${episode.id}",
                 title = episode.title,
                 artist = episode.showTitle,
                 thumbnailUrl = episode.artworkUrl,
                 durationText = episode.durationMs?.let(::formatDuration),
-                localUri = episode.audioUrl,
+                localUri = downloaded?.let {
+                    android.net.Uri.fromFile(File(it)).toString()
+                } ?: podcastStreamUri(episode.audioUrl),
                 isPodcast = true,
             )
         }
+
+    /**
+     * Wraps an RSS enclosure URL so the player can tell it apart from YouTube
+     * rows without losing track of the real address or its query string. The
+     * stream resolver unwraps it and adds the podcast user agent before the
+     * first request, which also keeps redirects and cleartext URLs on the
+     * ordinary OkHttp path instead of the YouTube resolver.
+     */
+    private fun podcastStreamUri(audioUrl: String): String {
+        val normalized = audioUrl.trim().let { if (it.startsWith("//")) "https:$it" else it }
+        return android.net.Uri.Builder()
+            .scheme("bitchord")
+            .authority("podcast")
+            .appendQueryParameter("u", normalized)
+            .build()
+            .toString()
+    }
 
     private fun formatDuration(ms: Long): String {
         val total = (ms / 1000L).coerceAtLeast(0L)

@@ -43,7 +43,14 @@ data class PodcastEpisode(
     val durationMs: Long?,
     val publishedAtMs: Long?,
     val artworkUrl: String?,
+    /** Publisher transcript file, when the feed links one. */
+    val transcriptUrl: String? = null,
+    val transcriptType: String? = null,
+    val chapters: List<PodcastChapter> = emptyList(),
 )
+
+@Serializable
+data class PodcastChapter(val startMs: Long, val title: String)
 
 @Serializable
 data class PodcastFeedData(val show: PodcastShow, val episodes: List<PodcastEpisode>)
@@ -113,6 +120,7 @@ object PodcastRssParser {
                 item.text("itunes:duration") ?: item.text("duration"),
             )
             val episodeArt = item.attr("itunes:image", "href") ?: show.artworkUrl
+            val transcript = item.child("podcast:transcript")
             val guid = item.text("guid")?.trim()?.takeIf { it.isNotBlank() } ?: audio
             PodcastEpisode(
                 id = "rss:${itemKey(guid)}",
@@ -130,6 +138,13 @@ object PodcastRssParser {
                 durationMs = duration,
                 publishedAtMs = published,
                 artworkUrl = episodeArt,
+                transcriptUrl = transcript?.attr("url"),
+                transcriptType = transcript?.attr("type"),
+                chapters = item.children("psc:chapter").mapNotNull { chapter ->
+                    val start = parseDuration(chapter.attr("start") ?: chapter.text("start")) ?: return@mapNotNull null
+                    val title = clean(chapter.attr("title") ?: chapter.text("title") ?: "").ifBlank { "Chapter" }
+                    PodcastChapter(start, title)
+                },
             )
         }
         return PodcastFeedData(show, episodes)
