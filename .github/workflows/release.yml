@@ -337,6 +337,49 @@ jobs:
           done
           ls -l out
 
+      - name: Verify Android APKs
+        run: |
+          set -euo pipefail
+          required_libs="libffmpegJNI.so libbitchord_analysis.so libbitchord_dsd.so libbitchord_dst.so libbitchord_exclusive.so libbitchord_usb.so"
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          apksigner="$(find "$sdk/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$apksigner" ]; then
+            echo "::error::apksigner was not found in the Android SDK"
+            exit 1
+          fi
+          baseline=""
+          for apk in out/*.apk; do
+            name=$(basename "$apk")
+            case "$name" in
+              *-android.apk) abis="armeabi-v7a arm64-v8a x86_64" ;;
+              *-android-*.apk)
+                abi=${name#*-android-}
+                abi=${abi%.apk}
+                abis="$abi" ;;
+              *) echo "::error::$name is not a release APK name"; exit 1 ;;
+            esac
+            for abi in $abis; do
+              for lib in $required_libs; do
+                if ! unzip -l "$apk" "lib/$abi/$lib" | grep -q "lib/$abi/$lib"; then
+                  echo "::error::$name is missing lib/$abi/$lib"
+                  exit 1
+                fi
+              done
+            done
+            certs=$("$apksigner" verify --print-certs "$apk" | grep 'certificate SHA-256 digest' | sort -u)
+            if [ -z "$certs" ] || [ "$(printf '%s\n' "$certs" | wc -l)" -ne 1 ]; then
+              echo "::error::$name does not have exactly one signing certificate"
+              exit 1
+            fi
+            if [ -z "$baseline" ]; then
+              baseline="$certs"
+            elif [ "$certs" != "$baseline" ]; then
+              echo "::error::$name is signed with a different certificate from the first APK"
+              exit 1
+            fi
+          done
+          echo "Verified $(ls out/*.apk | wc -l) APKs: native libraries present, one shared signing certificate"
+
       - uses: actions/upload-artifact@v6
         with:
           name: android

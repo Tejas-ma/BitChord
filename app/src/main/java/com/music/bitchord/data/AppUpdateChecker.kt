@@ -2,6 +2,8 @@ package com.music.bitchord.data
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -28,6 +30,7 @@ import okhttp3.Request
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.zip.ZipFile
 
 /**
  * BitChord ships as a sideloaded APK off GitHub Releases rather than through
@@ -79,15 +82,14 @@ object AppUpdateChecker {
     private var activeCall: Call? = null
 
     /**
-     * Where releases are published: the fork, the TeamBitChord organization
-     * and the old upstream address. Ask every one and take the newest version
-     * any has, so a move or a fork-only release never strands installed apps.
+     * Where releases are published. Only this repository is trusted: another
+     * repository's APK is signed with another key and can never update this
+     * install.
      */
-    private val RELEASE_REPOS = listOf(
-        "TeamBitChord/BitChord",
-        "Tejas-ma/BitChord",
-        "kushagrasinghx/BitChord",
-    )
+    private val RELEASE_REPOS = listOf("Tejas-ma/BitChord")
+
+    /** Exposed for the unit test that guards the single update repository. */
+    internal fun releaseRepos(): List<String> = RELEASE_REPOS
 
     private fun releasesUrl(repo: String) = "https://api.github.com/repos/$repo/releases"
     private fun latestReleaseUrl(repo: String) = "${releasesUrl(repo)}/latest"
@@ -233,54 +235,119 @@ object AppUpdateChecker {
     }
 
     /**
-     * One release carries the phone app and the TV app, each as a universal
-     * APK plus per-ABI splits:
+     * Picks this device's APK from the names [.github/workflows/release.yml]
+     * publishes:
      *
-     *     BitChord-v1.8.apk     BitChord-v1.8_arm64-v8a.apk     ...
-     *     BitChordTV-v1.8.apk   BitChordTV-v1.8_arm64-v8a.apk   ...
+     *     BitChord-<version>-android-arm64-v8a.apk
+     *     BitChord-<version>-android-armeabi-v7a.apk
+     *     BitChord-<version>-android-x86_64.apk
+     *     BitChord-<version>-android.apk            (universal)
      *
-     * so this app's APKs are the ones named with its own
-     * [BuildConfig.UPDATE_APK_PREFIX] — "BitChord-" never matches a TV file,
-     * since the prefix ends at the hyphen. The universal build (no `_ABI`
-     * suffix) is taken first, as it installs anywhere; failing that, the split
-     * for this device's ABI. A release with neither leaves
-     * [UpdateInfo.apkUrl] null and the UI falls back to opening the releases
-     * page.
-     */
-    /**
-     * Pick this device's APK: its own ABI split first, then the universal file.
-     * Every asset's published digest and size travel with it so the download
-     * can be verified before the installer sees it.
+     * The first matching ABI in [supportedAbis] wins, then the universal APK.
+     * Another ABI, a TV APK or a Wear APK is never selected. TV keeps its own
+     * legacy names (`BitChordTV-v1.11.apk`, `BitChordTV-v1.10_arm64-v8a.apk`).
      */
     internal fun selectUpdateApk(
         release: JsonObject,
         supportedAbis: List<String>,
         prefix: String,
     ): UpdateAsset? {
+        val phone = prefix.equals("BitChord-", ignoreCase = true)
         val apks = release["assets"]?.jsonArray
             ?.mapNotNull { it as? JsonObject }
             ?.mapNotNull { asset ->
                 val name = asset["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
                 val url = asset["browser_download_url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-                val ours = name.startsWith(prefix, ignoreCase = true) &&
-                    name.endsWith(".apk", ignoreCase = true) &&
-                    asset["state"]?.jsonPrimitive?.contentOrNull == "uploaded"
-                if (!ours) return@mapNotNull null
+                if (asset["state"]?.jsonPrimitive?.contentOrNull != "uploaded") return@mapNotNull null
+                val parsed = (if (phone) parsePhoneApkName(name, prefix) else parseTvApkName(name, prefix))
+                    ?: return@mapNotNull null
                 val digest = asset["digest"]?.jsonPrimitive?.contentOrNull
                     ?.removePrefix("sha256:")
                     ?.takeIf { it.length == 64 }
                 val size = asset["size"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
-                UpdateAsset(name, url, digest, size)
+                UpdateAsset(name, url, digest, size) to parsed.abi
             }
             .orEmpty()
 
-        supportedAbis.forEach { abi ->
-            apks.firstOrNull { it.name.substringBeforeLast('.').endsWith("_$abi", ignoreCase = true) }
-                ?.let { return it }
+        for (abi in supportedAbis) {
+            apks.firstOrNull { (_, assetAbi) ->
+                assetAbi != null && assetAbi.equals(abi, ignoreCase = true)
+            }?.let { return it.first }
         }
-        return apks.firstOrNull { asset ->
-            asset.name.substringBeforeLast('.').substringAfter(prefix).none { it == '_' }
+        return apks.firstOrNull { (_, assetAbi) -> assetAbi == null }?.first
+    }
+
+    internal data class ParsedApkName(val version: String, val abi: String?)
+
+    /** Phone release names are exact: `BitChord-<v>-android[-<abi>].apk`. */
+    internal fun parsePhoneApkName(name: String, prefix: String = "BitChord-"): ParsedApkName? {
+        if (!name.startsWith(prefix, ignoreCase = true) || !name.endsWith(".apk", ignoreCase = true)) return null
+        if (!name.contains("-android", ignoreCase = true)) return null
+        val match = Regex(
+            "^${Regex.escape(prefix)}(.+)-android(?:-(${SUPPORTED_PHONE_ABIS.joinToString("|")}))?\\.apk$",
+            RegexOption.IGNORE_CASE,
+        ).matchEntire(name) ?: return null
+        val version = match.groupValues[1]
+        if (version.isBlank()) return null
+        val abi = match.groupValues[2].takeIf { it.isNotBlank() && !it.equals("universal", true) }
+        return ParsedApkName(version, abi)
+    }
+
+    private fun parseTvApkName(name: String, prefix: String): ParsedApkName? {
+        if (!name.startsWith(prefix, ignoreCase = true) || !name.endsWith(".apk", ignoreCase = true)) return null
+        val rest = name.substring(prefix.length).dropLast(4)
+        if (rest.isBlank() || rest.contains("-android", ignoreCase = true)) return null
+        val underscore = rest.lastIndexOf('_')
+        if (underscore < 0) return ParsedApkName(rest, null)
+        val abi = rest.substring(underscore + 1)
+        if (abi !in SUPPORTED_PHONE_ABIS) return null
+        val version = rest.substring(0, underscore)
+        if (version.isBlank()) return null
+        return ParsedApkName(version, abi)
+    }
+
+    private val SUPPORTED_PHONE_ABIS = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+
+    /** Metadata read from an APK archive before handing it to the installer. */
+    internal data class ApkMetadata(
+        val packageName: String?,
+        val signingDigests: Set<String>,
+        val versionCode: Long,
+        val nativeAbis: Set<String>,
+    )
+
+    /**
+     * Returns the specific reason an APK cannot update this install, or null
+     * when package, signing certificate, versionCode and ABI all agree.
+     */
+    internal fun validateUpdateApk(
+        metadata: ApkMetadata,
+        ownPackage: String,
+        ownSigningDigests: Set<String>,
+        currentVersionCode: Long,
+        supportedAbis: List<String>,
+    ): String? {
+        if (!isExpectedPackage(metadata.packageName, ownPackage)) {
+            return if (metadata.packageName.isNullOrBlank()) {
+                "Downloaded APK could not be read"
+            } else {
+                "Downloaded APK is not $ownPackage (found ${metadata.packageName})"
+            }
         }
+        if (metadata.signingDigests.isEmpty()) return "Downloaded APK has no signing certificate"
+        if (ownSigningDigests.isNotEmpty() && metadata.signingDigests.none { it in ownSigningDigests }) {
+            return "Downloaded APK is signed with a different certificate"
+        }
+        if (metadata.versionCode <= currentVersionCode) {
+            return "Downloaded APK versionCode ${metadata.versionCode} is not newer than $currentVersionCode"
+        }
+        if (metadata.nativeAbis.isNotEmpty() && metadata.nativeAbis.none { abi ->
+                supportedAbis.any { it.equals(abi, ignoreCase = true) }
+            }
+        ) {
+            return "Downloaded APK has no native libraries for this device (${supportedAbis.joinToString()})"
+        }
+        return null
     }
 
     /**
@@ -510,18 +577,15 @@ object AppUpdateChecker {
             }.isSuccess
             if (opened) return
         }
-        // Digest and size are checked before this point; also refuse an APK
-        // that is a different package, which would otherwise hand the user a
-        // silent failed install after a 100 MB download.
-        //
-        // Reported through the download state, never thrown: both the phone
-        // and TV dialogs call this straight from a click handler, so an
-        // exception here would crash the app (e.g. a dev build offered the
-        // release package).
-        val archive = runCatching { context.packageManager.getPackageArchiveInfo(file.absolutePath, 0) }.getOrNull()
-        if (!isExpectedPackage(archive?.packageName, context.packageName)) {
+        // Digest and size are checked before this point; the archive itself
+        // is then checked for package, signing certificate, versionCode and
+        // ABI. Each failure is reported in the dialog with its own reason.
+        val failure = runCatching {
+            validateInstalledApk(context, file)
+        }.getOrElse { "Could not read downloaded APK: ${it.message ?: "unknown error"}" }
+        if (failure != null) {
             file.delete()
-            _download.value = DownloadState.Failed("Downloaded APK is not ${context.packageName}")
+            _download.value = DownloadState.Failed(failure)
             return
         }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
@@ -540,6 +604,85 @@ object AppUpdateChecker {
     /** Whether a downloaded APK's package is the one installed; an unreadable archive is not. */
     internal fun isExpectedPackage(archivePackage: String?, ownPackage: String): Boolean =
         archivePackage != null && archivePackage == ownPackage
+
+    private fun validateInstalledApk(context: Context, file: File): String? {
+        val pm = context.packageManager
+        val archive = readApkMetadata(pm, file.absolutePath)
+        val own = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+        }
+        val ownDigests = signingDigests(own)
+        val ownVersion = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            own.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            own.versionCode.toLong()
+        }
+        return validateUpdateApk(
+            metadata = archive,
+            ownPackage = context.packageName,
+            ownSigningDigests = ownDigests,
+            currentVersionCode = ownVersion,
+            supportedAbis = Build.SUPPORTED_ABIS.toList(),
+        )
+    }
+
+    private fun readApkMetadata(pm: PackageManager, path: String): ApkMetadata {
+        val archive = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNING_CERTIFICATES)
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNATURES)
+        }
+        val digests = archive?.let(::signingDigests).orEmpty()
+        val versionCode = archive?.let {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) it.longVersionCode else {
+                @Suppress("DEPRECATION")
+                it.versionCode.toLong()
+            }
+        } ?: 0L
+        val abis = mutableSetOf<String>()
+        runCatching {
+            ZipFile(path).use { zip ->
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    val entryName = entries.nextElement().name
+                    val parts = entryName.split('/')
+                    if (parts.size >= 3 && parts[0] == "lib" && parts[1].isNotBlank() && entryName.endsWith(".so")) {
+                        abis += parts[1]
+                    }
+                }
+            }
+        }
+        return ApkMetadata(
+            packageName = archive?.packageName,
+            signingDigests = digests,
+            versionCode = versionCode,
+            nativeAbis = abis,
+        )
+    }
+
+    private fun signingDigests(info: android.content.pm.PackageInfo): Set<String> {
+        val signatures: Array<Signature>? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signing = info.signingInfo
+            when {
+                signing == null -> null
+                signing.hasMultipleSigners() -> signing.apkContentsSigners
+                else -> signing.signingCertificateHistory
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures
+        }
+        return signatures.orEmpty().map { signature ->
+            MessageDigest.getInstance("SHA-256")
+                .digest(signature.toByteArray())
+                .joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
+        }.toSet()
+    }
 
     /** A version split into its numeric dotted parts and whether it carries a "-suffix" (e.g. "-beta2"). */
     private data class ParsedVersion(val parts: List<Int>, val isPreRelease: Boolean)

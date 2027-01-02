@@ -20,6 +20,11 @@ class UpdateRepoChoiceTest {
         c?.release?.get("html_url")?.toString()?.substringAfter("github.com/")?.substringBefore("/releases")
 
     @Test
+    fun `the updater asks only Tejas-ma BitChord`() {
+        assertEquals(listOf("Tejas-ma/BitChord"), AppUpdateChecker.releaseRepos())
+    }
+
+    @Test
     fun `before the move only the old repo answers`() {
         val best = AppUpdateChecker.newest(listOf(null, candidate("1.11.1", "kushagrasinghx/BitChord")))
         assertEquals("1.11.1", best?.version)
