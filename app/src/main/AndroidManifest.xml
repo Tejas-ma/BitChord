@@ -318,6 +318,27 @@
                     android:host="party" />
             </intent-filter>
 
+            <!-- Public BitChord song links: https://tejas-ma.github.io/t/?song=..&v=.. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="tejas-ma.github.io"
+                    android:pathPrefix="/t/" />
+            </intent-filter>
+
+            <!-- Custom scheme BitChord track links: bitchord://track/<videoId> -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="bitchord"
+                    android:host="track" />
+            </intent-filter>
+
             <!--
               Share → BitChord, from YT Music's own share sheet or from
               anywhere a link can be sent. The text is whatever the sending app

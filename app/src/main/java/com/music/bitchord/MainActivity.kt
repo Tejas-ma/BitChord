@@ -247,6 +247,7 @@ import com.music.bitchord.data.spotify.LocalPlaylistStore
 import com.music.bitchord.data.spotify.LocalPlaylistSync
 import com.music.bitchord.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.music.bitchord.playback.AudioCache
+import com.music.bitchord.playback.BitChordLinks
 import com.music.bitchord.playback.LinkRequest
 import com.music.bitchord.playback.MusicLink
 import com.music.bitchord.playback.OriginalVersion
@@ -2618,6 +2619,13 @@ private fun BitChordApp(
                         QueueSource(sharedLinkLabel, PlaybackSourceType.SHARED_LINK, song.videoId),
                     )
                 }
+            }
+            is LinkRequest.InvalidLink -> {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.couldnt_open_link),
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
             is LinkRequest.Page -> {
                 dismissPlayer()
@@ -5507,7 +5515,10 @@ private fun BitChordApp(
             val share: () -> Unit = {
                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.videoId}")
+                    putExtra(
+                        Intent.EXTRA_TEXT,
+                        "${song.title} on BitChord ${BitChordLinks.build(song.videoId, song.title)}",
+                    )
                 }
                 context.startActivity(Intent.createChooser(sendIntent, song.title))
                 songActions = null
