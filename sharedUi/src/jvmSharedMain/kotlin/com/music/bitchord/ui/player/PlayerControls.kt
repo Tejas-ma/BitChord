@@ -798,6 +798,10 @@ internal fun PlayerActionRow(
     onListenTogether: () -> Unit,
     /** Opens [ListenTogetherMembersSheet] rather than settings directly. */
     onOpenListenTogetherMembers: () -> Unit,
+    /** True for a podcast episode: the left glyph becomes Summary, not Lyrics. */
+    podcastEpisode: Boolean = false,
+    summaryOpen: Boolean = false,
+    onToggleSummary: () -> Unit = {},
 ) {
     val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val inParty = rememberPartyBadge().inParty
@@ -827,15 +831,25 @@ internal fun PlayerActionRow(
                     .align(Alignment.CenterStart)
                     .offset { IntOffset((closeIn.toPx() * compactness.value).roundToInt(), 0) },
             ) {
-                BottomGlyph(
-                    icon = BitChordIcons.LyricsQuote,
-                    contentDescription = stringResource(if (lyricsOpen) Res.string.close_lyrics else Res.string.open_lyrics),
-                    // Lyrics and the queue are two things to show in one place, so
-                    // opening either closes the other; lit to say which is up.
-                    onClick = onToggleLyrics,
-                    highlighted = lyricsOpen,
-                    vibrant = true,
-                )
+                if (podcastEpisode) {
+                    BottomGlyph(
+                        icon = BitChordIcons.LyricsQuote,
+                        contentDescription = "Summary",
+                        onClick = onToggleSummary,
+                        highlighted = summaryOpen,
+                        vibrant = true,
+                    )
+                } else {
+                    BottomGlyph(
+                        icon = BitChordIcons.LyricsQuote,
+                        contentDescription = stringResource(if (lyricsOpen) Res.string.close_lyrics else Res.string.open_lyrics),
+                        // Lyrics and the queue are two things to show in one place, so
+                        // opening either closes the other; lit to say which is up.
+                        onClick = onToggleLyrics,
+                        highlighted = lyricsOpen,
+                        vibrant = true,
+                    )
+                }
             }
             OutputPartyPill(
                 onOutput = onOpenOutput,

@@ -1283,6 +1283,8 @@ fun NowPlayingScreen(
     LaunchedEffect(queueOpen, controlsLocked) {
         if (!queueOpen || controlsLocked) queueSelection.clear()
     }
+    var podcastSummaryOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(song.videoId) { podcastSummaryOpen = false }
     var lyricsOpen by remember {
         mutableStateOf(restoredPlayerScreen == LastPlayerScreen.LYRICS)
     }
@@ -1358,6 +1360,14 @@ fun NowPlayingScreen(
     }
     val toggleLyrics: () -> Unit = {
         if (lyricsOpen) closeLyrics() else openLyrics()
+    }
+    val toggleSummary: () -> Unit = {
+        val opening = !podcastSummaryOpen
+        if (opening) {
+            closeLyrics()
+            queueOpen = false
+        }
+        podcastSummaryOpen = opening
     }
     val toggleQueue: () -> Unit = {
         val opening = !queueOpen
@@ -2041,6 +2051,9 @@ fun NowPlayingScreen(
             onOpenOutput = openAudioOutput,
             onListenTogether = onListenTogether,
             onOpenListenTogetherMembers = openListenTogetherMembers,
+            podcastEpisode = song.isPodcast,
+            summaryOpen = podcastSummaryOpen,
+            onToggleSummary = toggleSummary,
         )
         // Keep the current output caption visible in every state, except on
         // a phone on its side: its left column is only a phone's width tall,
@@ -2124,6 +2137,9 @@ fun NowPlayingScreen(
                 request = request,
                 onDismiss = { lyricsShare = null },
             )
+        }
+        if (podcastSummaryOpen && song.isPodcast) {
+            PodcastSummaryDialog(song = song, onDismiss = { podcastSummaryOpen = false })
         }
         MixViewOverlay(hazeState = playerHaze)
     }

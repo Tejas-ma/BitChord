@@ -213,6 +213,12 @@ interface PlayerHost {
     fun rememberPlayerFrost(): PlayerFrost? = null
 
     /**
+     * Builds a summary for a podcast episode from its publisher transcript or
+     * show notes, or null when the episode has no source to summarize.
+     */
+    suspend fun podcastSummary(song: Song): com.music.bitchord.data.podcast.PodcastSummary? = null
+
+    /**
      * Whether lines can be put on a share card here. False hides the pick mode
      * altogether rather than offering a mode with nowhere to put its result.
      */

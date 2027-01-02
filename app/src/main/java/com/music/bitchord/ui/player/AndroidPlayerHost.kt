@@ -423,6 +423,27 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         main.post { Toast.makeText(app, message, Toast.LENGTH_SHORT).show() }
     }
 
+    override suspend fun podcastSummary(song: Song): com.music.bitchord.data.podcast.PodcastSummary? {
+        val id = song.videoId.removePrefix("podcast:")
+        val episode = com.music.bitchord.data.PodcastStore.episode(id) ?: return null
+        val transcript = withContext(Dispatchers.IO) {
+            com.music.bitchord.data.PodcastRepository.fetchTranscript(episode)
+        }
+        val source = com.music.bitchord.data.podcast.PodcastSummarySources.select(
+            saved = null,
+            publisherTranscript = transcript,
+            audioTranscript = null,
+            showNotes = episode.description,
+            deviceSlow = true,
+        ) ?: return null
+        val text = when (source) {
+            com.music.bitchord.data.podcast.PodcastSummarySource.PublisherTranscript -> transcript
+            com.music.bitchord.data.podcast.PodcastSummarySource.ShowNotes -> episode.description
+            else -> null
+        } ?: return null
+        return com.music.bitchord.data.podcast.SentencePickerSummarizer.summarize(text, source)
+    }
+
     override val castState: StateFlow<CastUi> by lazy {
         CastController.ensureStarted(app)
         CastController.state
