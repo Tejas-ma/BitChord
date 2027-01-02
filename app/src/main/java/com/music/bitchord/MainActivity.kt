@@ -8506,6 +8506,7 @@ private fun RadioTabContent(
     pullState: androidx.compose.material3.pulltorefresh.PullToRefreshState,
     contentPadding: androidx.compose.foundation.layout.PaddingValues,
 ) {
+    var podcastsOpen by rememberSaveable { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf<PodcastShow?>(null) }
     var showEpisodes by remember { mutableStateOf<List<PodcastEpisode>>(emptyList()) }
     var showLoading by remember { mutableStateOf(false) }
@@ -8539,41 +8540,67 @@ private fun RadioTabContent(
         val index = episodes.indexOfFirst { it.id == episode.id }
         if (index >= 0) onPlayPodcast(songs, index)
     }
-    MixesScreen(
-        title = radioLabel,
-        state = mixesState,
-        signedIn = signedIn,
-        listState = mixesListState,
-        podcastShows = shows,
-        podcastEpisodes = episodes,
-        podcastCategories = podcastCategories,
-        continueListening = continueListening,
-        followedShowIds = podcastFollowed,
-        downloadedEpisodeIds = podcastDownloaded.keys,
-        podcastProgress = podcastProgress.mapValues { it.value.positionMs },
-        onPodcastFollowToggle = { show -> PodcastStore.toggleFollow(show.id) },
-        onPodcastDownloadRequest = { episode ->
-            scope.launch {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    PodcastStore.downloadFile(context, episode)
+    if (podcastsOpen) {
+        BackHandler { podcastsOpen = false }
+        PodcastScreen(
+            shows = shows,
+            episodes = episodes,
+            categories = podcastCategories,
+            continueListening = continueListening,
+            followedShowIds = podcastFollowed,
+            downloadedEpisodeIds = podcastDownloaded.keys,
+            progress = podcastProgress.mapValues { it.value.positionMs },
+            onBack = { podcastsOpen = false },
+            onShowClick = openShow,
+            onEpisodeClick = playEpisode,
+            onFollowToggle = { show -> PodcastStore.toggleFollow(show.id) },
+            onDownload = { episode ->
+                scope.launch {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        PodcastStore.downloadFile(context, episode)
+                    }
                 }
-            }
-        },
-        onPodcastShowClick = openShow,
-        onPodcastEpisodeClick = playEpisode,
-        onItemClick = { item ->
-            item.browseId?.let { browseId ->
-                viewModel.openDetail(browseId, item.title, item.subtitle, item.thumbnailUrl)
-            }
-        },
-        onItemLongPress = onItemLongPress,
-        onRetry = viewModel::loadMixes,
-        onSignIn = onSignIn,
-        refreshing = refreshing,
-        onRefresh = onRefresh,
-        pullState = pullState,
-        contentPadding = contentPadding,
-    )
+            },
+            contentPadding = contentPadding,
+        )
+    } else {
+        MixesScreen(
+            title = radioLabel,
+            state = mixesState,
+            signedIn = signedIn,
+            listState = mixesListState,
+            podcastShows = shows,
+            podcastEpisodes = episodes,
+            podcastCategories = podcastCategories,
+            continueListening = continueListening,
+            followedShowIds = podcastFollowed,
+            downloadedEpisodeIds = podcastDownloaded.keys,
+            podcastProgress = podcastProgress.mapValues { it.value.positionMs },
+            onPodcastFollowToggle = { show -> PodcastStore.toggleFollow(show.id) },
+            onPodcastDownloadRequest = { episode ->
+                scope.launch {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        PodcastStore.downloadFile(context, episode)
+                    }
+                }
+            },
+            onPodcastShowClick = openShow,
+            onPodcastEpisodeClick = playEpisode,
+            onOpenPodcasts = { podcastsOpen = true },
+            onItemClick = { item ->
+                item.browseId?.let { browseId ->
+                    viewModel.openDetail(browseId, item.title, item.subtitle, item.thumbnailUrl)
+                }
+            },
+            onItemLongPress = onItemLongPress,
+            onRetry = viewModel::loadMixes,
+            onSignIn = onSignIn,
+            refreshing = refreshing,
+            onRefresh = onRefresh,
+            pullState = pullState,
+            contentPadding = contentPadding,
+        )
+    }
     PodcastShowSheetHost(
         show = showSheet,
         episodes = showEpisodes,
