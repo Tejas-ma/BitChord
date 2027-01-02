@@ -57,6 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -429,19 +430,58 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         val transcript = withContext(Dispatchers.IO) {
             com.music.bitchord.data.PodcastRepository.fetchTranscript(episode)
         }
+        val audioTranscript = if (transcript.isNullOrBlank()) {
+            com.music.bitchord.data.PodcastTranscription.transcribe(app, episode)
+        } else {
+            null
+        }
         val source = com.music.bitchord.data.podcast.PodcastSummarySources.select(
             saved = null,
             publisherTranscript = transcript,
-            audioTranscript = null,
+            audioTranscript = audioTranscript,
             showNotes = episode.description,
             deviceSlow = true,
         ) ?: return null
         val text = when (source) {
             com.music.bitchord.data.podcast.PodcastSummarySource.PublisherTranscript -> transcript
+            com.music.bitchord.data.podcast.PodcastSummarySource.AudioTranscription -> audioTranscript
             com.music.bitchord.data.podcast.PodcastSummarySource.ShowNotes -> episode.description
             else -> null
         } ?: return null
         return com.music.bitchord.data.podcast.SentencePickerSummarizer.summarize(text, source)
+    }
+
+    private fun speechModelUi(): PodcastSpeechModelUi =
+        when (val state = com.music.bitchord.data.PodcastTranscription.state.value) {
+            is com.music.bitchord.data.PodcastTranscription.State.Missing -> PodcastSpeechModelUi()
+            is com.music.bitchord.data.PodcastTranscription.State.Downloading ->
+                PodcastSpeechModelUi(downloading = true, fraction = state.fraction)
+            is com.music.bitchord.data.PodcastTranscription.State.Ready -> PodcastSpeechModelUi(ready = true)
+            is com.music.bitchord.data.PodcastTranscription.State.Transcribing ->
+                PodcastSpeechModelUi(ready = true, transcribing = true)
+            is com.music.bitchord.data.PodcastTranscription.State.Failed ->
+                PodcastSpeechModelUi(failed = state.message)
+        }
+
+    override val podcastSpeechModel: StateFlow<PodcastSpeechModelUi> by lazy {
+        com.music.bitchord.data.PodcastTranscription.state
+            .map { state ->
+                when (state) {
+                    is com.music.bitchord.data.PodcastTranscription.State.Missing -> PodcastSpeechModelUi()
+                    is com.music.bitchord.data.PodcastTranscription.State.Downloading ->
+                        PodcastSpeechModelUi(downloading = true, fraction = state.fraction)
+                    is com.music.bitchord.data.PodcastTranscription.State.Ready -> PodcastSpeechModelUi(ready = true)
+                    is com.music.bitchord.data.PodcastTranscription.State.Transcribing ->
+                        PodcastSpeechModelUi(ready = true, transcribing = true)
+                    is com.music.bitchord.data.PodcastTranscription.State.Failed ->
+                        PodcastSpeechModelUi(failed = state.message)
+                }
+            }
+            .stateIn(scope, SharingStarted.Eagerly, speechModelUi())
+    }
+
+    override fun downloadPodcastSpeechModel() {
+        com.music.bitchord.data.PodcastTranscription.download()
     }
 
     private val podcastSummaryCache = com.music.bitchord.data.podcast.PodcastSummaryCache()

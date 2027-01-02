@@ -268,6 +268,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // the decode.
         PlaylistSync.init(this)
         com.music.bitchord.data.PodcastStore.init(this)
+        com.music.bitchord.data.PodcastTranscription.install(this)
         // Before anything could run a scheduled backup: its worker reads the
         // account and the schedule this loads.
         com.music.bitchord.data.backup.DriveBackup.init(this)

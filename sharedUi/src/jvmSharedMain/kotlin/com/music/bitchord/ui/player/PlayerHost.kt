@@ -232,6 +232,12 @@ interface PlayerHost {
         language: String,
     ): String? = null
 
+    /** State of the on-device podcast speech model. */
+    val podcastSpeechModel: StateFlow<PodcastSpeechModelUi> get() = MissingSpeechModel
+
+    /** Starts downloading the on-device podcast speech model. */
+    fun downloadPodcastSpeechModel() {}
+
     /**
      * Whether lines can be put on a share card here. False hides the pick mode
      * altogether rather than offering a mode with nowhere to put its result.
@@ -247,6 +253,17 @@ interface PlayerHost {
 }
 
 private val NoCast = MutableStateFlow(CastUi())
+
+/** On-device speech model state for podcast transcription. */
+data class PodcastSpeechModelUi(
+    val ready: Boolean = false,
+    val downloading: Boolean = false,
+    val fraction: Float = 0f,
+    val transcribing: Boolean = false,
+    val failed: String? = null,
+)
+
+private val MissingSpeechModel = MutableStateFlow(PodcastSpeechModelUi())
 
 private val DefaultVideoAspect = MutableStateFlow(16f / 9f)
 

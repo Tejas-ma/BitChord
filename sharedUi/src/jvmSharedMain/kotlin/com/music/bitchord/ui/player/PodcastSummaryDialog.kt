@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.lyrics.TRANSLATION_LANGUAGES
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.podcast.PodcastSummary
@@ -45,7 +46,8 @@ internal fun PodcastSummaryDialog(
     var translating by remember(song.videoId) { mutableStateOf(false) }
     var showLanguagePicker by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(song.videoId) {
+    val modelState by PlayerPlatform.host.podcastSpeechModel.collectAsStateWithLifecycle()
+    LaunchedEffect(song.videoId, modelState.ready) {
         loading = true
         summary = PlayerPlatform.host.podcastSummary(song)
         loading = false
@@ -78,6 +80,32 @@ internal fun PodcastSummaryDialog(
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (!modelState.ready) {
+                    if (modelState.downloading) {
+                        Text(
+                            text = "Downloading speech model… ${(modelState.fraction * 100).toInt()}%",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    } else {
+                        TextButton(onClick = { PlayerPlatform.host.downloadPodcastSpeechModel() }) {
+                            Text(if (modelState.failed != null) "Retry speech model download (39 MB)" else "Download speech model (39 MB)")
+                        }
+                        if (modelState.failed != null) {
+                            Text(
+                                text = modelState.failed.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                } else if (modelState.transcribing) {
+                    Text(
+                        text = "Transcribing on device…",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 val current = summary
                 when {
                     loading -> Text(
