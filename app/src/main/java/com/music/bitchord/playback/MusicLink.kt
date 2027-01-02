@@ -46,6 +46,9 @@ sealed interface LinkRequest {
      * handed over. See [com.music.bitchord.data.LocalMediaRepository.songFromUri].
      */
     data class LocalFile(val uri: Uri) : LinkRequest
+
+    /** A BitChord link that looked right but had no usable video id. */
+    data object InvalidLink : LinkRequest
 }
 
 /**
@@ -153,6 +156,15 @@ object MusicLink {
      */
     fun parse(uri: Uri): LinkRequest? {
         val host = uri.host?.lowercase()?.removePrefix("www.") ?: return null
+        if (uri.scheme?.lowercase() == "bitchord" && host == "track") {
+            return BitChordLinks.parse(uri.toString())?.let(LinkRequest::Track)
+                ?: LinkRequest.InvalidLink
+        }
+        val path = uri.path.orEmpty()
+        if (host == BitChordLinks.HOST && (path == "/t" || path.startsWith(BitChordLinks.PATH_PREFIX))) {
+            return BitChordLinks.parse(uri.toString())?.let(LinkRequest::Track)
+                ?: LinkRequest.InvalidLink
+        }
         val segments = uri.pathSegments.orEmpty()
         if (host == "youtu.be") {
             return segments.firstOrNull()?.let(::track)
